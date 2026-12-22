@@ -1,7 +1,8 @@
 import { chromium } from 'playwright'
+import { pathToFileURL } from 'node:url'
 import { existsSync, mkdirSync } from 'node:fs'
 import { preview } from 'vite'
-export async function browserRun(test, auto = false, width = 1280, height = 720) {
+export async function browserRun(test, auto = false, width = 1280, height = 720, standalone = false) {
   mkdirSync('test-results', { recursive: true })
   const server = await preview({ base: '/Rakettiliiga/', preview: { host: '127.0.0.1', port: 4278 } })
   let browser
@@ -30,7 +31,22 @@ export async function browserRun(test, auto = false, width = 1280, height = 720)
       window.pads = []
       Object.defineProperty(navigator, 'getGamepads', { value: () => window.pads })
     })
-    await page.goto(server.resolvedUrls.local[0] + (auto ? '' : '?playtest'))
+    // CI also opens the download directly from disk. Locally, the same network
+    // isolation check can run on managed browsers that restrict file URLs.
+    const base =
+      standalone && process.env.OFFLINE_FILE_TEST === '1'
+        ? pathToFileURL('dist/Rakettiliiga.html').href
+        : server.resolvedUrls.local[0] + (standalone ? 'Rakettiliiga.html' : '')
+    const documentUrl = base + (auto ? '' : '?playtest')
+    if (standalone) {
+      // The distributable may never fetch anything after its own HTML.
+      await page.route(/^https?:/, (route) => {
+        if (route.request().url() === documentUrl) return route.continue()
+        errors.push('Unexpected request in standalone build: ' + route.request().url())
+        return route.abort()
+      })
+    }
+    await page.goto(documentUrl)
     await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 40000 })
     await page.evaluate(() => document.fonts.ready)
     const capture = async (name) =>

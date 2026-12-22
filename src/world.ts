@@ -68,6 +68,8 @@ class Chase {
   private orientation = new T.Quaternion()
   private look = new T.Quaternion()
   private ready = false
+  private wasAttached = false
+  private airtime = 0
   private yaw = 0
   private pitch = 0
   private targetBlend = 0
@@ -76,10 +78,25 @@ class Chase {
       cam = this.camera
     const basis = c.q.clone()
     if (!this.ready) this.orientation.copy(basis)
+    this.airtime = c.grounded ? 0 : this.airtime + dt
     if (c.grounded) {
-      this.orientation.slerp(basis, 1 - Math.exp(-dt * 19))
+      // Follow steering without the old yaw delay on a flat driving surface.
+      // Keep the horizon smooth through curved banks and aerial recoveries.
+      const normal = UP.clone().applyQuaternion(basis)
+      const aligned = normal.dot(UP.clone().applyQuaternion(this.orientation)) > 0.99999
+      if (this.wasAttached && aligned && this.orientation.angleTo(basis) < 0.65)
+        this.orientation.copy(basis)
+      else this.orientation.slerp(basis, 1 - Math.exp(-dt * 23))
     } else if (c.flipTime <= 0) {
-      // Stay upright through an aerial. Carry the launch surface through a wall jump.
+      // Keep the launch frame briefly. Then level the horizon during a long
+      // fall so the camera never has to flip by 180 degrees at touchdown.
+      if (this.airtime > 0.16) {
+        const ahead = FORWARD.clone().applyQuaternion(this.orientation)
+        if (Math.abs(ahead.y) > 0.995) ahead.copy(UP).applyQuaternion(this.orientation).multiplyScalar(-1)
+        const heading = Math.atan2(-ahead.x, -ahead.z)
+        const level = new T.Quaternion().setFromAxisAngle(UP, heading)
+        this.orientation.rotateTowards(level, 3.2 * dt)
+      }
       const up = UP.clone().applyQuaternion(this.orientation)
       const aim = FORWARD.clone().applyQuaternion(basis)
       const projected = aim.clone().projectOnPlane(up)
@@ -128,6 +145,7 @@ class Chase {
       clamp((2 * Math.atan(Math.tan(0.78) / cam.aspect) * 180) / Math.PI, 46, 87) +
       (3 * c.vel.length()) / 36
     cam.updateProjectionMatrix()
+    this.wasAttached = c.grounded
     this.ready = true
     return cam
   }
@@ -210,13 +228,18 @@ export class World {
     this.ring.position.copy(this.ballShadow.position)
     this.ring.position.y = 0.039
     this.ring.visible = !demo
+    const humans = game?.humans ?? []
+    // Reserve both human finishes up front, so the first bot keeps its paint when a friend joins.
+    const botPaint = game?.againstBots
+      ? [1, 6, 2, 3, 5, 0, 4].filter((finish) => finish !== paintIds[0] && finish !== paintIds[1])
+      : []
     for (let i = 0; i < 4; i++) {
       const view = this.models[i],
         shade = this.shadows[i],
         p = game?.drivers.find((p) => p.car.id === i)
       view.root.visible = shade.visible = demo ? i === 0 : !!p
       if (!view.root.visible) continue
-      view.setFinish(garage ? garage.finish : paintIds[i])
+      view.setFinish(garage ? garage.finish : p?.bot ? botPaint[i - 2] : paintIds[i])
       if (p) {
         const c = p.car
         view.root.position.copy(c.pos)
@@ -263,9 +286,9 @@ export class World {
       renderer.render(this.scene, cam)
       return []
     }
-    const views = splitRects(game.drivers.length, w, h)
+    const views = splitRects(humans.length, w, h)
     renderer.setScissorTest(true)
-    const viewsHUD = game.drivers.map((p, i) => {
+    const viewsHUD = humans.map((p, i) => {
       const r = views[i]
       if (!this.cameras.has(p.car)) this.cameras.set(p.car, new Chase())
       const camera = this.cameras.get(p.car)!.adjust(p, game, r, dt)
@@ -285,13 +308,15 @@ export class World {
           anchor.y += 1.75
           anchor.applyMatrix4(camera.projectionMatrix)
           if (Math.abs(anchor.x) > 0.95 || Math.abs(anchor.y) > 0.94) return null
-          // Avoid painting over the ball when the opponent is directly behind it.
+          // Keep the opponent visible at kickoff, above the ball instead of behind it.
           const radius = (-1.85 * camera.projectionMatrix.elements[5]) / loc.z
           if (
             loc.z < 0 &&
             Math.hypot((ndc.x - anchor.x) * camera.aspect, ndc.y - anchor.y) < radius + 0.055
-          )
-            return null
+          ) {
+            anchor.y = ndc.y + radius + 0.055
+            if (anchor.y > 0.88) return null
+          }
           return { x: (1 + anchor.x) * 50, y: (1 - anchor.y) * 50 }
         })
       return { arrow, tags }

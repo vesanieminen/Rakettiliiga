@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { vehicleUrl } from './assets'
 
 let loading: Promise<void> | undefined
 let template: THREE.Group
@@ -19,7 +20,7 @@ export function loadVehicle(): Promise<void> {
   if (!loading) {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
     loading = loader
-      .loadAsync(import.meta.env.BASE_URL + 'models/juniper.glb')
+      .loadAsync(vehicleUrl)
       .then(({ scene }) => {
         template = scene
       })

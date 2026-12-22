@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { browserRun } from './browser.mjs'
+import { testSound } from './sound.mjs'
 
 await browserRun(
   async ({ frames, pad, page, capture }) => {
@@ -16,6 +17,20 @@ await browserRun(
       return result
     }
     await capture('home')
+    await testSound(page)
+    const imageURL = await page.locator('meta[property="og:image"]').getAttribute('content')
+    assert(imageURL.startsWith('https://vesanieminen.github.io/Rakettiliiga/social/'))
+    assert.equal(await page.locator('meta[name="twitter:image"]').getAttribute('content'), imageURL)
+    assert.deepEqual(
+      await page.evaluate(async (url) => {
+        const img = new Image()
+        img.src = new URL(url).pathname
+        await img.decode()
+        return [img.naturalWidth, img.naturalHeight]
+      }, imageURL),
+      [1200, 630],
+    )
+    console.log('PASS Sharing • menu preview URL and dimensions')
     await press(13)
     await press(13)
     assert.equal((await press(0)).screen, 'garage')
@@ -94,7 +109,32 @@ await browserRun(
     await pad(0, [0])
     const detach = await tick(8)
     assert(!detach.players[0].attached && detach.players[0].pos[1] < 26)
-    console.log('PASS Climb • goal wall, ceiling ride, jump off')
+    await pad(0, [])
+    await tick()
+    await press(13)
+    await pad(0, [7])
+    let roof
+    for (let i = 0; i < 80; i++) {
+      roof = await tick(6)
+      if (roof.players[0].pos[1] > 27.165) break
+    }
+    assert(roof.players[0].pos[1] > 27 && roof.players[0].attached)
+    await frames(10)
+    await pad(0, [])
+    const fall = await frames(72)
+    assert(!fall.players[0].attached && fall.players[0].pos[1] < 23 && fall.players[0].velocity[1] < -10)
+    await capture('gravity')
+    const landed = await frames(200)
+    assert(landed.players[0].attached && landed.players[0].pos[1] < 1)
+    await pad(0, [7, 4], [1, 0, 0, 0])
+    for (let turn = 0; turn < 30; turn++) {
+      const {
+        velocity: [vx, , vz],
+        rot: [, y, , w],
+      } = (await tick(3)).players[0]
+      assert(Math.abs(vx * (1 - 2 * y * y) - vz * 2 * y * w) < 1e-8)
+    }
+    console.log('PASS Climb • drive, jump, lose grip under gravity, land and turn without sliding')
     await pad(0, [])
     await tick()
     await press(13)
@@ -164,6 +204,80 @@ await browserRun(
     )
     await page.locator('[data-do="home"]').click()
     await press(13)
+    assert.equal((await press(0)).screen, 'matches')
+    await shot('modes')
+    assert.equal((await press(0)).mode, 'solo')
+    const duel = await frames(216)
+    assert.deepEqual(
+      duel.players.map((p) => [p.bot, p.team]),
+      [
+        [false, 0],
+        [true, 1],
+      ],
+    )
+    assert(duel.players[1].speed > 5 && duel.players[1].charge < 1)
+    assert.equal(await page.locator('.cell').count(), 1)
+    assert.equal(await page.locator('.tag').textContent(), 'BOT 1')
+    assert(await page.locator('.tag').isVisible())
+    await capture('solo')
+    const scoredByBot = await tick(135)
+    assert.equal(scoredByBot.scores[1], 1)
+    const addFriend = await press(0, 1)
+    assert.equal(addFriend.mode, 'coop')
+    assert.equal(addFriend.players.length, 4)
+    assert.deepEqual(addFriend.scores, [0, 1])
+    await pad(1, null)
+    assert.equal((await tick()).mode, 'solo')
+    // Finish three minutes of regulation, confirm a result, and rematch.
+    const end = await tick(60 * 500)
+    assert.equal(end.screen, 'result')
+    assert.equal(end.clock, 0)
+    const rematch = await press(0)
+    assert.equal(rematch.mode, 'solo')
+    assert.equal(rematch.players.length, 2)
+    assert.deepEqual(rematch.scores, [0, 0])
+    await pad(0, null)
+    assert.equal((await tick()).screen, 'home')
+    console.log('PASS Solo • moving bot scores, full match, rematch and a friend dropping in')
+    await press(13)
+    await press(0)
+    await press(13)
+    const coop = await press(0)
+    assert.equal(coop.mode, 'coop')
+    assert(coop.waiting && coop.clock === 180)
+    await press(0, 1)
+    await pad(0, [1])
+    await pad(1, [7], [-0.32, 0, 0, 0])
+    const teams = await frames(226)
+    assert.deepEqual(
+      teams.players.map((p) => [p.bot, p.team]),
+      [
+        [false, 0],
+        [false, 0],
+        [true, 1],
+        [true, 1],
+      ],
+    )
+    assert(teams.players.slice(2).every((p) => p.speed > 0))
+    assert.equal(await page.locator('.cell').count(), 2)
+    assert.equal(await page.locator('.cell .tag').count(), 6)
+    await capture('coop')
+    const paused = await press(9)
+    assert.deepEqual((await tick(120)).players, paused.players)
+    await press(9)
+    await pad(1, null)
+    const single = await frames()
+    assert.equal(single.mode, 'solo')
+    assert.equal(await page.locator('.cell').count(), 1)
+    assert.equal((await press(0, 1)).mode, 'coop')
+    await pad(0, null)
+    await pad(1, null)
+    assert.equal((await tick()).screen, 'home')
+    console.log('PASS Co-op • two teammates, two active bots, pause and drop-in')
+    await press(13)
+    await press(0)
+    await press(13)
+    await press(13)
     const waiting = await press(0)
     assert.equal(waiting.mode, 'match')
     await press(0, 1)
@@ -210,9 +324,12 @@ await browserRun(
     await capture('realtime')
     await pad(0, [9])
     await page.waitForSelector('[data-do="resume"]')
-    console.log('PASS Real-time loop • controller starts, accelerates and pauses')
+    console.log(
+      'PASS Offline HTML • real-time controller starts, accelerates and pauses without external assets',
+    )
   },
   true,
   768,
   432,
+  true,
 )

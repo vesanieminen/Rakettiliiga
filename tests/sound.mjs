@@ -1,0 +1,87 @@
+import { transformWithOxc } from 'vite'
+import { readFileSync, writeFileSync } from 'node:fs'
+import assert from 'node:assert/strict'
+
+// Render the same Web Audio graph the game uses. No speakers or audio device needed.
+export async function testSound(page) {
+  const file = 'src/driveAudio.ts'
+  const { code: source } = await transformWithOxc(readFileSync(file, 'utf8'), file)
+  const rate = 44100
+  const { rms, peak, pcm } = await page.evaluate(
+    async ({ source, rate }) => {
+      const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }))
+      const { makeAir, driveVoice } = await import(url)
+      URL.revokeObjectURL(url)
+      const duration = 7
+      const ctx = new OfflineAudioContext(2, duration * rate, rate)
+      const voice = driveVoice(ctx, makeAir(ctx), ctx.destination)
+      for (let frame = 0; frame < 60 * duration; frame++) {
+        const t = frame / 60
+        const boost = t >= 2.6 && t < 4.2
+        const speed = Math.max(
+          0,
+          Math.min(22, (t - 0.4) * 18) +
+            Math.min(14, Math.max(0, (t - 2.6) * 32)) -
+            Math.max(0, t - 4.2) * 21,
+        )
+        voice(
+          {
+            speed,
+            boost,
+            attached: t < 2.8 || t >= 4.6,
+            power: t > 0.4 && t < 2.6 ? 1 : 0,
+            braking: t >= 4.6 ? 1 : 0,
+          },
+          0,
+          1,
+          t,
+        )
+      }
+      const audio = await ctx.startRendering()
+      const channel = audio.getChannelData(0)
+      const windows = [
+        [0, 0.35],
+        [1, 2.4],
+        [2.65, 4.2],
+        [6.6, 7],
+      ]
+      const rms = windows.map(([a, b]) => {
+        const block = channel.slice(Math.round(a * rate), Math.round(b * rate))
+        return Math.sqrt(block.reduce((s, n) => s + n * n, 0) / block.length)
+      })
+      const samples = new Int16Array(channel.length * 2)
+      let peak = 0
+      for (let c = 0; c < 2; c++) {
+        const data = audio.getChannelData(c)
+        for (let i = 0; i < data.length; i++) {
+          peak = Math.max(peak, Math.abs(data[i]))
+          samples[2 * i + c] = Math.round(data[i] * 32767)
+        }
+      }
+      const bytes = new Uint8Array(samples.buffer)
+      let pcm = ''
+      for (let i = 0; i < bytes.length; i += 0x6000)
+        pcm += btoa(String.fromCharCode(...bytes.subarray(i, i + 0x6000)))
+      return { rms, peak, pcm }
+    },
+    { source, rate },
+  )
+  console.log('Audio levels', { rms, peak })
+  assert(rms[0] === 0 && rms[1] > 0.005 && rms[2] > rms[1] * 1.7 && rms[3] < 0.0001 && peak < 0.98)
+  const data = Buffer.from(pcm, 'base64')
+  const header = Buffer.alloc(44)
+  header.write('RIFF', 0)
+  header.writeUInt32LE(36 + data.length, 4)
+  header.write('WAVEfmt ', 8)
+  header.writeUInt32LE(16, 16)
+  header.writeUInt16LE(1, 20)
+  header.writeUInt16LE(2, 22)
+  header.writeUInt32LE(rate, 24)
+  header.writeUInt32LE(rate * 4, 28)
+  header.writeUInt16LE(4, 32)
+  header.writeUInt16LE(16, 34)
+  header.write('data', 36)
+  header.writeUInt32LE(data.length, 40)
+  writeFileSync('test-results/drive.wav', Buffer.concat([header, data]))
+  console.log('PASS Audio • silent idle, EV acceleration, thruster and release')
+}

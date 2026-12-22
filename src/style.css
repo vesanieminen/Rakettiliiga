@@ -878,3 +878,60 @@ h2 {
     font-size: 11px;
   }
 }
+.panel .match-option {
+  min-height: 78px;
+  padding: 14px 18px;
+}
+.match-option span {
+  display: grid;
+  gap: 4px;
+  flex: 1;
+  white-space: normal;
+}
+.match-option small {
+  font-size: 14px;
+  font-weight: 500;
+  opacity: 0.8;
+}
+.match-option b {
+  font: italic 800 24px/1 var(--sport);
+}
+.match-option svg:first-child {
+  width: 1.6em;
+  height: 1.6em;
+}
+@media (max-width: 480px), (max-height: 540px) {
+  .panel .match-option {
+    min-height: 56px;
+    padding: 9px 12px;
+  }
+  .match-option small {
+    font-size: 12px;
+  }
+  .match-option b {
+    font-size: 20px;
+  }
+  .match-option svg:last-child:not(:first-child) {
+    display: none;
+  }
+}
+.game .unlock {
+  position: absolute;
+  pointer-events: auto;
+  top: 16px;
+  right: 62px;
+  height: 37px;
+  border-radius: 7px;
+  background: #071e2dc9;
+  color: var(--mint);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 0 12px;
+}
+@media (max-width: 650px) {
+  .game .unlock {
+    top: 51px;
+    right: 8px;
+    height: 28px;
+  }
+}

@@ -216,6 +216,121 @@ test('mid-match join and leave preserve the rally, teams and remaining drivers',
   assert.deepEqual(game.scores, [1, 2])
 })
 
+test('a solo rally continues through a co-op join and either teammate leaving', () => {
+  for (const leaving of ['pad0', 'keys']) {
+    const game = new Session('solo')
+    const first = join(game, 'pad0')
+    const opponent = game.drivers.find((p) => p.bot)
+    assert.ok(opponent)
+    assert.equal(game.countdown, 3)
+    advance(game, 3 * HZ)
+    game.scores = [2, 1]
+    game.ball.vel.set(4, 9, -5)
+    first.controls.boost = true
+    first.tracking = true
+    advance(game, 20)
+    const rally = (player: Driver) =>
+      structuredClone({ player, opponent, ball: game.ball, scores: game.scores, clock: game.clock })
+    const beforeJoin = rally(first)
+    const second = join(game, 'keys')
+    assert.equal(game.mode, 'coop')
+    assert.deepEqual(game.humans, [first, second])
+    assert.equal(game.drivers.filter((p) => p.bot).length, 2)
+    assert.ok(game.drivers.includes(opponent))
+    assert.equal(game.countdown, 0)
+    assert.deepEqual(rally(first), beforeJoin)
+
+    second.controls.throttle = 1
+    advance(game, 12)
+    const remaining = leaving === first.device ? second : first
+    const beforeLeave = rally(remaining)
+    game.leave(leaving)
+    assert.equal(game.mode, 'solo')
+    assert.deepEqual(game.humans, [remaining])
+    assert.deepEqual(game.drivers, [remaining, opponent])
+    assert.equal(game.countdown, 0)
+    assert.deepEqual(rally(remaining), beforeLeave)
+    advance(game, 1)
+    near(game.clock, beforeJoin.clock - 13 / HZ)
+    game.leave(remaining.device)
+    assert.equal(game.drivers.length, 0)
+  }
+})
+
+test('co-op waits for two distinct humans and reserves the other two seats for bots', () => {
+  const game = new Session('coop')
+  const first = join(game, 'pad0')
+  assert.equal(game.join(first.device), undefined)
+  assert.ok(game.waiting)
+  first.controls.throttle = 1
+  advance(game, HZ / 2)
+  assert.ok(first.car.pos.z < 24)
+  assert.deepEqual(game.drivers, [first])
+  assert.equal(game.clock, 180)
+  assert.equal(game.countdown, 0)
+  score(game, -1)
+  assert.deepEqual(game.scores, [0, 0])
+
+  const second = join(game, 'pad1')
+  assert.equal(game.waiting, false)
+  assert.equal(game.countdown, 3)
+  assert.equal(first.car.pos.z, 24)
+  assert.equal(game.join('keys'), undefined)
+  assert.deepEqual(game.humans, [first, second])
+  assert.deepEqual(
+    game.drivers.map((p) => [p.bot, p.team]),
+    [
+      [false, 0],
+      [false, 0],
+      [true, 1],
+      [true, 1],
+    ],
+  )
+  assert.equal(new Set(game.drivers.map((p) => p.car.id)).size, 4)
+})
+
+test('a goal restarts bot matches with the same teams and fully charged cars', () => {
+  for (const mode of ['solo', 'coop'] as const) {
+    const game = new Session(mode)
+    const first = join(game, 'pad0')
+    if (mode === 'coop') join(game, 'pad1')
+    const roster = () => game.drivers.map((p) => [p.device, p.bot, p.team, p.car.id])
+    const lineup = roster()
+    advance(game, 3 * HZ)
+    first.controls.boost = true
+    advance(game, 12)
+    assert.ok(first.charge < 1)
+    score(game, -1)
+    assert.equal(game.mode, mode)
+    assert.deepEqual(roster(), lineup)
+    assert.deepEqual(game.scores, [1, 0])
+    assert.equal(game.countdown, 3)
+    assert.deepEqual(game.ball.pos.toArray(), [0, 1.8, 0])
+    assert.ok(game.drivers.every((p) => p.charge === 1 && p.car.vel.length() === 0))
+    const clock = game.clock
+    advance(game, 3 * HZ)
+    assert.equal(game.clock, clock)
+    advance(game, 1)
+    near(game.clock, clock - 1 / HZ)
+  }
+})
+
+test('Free play and Local versus keep seats for humans when a player leaves', () => {
+  for (const mode of ['practice', 'match'] as const) {
+    const game = new Session(mode)
+    const first = join(game, 'pad0')
+    join(game, 'keys')
+    advance(game, 3 * HZ + 1)
+    assert.equal(game.drivers.length, 2)
+    assert.ok(game.drivers.every((p) => !p.bot))
+    game.leave('keys')
+    advance(game, HZ)
+    assert.deepEqual(game.drivers, [first])
+    assert.equal(game.waiting, mode === 'match')
+    assert.equal(game.mode, mode)
+  }
+})
+
 test('practice shortcuts have no effect during a match', () => {
   const { game, mint } = liveMatch()
   mint.controls.boost = true
@@ -228,6 +343,13 @@ test('practice shortcuts have no effect during a match', () => {
 
 test('boost runs out after three seconds and recharges only after a grounded delay', () => {
   const { game, mint, coral } = liveMatch()
+  function waitForLanding() {
+    const charge = mint.charge
+    assert.equal(mint.car.grounded, false)
+    for (let i = 0; i < 4 * HZ && !mint.car.grounded; i++) advance(game, 1)
+    assert.ok(mint.car.grounded)
+    assert.equal(mint.charge, charge)
+  }
   mint.car.pos.x = 24
   mint.controls.boost = true
   advance(game, 3 * HZ)
@@ -237,17 +359,16 @@ test('boost runs out after three seconds and recharges only after a grounded del
   assert.equal(mint.charge, 0)
   assert.ok(mint.car.vel.length() < 36)
   mint.controls.boost = false
+  // The climb ends in a fall when the tyres lose grip on the upper bank.
+  waitForLanding()
   advance(game, HZ / 2)
   assert.equal(mint.charge, 0)
   advance(game, 2 * HZ)
   near(mint.charge, 0.5)
   mint.controls.jump = true
   advance(game, 1)
-  assert.equal(mint.car.grounded, false)
   const launch = mint.charge
-  // The boosted run can finish on the ceiling, with a longer fall and recovery.
-  for (let i = 0; i < 4 * HZ && !mint.car.grounded; i++) advance(game, 1)
-  assert.ok(mint.car.grounded)
+  waitForLanding()
   advance(game, HZ / 2)
   assert.equal(mint.charge, launch)
   advance(game, 2 * HZ)

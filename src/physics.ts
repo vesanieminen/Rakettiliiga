@@ -42,6 +42,10 @@ const ballRadius = 1.8
 const gravity = 18
 const thrust = 32
 const maxSpeed = 36
+const coastDeceleration = 22
+const brakeDeceleration = 64
+const steeringRate = 4.1
+const sharpSteeringRate = 6.1
 const flipLift = 12
 const flipClearance = 0.16
 const flipDuration = 0.6
@@ -89,14 +93,36 @@ export function surface(p: Vector3): { normal: Vector3; distance: number } {
   return { normal, distance }
 }
 
+// Ground contact allows signed speed along the chassis and no lateral slip.
+// Apply this immediately when landing or taking a hit, even on the ceiling.
+function keepLongitudinalVelocity(car: Car) {
+  car.vel.projectOnVector(nose.clone().applyQuaternion(car.q))
+}
+
+// The bank eases from full floor grip to a speed-dependent wall ride.
+// Only momentum along the tyres counts. A head-on impact cannot pin a car
+// to the glass, and the inverted section needs more speed than a wall.
+function minimumRideSpeed(normalY: number) {
+  return 8 * smooth(clamp(1 - normalY / 0.7, 0, 1)) + 7 * Math.max(0, -normalY)
+}
+
+function releaseIfSlow(car: Car) {
+  const up = Y.clone().applyQuaternion(car.q)
+  if (car.vel.length() >= minimumRideSpeed(up.y)) return
+  car.grounded = false
+  // Ease the tyres off vertical glass. Otherwise a gravity vector exactly
+  // parallel to the wall could cause repeated contact on the next tick.
+  car.vel.addScaledVector(up, 1.65 * (1 - Math.abs(up.y)))
+}
+
 function attach(car: Car, normal: Vector3, distance: number) {
   const up = Y.clone().applyQuaternion(car.q)
   const transport = new Quaternion().setFromUnitVectors(up, normal)
   car.pos.addScaledVector(normal, ride - distance)
   // Carry both orientation and momentum around the bend, even at zero throttle.
   if (car.grounded) car.vel.applyQuaternion(transport)
-  car.vel.projectOnPlane(normal)
   car.q.premultiply(transport).normalize()
+  keepLongitudinalVelocity(car)
   car.grounded = true
   car.angular.set(0, 0, 0)
   car.flipTime = 0
@@ -104,31 +130,27 @@ function attach(car: Car, normal: Vector3, distance: number) {
 
 function drive(car: Car, input: Input, dt: number) {
   const forward = nose.clone().applyQuaternion(car.q)
-  const right = X.clone().applyQuaternion(car.q)
   let speed = car.vel.dot(forward)
   const pedal = input.boost ? 1 : input.throttle - input.brake
-  if (pedal === 0) {
-    speed = Math.sign(speed) * Math.max(0, Math.abs(speed) - 6 * dt)
-  } else if (speed * pedal < 0) {
-    speed += pedal * 38 * dt
+  if (pedal === 0 || speed * pedal < 0) {
+    const decel = pedal === 0 ? coastDeceleration : Math.abs(pedal) * brakeDeceleration
+    speed = Math.sign(speed) * Math.max(0, Math.abs(speed) - decel * dt)
   } else {
     const limit = pedal > 0 ? 22 : 13
-    const accel = 24 - 14 * Math.min(1, Math.abs(speed) / limit)
+    const accel = 32 - 16 * Math.min(1, Math.abs(speed) / limit)
     if (Math.abs(speed) < limit) speed = clamp(speed + pedal * accel * dt, -limit, limit)
-    else if (!input.boost) speed = Math.sign(speed) * Math.max(limit, Math.abs(speed) - 8 * dt)
+    else if (!input.boost) speed = Math.sign(speed) * Math.max(limit, Math.abs(speed) - 14 * dt)
   }
+  // Gravity opposes a climb and assists a descent, without introducing
+  // any lateral sliding on the pitch. The motor can still sustain a climb.
+  if (speed !== 0) speed -= gravity * forward.y * dt
   if (input.boost) speed += thrust * dt
-  const sideways = car.vel.dot(right)
-  car.vel.copy(forward).multiplyScalar(speed).addScaledVector(right, sideways)
-  const rate = (input.slide ? 4.7 : 3.25) / (1 + Math.abs(speed) * 0.024)
-  const yaw = -input.steer * rate * clamp(speed / 3.5, -1, 1) * dt
+  speed = clamp(speed, -maxSpeed, maxSpeed)
+  // The same modifier that rolls in flight tightens the steering on a surface.
+  const rate = (input.slide ? sharpSteeringRate : steeringRate) / (1 + Math.abs(speed) * 0.021)
+  const yaw = -input.steer * rate * clamp(speed / 2.5, -1, 1) * dt
   car.q.multiply(new Quaternion().setFromAxisAngle(Y, yaw)).normalize()
-  // Rotate momentum into the new heading according to tyre grip. A slide
-  // allows the nose to turn independently of the direction of travel.
-  const grip = input.slide ? 1.65 : 17
-  const side = X.clone().applyQuaternion(car.q)
-  car.vel.addScaledVector(side, -car.vel.dot(side) * (1 - Math.exp(-grip * dt)))
-  car.vel.clampLength(0, maxSpeed)
+  car.vel.copy(nose).applyQuaternion(car.q).multiplyScalar(speed)
 }
 
 function jump(car: Car, input: Input) {
@@ -188,9 +210,16 @@ function constrainCar(car: Car, dt: number) {
   const local = normal.clone().applyQuaternion(car.q.clone().invert())
   if (distance > supportAlong(local) + 1e-8) return
   car.flipTime = 0
+  // Below the grip threshold, resolve penetration without catching the
+  // car on the wall as it falls. A landing on the floor always has grip.
+  const approach = car.vel.dot(normal)
+  if (car.vel.lengthSq() - approach * approach + 1e-8 < minimumRideSpeed(normal.y) ** 2) {
+    car.pos.addScaledVector(normal, supportAlong(local) - distance)
+    if (approach < 0) car.vel.addScaledVector(normal, -1.08 * approach)
+    return
+  }
   const turn = 6 * dt
   if (local.y > Math.cos(turn)) return attach(car, normal, distance)
-  const approach = car.vel.dot(normal)
   if (approach < 0) car.vel.addScaledVector(normal, -(local.y < 0 ? 1.15 : 1) * approach)
   // Recover over a few ticks with the contact point on the surface, rather
   // than teleporting the centre down by a metre on a nose-first landing.
@@ -213,7 +242,7 @@ function moveCar(car: Car, input: Input, dt: number) {
   constrainCar(car, dt)
 }
 
-// Two longitudinal capsules give a stable contact even during side-to-side slides.
+// Two longitudinal capsules give a stable contact even during side impacts.
 function carContact(a: Car, b: Car, dt: number) {
   const offset = b.pos.clone().sub(a.pos)
   if (offset.lengthSq() > 25) return
@@ -262,7 +291,7 @@ function hitBall(car: Car, ball: Ball, contactPosition: Vector3, contactVelocity
   const impulse = closing * 1.64
   ball.vel.addScaledVector(n, impulse)
   car.vel.addScaledVector(n, -impulse * 0.085).clampLength(0, maxSpeed)
-  if (car.grounded) car.vel.projectOnPlane(Y.clone().applyQuaternion(car.q))
+  if (car.grounded) keepLongitudinalVelocity(car)
   ball.spin.addScaledVector(n.cross(car.vel), -0.12)
 }
 
@@ -360,5 +389,8 @@ export function step(cars: Car[], ball: Ball, inputs: Input[], dt: number): numb
   for (let i = 0; i < cars.length; i++) {
     for (let j = i + 1; j < cars.length; j++) carContact(cars[i], cars[j], dt)
   }
-  return moveBall(cars, ball, dt)
+  const goal = moveBall(cars, ball, dt)
+  // Include any loss of momentum from car and ball contacts in this tick.
+  for (const car of cars) if (car.grounded) releaseIfSlow(car)
+  return goal
 }

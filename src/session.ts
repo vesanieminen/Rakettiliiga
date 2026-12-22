@@ -1,5 +1,6 @@
 import { spawnBall, spawnCar, step, type Car, type Input } from './physics'
 import { Vector3 } from 'three'
+import { updateBots } from './bots'
 export const HZ = 120
 export const neutral = (): Input => ({
   throttle: 0,
@@ -10,9 +11,16 @@ export const neutral = (): Input => ({
   boost: false,
   slide: false,
 })
-export type Mode = 'practice' | 'match'
+export type Mode = 'practice' | 'match' | 'solo' | 'coop'
+export const modeNames: Record<Mode, string> = {
+  practice: 'Free play',
+  match: 'Local versus',
+  solo: 'Solo vs bot',
+  coop: 'Co-op vs bots',
+}
 export type Driver = {
   device: string
+  bot: boolean
   car: Car
   team: number
   charge: number
@@ -39,17 +47,21 @@ export class Session {
   hits = 0
   lastGoal = 0
   constructor(public mode: Mode) {}
-  get waiting() {
-    return this.mode === 'match' && new Set(this.drivers.map((p) => p.team)).size < 2
+  get againstBots() {
+    return this.mode === 'solo' || this.mode === 'coop'
   }
-  join(device: string) {
-    if (this.drivers.length >= 4 || this.drivers.some((p) => p.device === device)) return
-    const id = [0, 1, 2, 3].find((i) => !this.drivers.some((p) => p.car.id === i))!
-    const waiting = this.waiting
-    const balance = this.drivers.reduce((n, p) => n + (p.team === 0 ? 1 : -1), 0)
-    const team = balance > 0 ? 1 : balance < 0 ? 0 : id % 2
+  get humans() {
+    return this.againstBots ? this.drivers.filter((d) => !d.bot) : this.drivers
+  }
+  get waiting() {
+    if (this.mode === 'practice') return false
+    return !this.drivers.some((p) => p.team === 0) || !this.drivers.some((p) => p.team === 1)
+  }
+
+  private addDriver(device: string, id: number, team: number, bot: boolean) {
     const p: Driver = {
       device,
+      bot,
       car: spawnCar(id),
       team,
       charge: 1,
@@ -60,17 +72,45 @@ export class Session {
       orbitY: 0,
     }
     this.position(p)
-    this.drivers.push(p)
+    // Keep devices in join order, before AI cars. Only devices get viewports.
+    if (bot) this.drivers.push(p)
+    else this.drivers.splice(this.humans.length, 0, p)
+    return p
+  }
+
+  join(device: string) {
+    if (this.drivers.length >= 4 || this.drivers.some((p) => p.device === device)) return
+    const id = [0, 1, 2, 3].find((i) => !this.drivers.some((p) => p.car.id === i))!
+    const waiting = this.waiting
+    const balance = this.drivers.reduce((n, p) => n + (p.team === 0 ? 1 : -1), 0)
+    const team = this.againstBots ? 0 : balance > 0 ? 1 : balance < 0 ? 0 : id % 2
+    const p = this.addDriver(device, id, team, false)
+    if (this.againstBots) {
+      // The co-op lobby is a warm-up until a second controller joins. During
+      // an active match a friend and a second opponent can enter mid-rally.
+      if (this.humans.length === 2) this.mode = 'coop'
+      if (this.mode === 'solo' || this.humans.length === 2) {
+        if (!this.drivers.some((d) => d.bot)) this.addDriver('bot1', 2, 1, true)
+        if (this.mode === 'coop') this.addDriver('bot2', 3, 1, true)
+      }
+    }
     if (waiting && !this.waiting) this.restart()
     return p
   }
   leave(device: string) {
+    if (!this.humans.some((p) => p.device === device)) return
     this.drivers = this.drivers.filter((d) => d.device !== device)
+    if (this.againstBots) {
+      // Dropping back to 1v1 preserves both remaining cars and the ball.
+      this.drivers = this.drivers.filter((d) => !d.bot || d.car.id === 2)
+      if (!this.humans.length) this.drivers = []
+      else this.mode = 'solo'
+    }
     if (this.waiting) this.countdown = 0
   }
   position(p: Driver) {
     const c = (p.car = spawnCar(p.car.id))
-    const end = this.mode === 'match' && p.team === 1 ? -1 : 1
+    const end = this.mode !== 'practice' && p.team === 1 ? -1 : 1
     c.pos.set(this.mode === 'practice' ? [0, 9, -9, 18][c.id] : 0, 0.83, 24 * end)
     c.q.setFromAxisAngle(new Vector3(0, 1, 0), end < 0 ? Math.PI : 0)
     // Keep occupied spawn lanes free, even when someone joins during a rally.
@@ -89,7 +129,7 @@ export class Session {
   restart() {
     this.ball = spawnBall()
     for (const p of this.drivers) this.position(p)
-    this.countdown = this.mode === 'match' && !this.waiting ? 3 : 0
+    this.countdown = this.mode !== 'practice' && !this.waiting ? 3 : 0
   }
   practiceAction(p: Driver, action: 'car' | 'ball' | 'lob') {
     if (this.mode !== 'practice') return
@@ -114,7 +154,8 @@ export class Session {
       for (const p of this.drivers) p.controls.jump = false
       return
     }
-    const match = this.mode === 'match' && !this.waiting
+    const match = this.mode !== 'practice' && !this.waiting
+    if (match && this.againstBots) updateBots(this.drivers, this.ball, dt)
     const before = this.ball.vel.clone()
     const inputs = this.drivers.map((p) => {
       let boost = p.controls.boost

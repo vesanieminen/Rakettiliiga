@@ -1,17 +1,19 @@
 import './style.css'
+import { noticesUrl } from './assets'
 import { Garage } from './garage'
 import { FINISHES } from './vehicle'
 import { World } from './world'
 import { poll, type Device } from './input'
-import { Session, HZ, PAINT, TEAM, neutral, type Mode } from './session'
+import { Session, HZ, PAINT, TEAM, neutral, modeNames, type Mode } from './session'
 import { splitRects } from './positions'
-import { engine, soundOn, toggle, tone, unlock } from './audio'
+import { engine, soundOn, toggle, tone, unlock, audioLocked } from './audio'
 
 const ui = document.querySelector<HTMLElement>('#ui')!
 const loading = document.getElementById('loading')!
 const toast = document.getElementById('toast')!
 const testing = navigator.webdriver && new URLSearchParams(location.search).has('playtest')
 const icons = {
+  solo: '<rect x="4" y="7" width="16" height="13" rx="4"/><path d="M12 7V3M10 3h4M9 12v1m6-1v1m-6 3h6M2 12v3m20-3v3"/>',
   garage: '<path d="M3 19V9l9-5 9 5v10M6 17v-6h12v6M6 14h12M6 17h12"/>',
   play: '<path d="M6 4l13 8-13 8z" fill="currentColor"/>',
   arrow: '<path d="M4 12h15m-7-7 7 7-7 7"/>',
@@ -35,7 +37,7 @@ const action = (id: string, label: string, icon?: Icon) =>
   '" class="action">' +
   (icon ? svg(icon) : '') +
   label +
-  svg('arrow') +
+  (icon === 'back' ? '' : svg('arrow')) +
   '</button>'
 const tool = (id: string, title: string, name: Icon, show = false) =>
   '<button class="tool ' +
@@ -56,7 +58,7 @@ const guide = [
   ['Steer · pitch in air', 'Left stick', 'A D · W S'],
   ['Jump · flip', 'Cross / A', 'Space'],
   ['Boost', 'Circle / B', 'Shift'],
-  ['Slide · roll', 'L1 / LB', 'Q'],
+  ['Tight turn · air roll', 'L1 / LB', 'Q'],
   ['Orbit camera', 'Right stick', 'Arrows'],
   ['Ball camera', 'Triangle / Y', 'E'],
   ['Lob · reset car', 'D-pad up · down', 'T · R'],
@@ -66,7 +68,7 @@ const guide = [
 ]
 let world: World, game: Session | undefined
 let garage: Garage | undefined
-type Screen = 'garage' | 'home' | 'pause' | 'controls' | 'credits' | 'game' | 'result'
+type Screen = 'matches' | 'garage' | 'home' | 'pause' | 'controls' | 'credits' | 'game' | 'result'
 let screen: Screen = 'home',
   returnTo: Screen = 'home'
 let focus = 0,
@@ -91,25 +93,25 @@ function select(idx: number) {
 }
 function hud() {
   if (!game) return
-  const n = game.drivers.length,
+  const n = game.humans.length,
     rects = splitRects(n, innerWidth, innerHeight)
   ui.innerHTML =
     '<section class="game ' +
     (n > 1 ? 'split' : '') +
     '">' +
-    game.drivers
+    game.humans
       .map((p, i) => {
         const r = rects[i],
           name = 'P' + (p.car.id + 1),
-          match = game!.mode === 'match'
+          match = game!.mode !== 'practice'
         const tags = game!.drivers
           .filter((d) => d !== p)
           .map(
             (d) =>
               '<div class="tag" hidden style="--label:' +
               PAINT[match ? d.team : d.car.id] +
-              '">P' +
-              (d.car.id + 1) +
+              '">' +
+              (d.bot ? 'BOT ' + (d.car.id - 1) : 'P' + (d.car.id + 1)) +
               '</div>',
           )
           .join('')
@@ -132,7 +134,7 @@ function hud() {
         )
       })
       .join('') +
-    '<div class="timebar"></div><div class="banner"></div><div class="status"></div><button class="pause" aria-label="Pause" data-do="pause">' +
+    '<div class="timebar"></div><div class="banner"></div><div class="status"></div><button class="unlock" data-do="unlock" hidden>Click for sound</button><button class="pause" aria-label="Pause" data-do="pause">' +
     svg('pause') +
     '</button></section>'
 }
@@ -159,7 +161,7 @@ function setScreen(s: Screen) {
       <div class="location"><span class="flag"></span>SATAMA &nbsp; / &nbsp; FINLAND</div>
       <div class="home-menu">
         <h1 aria-label="Rakettiliiga">RAKETTI<span>LIIGA<svg viewBox="0 0 96 40"><path d="M0 39 16 1h16L16 39zm23 0L39 1h16L39 39zm23 0L62 1h15L61 39Z"/><circle cx="85" cy="11" r="10"/></svg></span></h1>
-        <div class="home-actions">${action('practice', 'Free play', 'play')}${action('match', 'Local match', 'match')}${action('garage', 'Garage', 'garage')}</div>
+        <div class="home-actions">${action('practice', 'Free play', 'play')}${action('matches', 'Play match', 'match')}${action('garage', 'Garage', 'garage')}</div>
         <small>${svg('players')}1–4 players &nbsp;·&nbsp; Local split screen</small>
       </div>
       <nav class="tools">${tool('controls', 'Controls', 'gamepad', true)}${tool('audio', soundOn() ? 'Mute sound' : 'Enable sound', soundOn() ? 'sound' : 'muted')}${tool('fullscreen', 'Fullscreen', 'fullscreen')}</nav>
@@ -170,6 +172,17 @@ function setScreen(s: Screen) {
     let title = '',
       content = '',
       kicker = 'Rakettiliiga'
+    if (s === 'matches') {
+      kicker = 'Satama · 3 minutes · Sudden death on ties'
+      title = 'Play match'
+      const option = (mode: Mode, icon: Icon, detail: string, count: string) =>
+        `<button data-do="${mode}" class="action match-option">${svg(icon)}<span>${modeNames[mode]}<small>${detail}</small></span><b>${count}</b>${svg('arrow')}</button>`
+      content =
+        option('solo', 'solo', 'Take on one AI opponent.', '1v1') +
+        option('coop', 'players', 'Team up locally against two bots.', '2v2') +
+        option('match', 'match', 'Play against friends on this screen.', '2–4P') +
+        action('home', 'Back', 'back')
+    }
     if (s === 'controls') {
       title = 'Controls'
       content =
@@ -177,19 +190,21 @@ function setScreen(s: Screen) {
         guide
           .map((row, i) => row.map((t) => (i ? '<span>' + t + '</span>' : '<b>' + t + '</b>')).join(''))
           .join('') +
-        '</div><p>Centre the stick and jump, then pull back and boost to fly. Push the stick first for a flip. Drive up any wall to ride the ceiling. Jump to detach.</p><p>Join during play with a new controller. Free play has unlimited boost and no opponents. Practice resets and lobs affect the shared ball.</p>' +
+        '</div><p>Centre the stick and jump, then pull back and boost to fly. Push the stick first for a flip. Keep your speed up on walls and the ceiling. Slow down to fall or jump to detach.</p><p>Hold L1 / LB for tighter turns on the ground. Join during play with a new controller. In solo, a friend can join to turn the match into 2v2. Free play has unlimited boost and no opponents. Practice resets and lobs affect the shared ball.</p>' +
         action('back', 'Back', 'back')
     }
     if (s === 'credits') {
       title = 'Credits'
       content =
-        '<p>Satama · A noncommercial car-soccer prototype.</p><p><a target="_blank" rel="noopener" href="https://sketchfab.com/3d-models/2026-tesla-model-y-performance-8a0bc252f9da4015a02a7bd99efd4847">2026 Tesla Model Y Performance</a> by BloxBloger, <a target="_blank" rel="noopener" href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>. Adapted via <a target="_blank" rel="noopener" href="https://github.com/vesanieminen/showroom/blob/main/ASSETS.md">Showroom</a>. Simplified meshes, separate wheel pivots, custom paint, lights and boost effects.</p><p>Built with Three.js. Barlow typefaces by Jeremy Tribby. Independent project, unaffiliated with Tesla. <a target="_blank" rel="noopener" href="./notices.txt">Asset licences</a></p>' +
+        '<p>Satama · A noncommercial car-soccer prototype.</p><p><a target="_blank" rel="noopener" href="https://sketchfab.com/3d-models/2026-tesla-model-y-performance-8a0bc252f9da4015a02a7bd99efd4847">2026 Tesla Model Y Performance</a> by BloxBloger, <a target="_blank" rel="noopener" href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>. Adapted via <a target="_blank" rel="noopener" href="https://github.com/vesanieminen/showroom/blob/main/ASSETS.md">Showroom</a>. Simplified meshes, separate wheel pivots, custom paint, lights and boost effects.</p><p>Built with Three.js. Barlow typefaces by Jeremy Tribby. Independent project, unaffiliated with Tesla. <a target="_blank" rel="noopener" href="' +
+        noticesUrl +
+        '">Asset licences</a></p>' +
         action('back', 'Back', 'back')
     }
     if (s === 'pause' && game) {
       const p = game.drivers.find((p) => p.device === owner) || game.drivers[0]
       title = 'Paused'
-      kicker = 'P' + (p.car.id + 1) + ' · ' + (game.mode === 'practice' ? 'Free play' : 'Local match')
+      kicker = 'P' + (p.car.id + 1) + ' · ' + modeNames[game.mode]
       content =
         action('resume', 'Resume', 'play') +
         action('garage', 'Garage', 'garage') +
@@ -201,7 +216,16 @@ function setScreen(s: Screen) {
     }
     if (s === 'result' && game) {
       kicker = 'Full time · ' + game.scores.join(' – ')
-      title = TEAM[game.scores[0] > game.scores[1] ? 0 : 1] + ' wins'
+      const won = game.scores[0] > game.scores[1]
+      title = game.againstBots
+        ? won
+          ? game.mode === 'coop'
+            ? 'Team victory'
+            : 'You win'
+          : game.mode === 'coop'
+            ? 'Bots win'
+            : 'Bot wins'
+        : TEAM[won ? 0 : 1] + ' wins'
       content = action('restart', 'Rematch', 'match') + action('home', 'Main menu', 'back')
     }
     ui.innerHTML =
@@ -233,7 +257,7 @@ function leave(id: string) {
   if (!p) return
   game.leave(id)
   notice('P' + (p.car.id + 1) + ' left')
-  if (!game.drivers.length) {
+  if (!game.humans.length) {
     garage = undefined
     setScreen('home')
   } else if (screen === 'game') hud()
@@ -265,7 +289,8 @@ function command(which: string, id = '') {
     garage = undefined
     setScreen(returnTo)
   }
-  if (which === 'practice' || which === 'match')
+  if (which === 'matches') setScreen('matches')
+  if (which === 'practice' || which === 'match' || which === 'solo' || which === 'coop')
     start(which, [id || devices.find((d) => d.id !== 'keys')?.id || 'keys'])
   if (which === 'pause' && game) {
     owner = id || game.drivers[0].device
@@ -299,7 +324,7 @@ function command(which: string, id = '') {
   if (which === 'restart' && game)
     start(
       game.mode,
-      game.drivers.map((p) => p.device),
+      game.humans.map((p) => p.device),
     )
 }
 ui.addEventListener('pointermove', (e) => {
@@ -313,7 +338,8 @@ ui.addEventListener('pointerover', (e) => {
   const target = (e.target as HTMLElement).closest('button')
   if (target && buttons.includes(target)) select(buttons.indexOf(target))
 })
-window.addEventListener('keydown', () => unlock(), { once: true })
+window.addEventListener('keydown', unlock)
+window.addEventListener('pointerdown', unlock)
 window.addEventListener('resize', () => {
   if (screen === 'game') hud()
 })
@@ -323,7 +349,7 @@ window.addEventListener('blur', () => {
 function readDevices(dt: number) {
   devices = poll(dt)
   if (game) {
-    for (const p of [...game.drivers]) {
+    for (const p of [...game.humans]) {
       if (!devices.some((d) => d.id === p.device) || devices.find((d) => d.id === p.device)?.exit)
         leave(p.device)
     }
@@ -356,7 +382,8 @@ function readDevices(dt: number) {
         return
       }
       if (d.back || d.menu) {
-        if (screen === 'controls' || screen === 'credits') command('back')
+        if (screen === 'matches') command('home')
+        else if (screen === 'controls' || screen === 'credits') command('back')
         else if (screen === 'pause') command('resume')
         else if (d.menu && screen === 'home') command('practice', d.id)
         return
@@ -371,7 +398,7 @@ function readDevices(dt: number) {
           hud()
           notice('P' + (joined.car.id + 1) + ' joined')
           tone(330, 690, 0.18)
-        } else notice('Four players already connected')
+        } else notice(game.againstBots ? 'Both co-op seats are taken' : 'Four players already connected')
       } else if (d.menu && d.id === 'keys') command('pause')
       continue
     }
@@ -392,6 +419,7 @@ function set(el: Element, s: string) {
   if (el.textContent !== s) el.textContent = s
 }
 function updateHUD(g: Session, views: ReturnType<World['draw']>) {
+  ui.querySelector<HTMLElement>('.unlock')!.hidden = !audioLocked()
   const time = Math.ceil(g.clock)
   set(
     ui.querySelector('.banner')!,
@@ -404,7 +432,7 @@ function updateHUD(g: Session, views: ReturnType<World['draw']>) {
           : '',
   )
   const board = ui.querySelector('.timebar')!
-  if (g.mode === 'match') {
+  if (g.mode !== 'practice') {
     const label =
       '<b>' +
       g.scores[0] +
@@ -418,19 +446,27 @@ function updateHUD(g: Session, views: ReturnType<World['draw']>) {
     if (board.innerHTML !== label) board.innerHTML = label
   }
   const stat = ui.querySelector('.status')!
-  const keyboard = g.drivers[0].device === 'keys'
-  const tips = g.waiting
-    ? 'Waiting for a rival · Cross / A to join'
-    : g.drivers.length >= 4
-      ? ''
-      : hint > 0 && g.mode === 'practice'
+  const humans = g.humans
+  const keyboard = humans[0].device === 'keys'
+  const join =
+    'Cross / A to join' + (!humans.some((p) => p.device === 'keys') ? ' · Enter for keyboard' : '')
+  let tips = ''
+  if (g.waiting) tips = (g.againstBots ? 'Waiting for teammate' : 'Waiting for a rival') + ' · ' + join
+  else if (g.againstBots) {
+    if (g.mode === 'solo')
+      tips = hint > 0 ? '1v1 · Attack the coral goal' : 'Add teammate for 2v2 · ' + join
+    else if (hint > 0) tips = '2v2 · Attack the coral goal'
+  } else if (humans.length < 4) {
+    tips =
+      hint > 0 && g.mode === 'practice'
         ? keyboard
           ? 'WASD drive · Space jump · Shift boost · T lob · Esc help'
           : 'RT drive · Cross / A jump · Circle / B boost · ↑ lob'
-        : 'Cross / A to join' + (!g.drivers.some((p) => p.device === 'keys') ? ' · Enter for keyboard' : '')
+        : join
+  }
   set(stat, tips)
   ui.querySelectorAll<HTMLElement>('.cell').forEach((el, i) => {
-    const p = g.drivers[i]
+    const p = humans[i]
     set(
       el.querySelector('.name span')!,
       (g.mode === 'practice' ? 'FREE PLAY' : TEAM[p.team].toUpperCase()) +
@@ -521,6 +557,8 @@ async function boot() {
           garage: garage?.draft,
           mode: game?.mode,
           scores: game?.scores,
+          waiting: game?.waiting,
+          countdown: game?.countdown,
           goals: game?.goals,
           hits: game?.hits,
           clock: game?.clock,
@@ -528,6 +566,9 @@ async function boot() {
           players:
             game?.drivers.map((p) => ({
               id: p.car.id,
+              bot: p.bot,
+              team: p.team,
+              velocity: p.car.vel.toArray(),
               pos: p.car.pos.toArray(),
               rot: p.car.q.toArray(),
               attached: p.car.grounded,
