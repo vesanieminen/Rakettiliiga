@@ -16,22 +16,30 @@ async function checkOfflineIcons(page, manifestURL, icons) {
       const url = links.find(([role, dims]) => role === kind && dims === size + 'x' + size)?.[2]
       assert(url?.startsWith(base + 'icons/') && !seen.has(url), 'Missing or shared ' + kind + ' ' + size)
       seen.add(url)
-      const [response] = await Promise.all([
+      const [response, icon] = await Promise.all([
         page.waitForResponse(url),
         page.evaluate(async (src) => {
-          const image = await fetch(src)
-          const bitmap = await createImageBitmap(await image.blob())
+          // Inspect the same bytes the browser decodes. Some Chromium builds
+          // return an empty body when DevTools rereads a cached response.
+          const blob = await (await fetch(src)).blob()
+          const bitmap = await createImageBitmap(blob)
+          const { width, height } = bitmap
           bitmap.close()
+          const png = new DataView(await blob.arrayBuffer())
+          // PNG type 2 is RGB. A tRNS chunk could still add transparency.
+          let transparent = false
+          for (let i = 8; i < png.byteLength; i += png.getUint32(i) + 12) {
+            if (png.getUint32(i + 4) === 0x74524e53) transparent = true
+          }
+          return { width, height, type: blob.type, colour: png.getUint8(25), transparent }
         }, url),
       ])
       assert(response.ok() && response.fromServiceWorker(), url)
-      const png = await response.body()
-      assert.equal(png.toString('hex', 0, 8), '89504e470d0a1a0a', url)
-      // The PNG header carries the native dimensions and colour type.
-      // Even truecolour RGB (type 2) can specify a transparent colour key.
-      assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20), png[25]], [size, size, 2], url)
-      for (let i = 8; i < png.length; i += png.readUInt32BE(i) + 12)
-        assert.notEqual(png.toString('ascii', i + 4, i + 8), 'tRNS', url)
+      assert.deepEqual(
+        icon,
+        { width: size, height: size, type: 'image/png', colour: 2, transparent: false },
+        url,
+      )
     }
   }
   console.log('PASS Offline icons • Apple touch, favicon, regular and maskable RGB PNGs')
