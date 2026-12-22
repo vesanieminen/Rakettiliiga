@@ -51,6 +51,18 @@ test('jump fires all lift jets, pitch and roll bias the correct pair and yaw use
   assert(ports[4] > ports[5] && ports[6] > ports[7])
   assert(ports[8] < 0.01 && ports[9] === 0)
 })
+test('holding forward through takeoff leaves the lift jets balanced until a fresh pitch input', () => {
+  const { p, tick } = setup()
+  p.controls.pitch = -1
+  p.controls.throttle = 1
+  p.controls.jump = true
+  tick(16)
+  assert.equal(p.jets.pitch, 0)
+  assert.equal(portPower(p.jets, 4), portPower(p.jets, 6))
+  p.controls.pitch = 1
+  tick(1)
+  assert.ok(p.jets.pitch > 0 && p.car.angular.x > 0)
+})
 test('both jumps pulse the lift jets once, a third press cannot fire them again', () => {
   const { p, tick } = setup()
   p.controls.jump = true

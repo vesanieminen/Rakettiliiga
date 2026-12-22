@@ -181,16 +181,19 @@ await browserRun(
       assert(Math.max(...cam.carNDC.slice(0, 2).map(Math.abs)) < 1, JSON.stringify(cam))
     }
     await press(13)
-    await pad(0, [0], [1, 0, 0, 0])
+    // Keep steering and accelerating through both presses. A diagonal held
+    // from the ground should yaw in flight without pitching or flipping.
+    const turn = [0.6, -0.8, 0, 0]
+    await pad(0, [0, 7], turn)
     const first = (await frames()).players[0]
     assert(!first.attached && first.airJump && !first.flip && Math.abs(first.velocity[0]) < 0.001)
-    await pad(0, [0])
     const held = await frames(14)
     assert(held.players[0].airJump)
+    assert(Math.abs(held.players[0].rot[0]) < 0.001 && Math.abs(held.players[0].rot[1]) > 0.1)
     assert(await page.locator('.name i').isVisible())
-    await pad(0, [])
+    await pad(0, [7], turn)
     await tick()
-    await pad(0, [0])
+    await pad(0, [0, 7], turn)
     const extra = (await frames()).players[0]
     assert(!extra.airJump && !extra.flip && extra.velocity[1] > 12)
     assert(!(await page.locator('.name i').isVisible()))
@@ -213,9 +216,7 @@ await browserRun(
     const midway = await frames(20)
     level(midway)
     await capture('dodge')
-    console.log(
-      'PASS Double jump • vertical takeoff, neutral lift, directional flip, no hold or third jump',
-    )
+    console.log('PASS Double jump • held steering, extra lift, deliberate flip, no auto-repeat or third jump')
     await press(13)
     await pad(0, [1], [1, 0, 0, 0])
     await tick(5)
@@ -594,6 +595,17 @@ await browserRun(
     const lift = (await tick()).players[0]
     assert(lift.airJump && !lift.flip && lift.velocity[1] > 9)
     await tick(8)
+    await page.keyboard.press('Space')
+    const higher = (await tick()).players[0]
+    assert(!higher.flip && !higher.airJump && higher.velocity[1] > 11 && Math.abs(higher.rot[0]) < 0.001)
+    // Release and press W again in the air to request a forward flip.
+    await page.keyboard.press('r')
+    await tick()
+    await page.keyboard.press('Space')
+    await tick()
+    await page.keyboard.up('w')
+    await tick(8)
+    await page.keyboard.down('w')
     await page.keyboard.press('Space')
     assert((await tick()).players[0].flip > 0)
     await page.keyboard.up('w')

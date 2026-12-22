@@ -1,4 +1,5 @@
 import { stadiumCue } from './stadiumAudio'
+import { Vector3 } from 'three'
 import { skidLevel } from './physics'
 import type { Session } from './session'
 import { boostGains, driveVoice, makeAir } from './driveAudio'
@@ -7,6 +8,7 @@ let ctx: AudioContext | undefined,
   air: AudioBufferSourceNode,
   boostVolume: ConstantSourceNode
 const voices: ReturnType<typeof driveVoice>[] = []
+const nose = new Vector3()
 export const boostLevels = ['Off', 'Low', 'Medium', 'High'] as const
 export const boostSounds = ['Air', 'Electric', 'Pulse'] as const
 function preference(key: string, choices: readonly string[], fallback: number) {
@@ -132,15 +134,19 @@ export function engine(game?: Session) {
       continue
     }
     const p = drivers[slot]
-    voices[id] ??= driveVoice(ctx, air, master, boostVolume, boostSound)
+    voices[id] ??= driveVoice(ctx, air, master, boostVolume, boostSound, id)
+    // Both triggers can either accelerate or brake depending on travel direction.
+    const longitudinal = p.car.vel.dot(nose.set(0, 0, -1).applyQuaternion(p.car.q))
+    const boost = p.controls.boost && p.charge > 0
+    const pedal = boost ? 1 : p.controls.throttle - p.controls.brake
     voices[id](
       {
         speed: p.car.vel.length(),
-        power: Math.max(p.controls.throttle, p.controls.brake),
-        braking: p.controls.brake,
+        power: Math.abs(pedal),
+        braking: longitudinal * pedal < 0 ? Math.abs(pedal) : 0,
         attached: p.car.grounded,
         skid: skidLevel(p.car, p.controls),
-        boost: p.controls.boost && p.charge > 0,
+        boost,
       },
       drivers.length > 1 ? (slot % 2 ? 0.36 : -0.36) : 0,
       mix,

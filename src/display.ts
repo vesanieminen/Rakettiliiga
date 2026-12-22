@@ -95,13 +95,3 @@ export function installGuide() {
     return 'In Chrome, open the <b>⋮ menu</b> and choose <b>Install app</b> or <b>Add to Home screen</b>. Select <b>Install</b>, then launch the game from its icon.'
   return 'In Chrome or Edge, choose <b>Install Rakettiliiga</b> in the address bar or browser menu. On Mac, use Safari’s <b>File → Add to Dock</b>. Open the app from its icon.'
 }
-
-export async function registerGame() {
-  if (!import.meta.env.PROD || !hosted || !('serviceWorker' in navigator)) return
-  // Storage policies can throw on access as well as reject registration.
-  try {
-    await navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' })
-  } catch (error) {
-    console.warn('Offline play unavailable', error)
-  }
-}

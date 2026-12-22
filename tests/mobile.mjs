@@ -134,10 +134,28 @@ async function mobile({ page, frames, capture, pad }) {
   await up()
   idle(await driver())
 
-  // Holding the first jump must not spend the aerial press.
+  // The vertical stick doubles as an accelerator. Keep that finger down
+  // through both jumps without pitching into the floor or spending a flip.
   await tap('reset')
   const jump = await point('jump', 2),
     boost = await point('boost', 3)
+  const forward = { ...stick, y: stick.y - 44 }
+  await down(stick)
+  await move(forward)
+  assert.ok((await driver(18)).speed > 5)
+  await down(forward, jump)
+  const takeoff = await driver(12)
+  assert.ok(takeoff.airJump && Math.abs(takeoff.rot[0]) < 0.001)
+  await up(jump)
+  await tick(2)
+  await down(forward, jump)
+  const lift = await driver()
+  assert.ok(!lift.flip && !lift.airJump && lift.velocity[1] > 12 && Math.abs(lift.rot[0]) < 0.001)
+  await up()
+  idle(await driver())
+
+  // Holding the first jump must not spend the aerial press.
+  await tap('reset')
   await down(stick, jump, boost)
   const airborne = await driver(9)
   assert.ok(airborne.airJump && !airborne.attached && airborne.pos[1] > 1.8)

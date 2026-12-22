@@ -1,4 +1,4 @@
-# Rakettiliiga · v0.8.0
+# Rakettiliiga · v0.9.0
 
 [Play in your browser](https://vesanieminen.github.io/Rakettiliiga/) · [Offline HTML](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html) · [Controls](#controls) · [Game plan](docs/GAME_PLAN.md) · [Physics comparison](docs/GAME_PLAN.md#7-how-the-prototype-compares-with-rocket-league) · [Credits and licences](ASSETS.md)
 
@@ -16,7 +16,9 @@ Tap the fullscreen icon in the main menu or pause screen. If the browser blocks 
 - **Android** — Open the game in Chrome. Choose **Install app** or **⋮ → Add to Home screen → Install**.
 - **Desktop** — Use the browser’s install button in Chrome or Edge, or **File → Add to Dock** in Safari on Mac.
 
-Launch from the new icon to play without browser tabs. The device may still show system bars. Open the installed app online the first time and let the game finish loading so it can save the arenas, cars and sounds for offline play. Clearing site data or running low on storage can remove that copy. To pick up an update, open online, close all game tabs and app windows, then relaunch.
+Launch from the new icon to play without browser tabs. The device may still show system bars. Open the installed app online the first time and let the game finish loading so it can save the arenas, cars and sounds for offline play. Clearing site data or running low on storage can remove that copy.
+
+The main menu shows the running version beside **Credits**. The app checks for updates on launch, on returning to the foreground, on reconnecting and every 15 minutes while visible. A verified update loads automatically at the main menu. You can finish a match or a Free play session first. If you still see the original menu without a version, open online, let it load, then close and reopen the saved app once. No reinstall is needed.
 
 ## First drive
 
@@ -78,7 +80,9 @@ Try **Fireworks**, **Aurora**, **Supernova** or **Confetti**. A short brass and 
 
 ## Sound
 
-Open the speaker on the home screen or **Pause → Sound settings**. Choose **Off**, **Low** (default), **Medium** or **High** for turbo boost. Try a soft rush of **Air**, the **Electric** turbine (default) or a rhythmic **Pulse**. Use **Preview boost** to hear the current choice. The browser remembers both settings. The **Game audio** switch mutes everything.
+The electric motor changes pitch with road speed and gets louder under load. Braking brings out the higher notes of regenerative braking. Tyre noise fades when you leave the ground, while wind follows your speed through the air.
+
+Open the speaker on the home screen or **Pause → Sound settings**. Choose **Off**, **Low** (default), **Medium** or **High** for turbo boost. Each boost starts with a short pressure burst and vents as you let go. Try **Air** for a brighter rush, **Electric** for a turbine that builds with speed (default) or **Pulse** for a deeper, fluttering exhaust. Use **Preview boost** to hear the current choice. The browser remembers both settings. The **Game audio** switch mutes everything.
 
 Tap once to start audio if you launched with a controller. Returning from another app pauses play. Tap **Resume** to continue or **Enable sound** if the phone asks for a fresh gesture. Check media volume and try **Preview boost** with a nonzero boost level to test output.
 
@@ -91,7 +95,7 @@ Tap once to start audio if you launched with a controller. Returning from anothe
 | Move the left stick sideways | Steer on the ground or turn in flight |
 | Push the stick up or down | Drive or reverse on the ground. Pitch the nose down or up in flight. |
 | Hold Drive or Brake | Use a pedal independently of the stick. Keep braking to reverse. |
-| Tap Jump twice | Centre the stick for extra lift or point it for a flip on the second tap. |
+| Tap Jump twice | Keep driving for extra lift. Move the stick after takeoff for a flip on the second tap. |
 | Hold Boost, Slide or Roll | Accelerate in the direction the car faces, powerslide, or roll in the air. Brake becomes Roll during flight. |
 | Drag the field or tap Cam | Orbit while dragging or toggle ball tracking |
 | Tap Lob, Ball or Reset in Free play | Set up an aerial shot, centre the ball or reset your car |
@@ -115,7 +119,7 @@ Tap once to start audio if you launched with a controller. Returning from anothe
 
 **Cornering.** The tyres slip slightly in tight turns. Hold Square / X while steering at speed to swing the tail out. Watch for tyre smoke and listen for the squeal. Release to regain grip. Hold the brake after stopping to reverse at up to 90 km/h.
 
-**Jump twice.** The first press launches you away from the driving surface. Release and press Jump again while **2nd jump** is visible. Centre the stick for extra lift or push it at least halfway in any direction for a flip. On the keyboard, press Space again for lift or hold a direction with WASD as you press Space to flip.
+**Jump twice.** The first press launches you away from the driving surface. Release and press Jump again while **2nd jump** is visible. A centred stick or a direction held through takeoff gives you extra lift. To flip, push the stick at least halfway in a fresh direction as you jump again. For a forward flip while already driving with the stick, centre it after takeoff and push forward again. On the keyboard, keep W held for lift or release it and press it again with Space for a forward flip.
 
 **Flight.** In Free play, press D-pad up and Jump together. Pull back briefly, release the stick and hold Circle / B to fly towards the lob. Steer to turn or hold L2 / LT / Q and steer to roll. The camera keeps the horizon level, even upside down.
 
@@ -145,8 +149,8 @@ On Linux you can also set `CHROMIUM_BIN` to an installed Chromium executable. Th
 
 1. `npm test` exercises the 120 Hz physics and session code.
 2. `npm run build` type-checks and generates the static site in `dist/` and the standalone file `dist/Rakettiliiga.html`.
-3. `npm run playtest` serves the build under `/Rakettiliiga/`. Playwright checks gameplay, split screens, virtual gamepads, keyboard input, touch gestures and controller handoff in Chromium. It also checks fullscreen, installation eligibility and offline driving with audio after an interruption.
-4. Review the screenshots and audio in `test-results/` and repeat the [controller drills](docs/GAME_PLAN.md#4-playtest-v080) on hardware to check input response, sound and four-player performance.
+3. `npm run playtest` serves the build under `/Rakettiliiga/`. Playwright checks gameplay, split screens, virtual gamepads, keyboard input, touch gestures and controller handoff in Chromium. It also checks fullscreen, installation eligibility, offline driving with audio after an interruption and automatic updates before and during a match.
+4. Review the screenshots and audio in `test-results/` and repeat the [controller drills](docs/GAME_PLAN.md#4-playtest-v090) on hardware to check input response, sound and four-player performance.
 
 The production build generates a versioned service worker from the game files in `dist/`. Use `npm run preview` on localhost or serve the build over HTTPS to test installation. To regenerate the app icons from [the vector artwork](docs/icon.svg), run `sh scripts/icons.sh` with Inkscape installed.
 

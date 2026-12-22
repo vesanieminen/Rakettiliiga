@@ -49,6 +49,7 @@ export function stadiumCue(
     env.gain.setValueAtTime(0, t)
     env.gain.linearRampToValueAtTime(volume, t + attack)
     env.gain.exponentialRampToValueAtTime(0.0001, t + duration)
+    env.gain.linearRampToValueAtTime(0, t + duration + 0.001)
     noise.connect(filter).connect(env).connect(bus)
     filters.push(filter)
   }

@@ -13,19 +13,27 @@ async function install() {
   try {
     // One atomic batch. Integrity also catches stale files during a rollout
     // and servers returning a 200 HTML fallback for a missing asset.
-    const requests = Array.from(files, ([url, integrity]) =>
-      new Request(url, { integrity, cache: 'reload', mode: 'same-origin', redirect: 'error' }),
+    const requests = Array.from(
+      files,
+      ([url, integrity]) =>
+        new Request(url, { integrity, cache: 'reload', mode: 'same-origin', redirect: 'error' }),
     )
     await cache.addAll(requests)
   } catch (error) {
     await caches.delete(current)
     throw error
   }
+  // Existing sessions have already loaded the complete game. Each window
+  // decides when it is safe to reload its own document.
+  await self.skipWaiting()
 }
 self.addEventListener('install', (event) => event.waitUntil(install()))
 
-// Leave the browser's waiting phase intact. Open games finish on their own
-// release before the next worker activates and removes just our old builds.
+self.addEventListener('message', (event) => {
+  if (event.data === 'rakettiliiga:version')
+    event.source?.postMessage({ type: 'rakettiliiga:version', version })
+})
+
 async function activate() {
   const names = await caches.keys()
   const old = names.filter((name) => name.startsWith(prefix) && name !== current)

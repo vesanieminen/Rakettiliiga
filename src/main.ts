@@ -1,12 +1,13 @@
 import './style.css'
 import './mobile.css'
 import './display.css'
+import { version } from '../package.json'
+import { applyUpdate, registerGame } from './updates'
 import {
   canInstall,
   hasPrompt,
   inFullscreen,
   installGuide,
-  registerGame,
   requestInstall,
   showFullscreen,
   toggleFullscreen,
@@ -288,6 +289,7 @@ function setScreen(s: Screen) {
     return
   }
   if (s === 'home') {
+    applyUpdate()
     highlight = undefined
     game = undefined
     owner = ''
@@ -304,6 +306,7 @@ function setScreen(s: Screen) {
       <nav class="tools">${tool('controls', 'Controls', 'gamepad', true)}${tool('audio', 'Sound settings', soundOn() ? 'sound' : 'muted')}${fullscreenTool()}</nav>
       <div class="under"><button class="link" data-do="credits">Credits</button>
         ${canInstall() ? `<button class="link install-link" data-do="install">${svg('install')}Install app</button>` : ''}
+        <span class="version" aria-label="Game version ${version}">v${version}</span>
       </div>
       <div class="badge"><div><strong>${VEHICLES[modelIds[0]].name}</strong><small>${VEHICLES[modelIds[0]].subtitle}</small></div></div>
     </section>`
@@ -347,13 +350,13 @@ function setScreen(s: Screen) {
       title = 'Controls'
       content =
         (touchCapable()
-          ? '<p><b>Touch controls</b> · Drag the left stick to steer. Push up to drive or pull down to reverse. Hold Slide while steering to drift. In the air, use the stick to pitch and turn, or hold Roll to spin. Drag the field to look around. Tap Cam to track the ball.</p><p>Tap Jump, then tap it again with the stick centred to rise higher or point the stick to flip. Hold Boost to fly. In Free play, Lob sets up a shot, Ball centres the ball and Reset returns your car.</p>'
+          ? '<p><b>Touch controls</b> · Drag the left stick to steer. Push up to drive or pull down to reverse. Hold Slide while steering to drift. In the air, use the stick to pitch and turn, or hold Roll to spin. Drag the field to look around. Tap Cam to track the ball.</p><p>Keep the stick forward through both taps of Jump for extra lift. To flip forward, centre the stick after takeoff and push forward again as you tap Jump. Hold Boost to fly. In Free play, Lob sets up a shot, Ball centres the ball and Reset returns your car.</p>'
           : '') +
         '<div class="guide">' +
         guide
           .map((row, i) => row.map((t) => (i ? '<span>' + t + '</span>' : '<b>' + t + '</b>')).join(''))
           .join('') +
-        '</div><p>Jump once to lift off. Release and press Jump again in the air with the stick centred to rise higher, or push it in any direction for a flip. Pull back and boost to fly. Carry speed up walls and keep boosting across the ceiling. Release boost to drop.</p><p>Hold Square / X to swing the tail out. In the air, steer to turn or hold L2 / LT and steer to roll. Hit a rival nose-first when your speed turns gold (119 km/h) to demolish them for 2.5 seconds. Teammates are safe. Join during play with a spare controller. Drive over a gold bolt in any corner or on either side of midfield to refill boost. Pads recharge after 8 seconds. Free play has unlimited boost and no opponents.</p>' +
+        '</div><p>Jump once to lift off. Keep driving or steering and tap Jump again for extra lift. To flip, move the stick or press a fresh direction in the air as you jump again. Pull back and boost to fly. Carry speed up walls and keep boosting across the ceiling. Release boost to drop.</p><p>Hold Square / X to swing the tail out. In the air, steer to turn or hold L2 / LT and steer to roll. Hit a rival nose-first when your speed turns gold (119 km/h) to demolish them for 2.5 seconds. Teammates are safe. Join during play with a spare controller. Drive over a gold bolt in any corner or on either side of midfield to refill boost. Pads recharge after 8 seconds. Free play has unlimited boost and no opponents.</p>' +
         action('back', 'Back', 'back')
     }
     if (s === 'credits') {
@@ -894,7 +897,7 @@ async function boot() {
   setScreen('home')
   paint(0.016)
   loading.remove()
-  void registerGame()
+  void registerGame(() => screen === 'home')
   if (testing) {
     Object.assign(window, {
       playtest: {

@@ -1,10 +1,10 @@
 # Rakettiliiga | Game plan
 
-**v0.8.0 · Desktop and mobile browsers · One to four local players · Noncommercial**
+**v0.9.0 · Desktop and mobile browsers · One to four local players · Noncommercial**
 
 Choose one of four Finnish arenas and customise your car in the Garage. Lob the ball, jump level, pitch the nose up and boost into a volley. Watch the finish in slow motion.
 
-[Play now](https://vesanieminen.github.io/Rakettiliiga/) · [Offline HTML](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html) · [Controls](#2-controls-and-garage) · [Arenas and physics](#3-arenas-and-the-simulation) · [Playtest](#4-playtest-v080) · [Roadmap](#5-next-steps) · [Scale comparison](#7-how-the-prototype-compares-with-rocket-league)
+[Play now](https://vesanieminen.github.io/Rakettiliiga/) · [Offline HTML](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html) · [Controls](#2-controls-and-garage) · [Arenas and physics](#3-arenas-and-the-simulation) · [Playtest](#4-playtest-v090) · [Roadmap](#5-next-steps) · [Scale comparison](#7-how-the-prototype-compares-with-rocket-league)
 
 ![An airborne white Model Y lining up a volley over a dark teal court at sunset](satama-concept.png)
 
@@ -48,10 +48,12 @@ In Free play, Lob sets up an aerial shot, Ball returns the ball to the centre, a
 
 ### Sound
 
+The motor pitch follows wheel speed through a single reduction gear. Acceleration brings out the traction motor, braking shifts the sound towards higher harmonics and steady cruising lets the tyres and wind come forward. Tyre noise drops out in flight. A shared stereo source feeds the jet exhaust, with a different starting point for each local player.
+
 Open the speaker on the main menu or choose **Sound settings** from pause. Move up or down between rows and left or right to try each option. The boost choices apply immediately to all drivers and the Garage. The browser remembers your preferences when storage is available.
 
-- **Volume** sets the gain on ignition, the sustained jet and the release. Off, Low, Medium and High use 0%, 23%, 42% and 70% of the former gain respectively. Low is the default. The other driving sounds and goal music keep their own levels.
-- **Sound** selects Air, Electric or Pulse. Electric is the original turbine sound at the new volume. Air uses filtered noise and Pulse adds rhythmic modulation. Select **Preview boost** to listen again.
+- **Volume** sets the gain on ignition, the sustained jet and the release. Off, Low, Medium and High use 0%, 23%, 42% and 70% of the full signal respectively. Low is the default. Boost volume leaves the motor, road noise and goal music unchanged.
+- **Sound** selects Air, Electric or Pulse. Air emphasises escaping gas. Electric adds a rising compressor sound. Pulse adds a low flutter to the exhaust. Each voice has a valve opening, a sustained jet and a short pressure release. Select **Preview boost** to listen again.
 
 ### Gamepad and keyboard
 
@@ -73,7 +75,7 @@ Use a controller with a standard browser mapping. The keyboard can occupy one of
 | Leave | Hold Create | Hold View | Hold Backspace |
 | Skip goal replay | Cross or Square | A or X | Space, Enter or X |
 
-**Jump timing.** The first press always launches the car away from the driving surface, even at full steering. Release Jump and press it again before landing. Centre the stick for extra lift in the direction the roof points, or push it at least halfway in any direction for a flip relative to the car. Diagonals count. On the keyboard, release WASD for extra lift or hold a direction for the flip.
+**Jump timing.** The first press always launches the car away from the driving surface, even at full steering. Release Jump and press it again before landing. A neutral stick or a direction held since takeoff gives extra lift in the direction the roof points. Holding forward through takeoff keeps the nose level. You can still steer in flight. To flip, move the stick at least halfway in a fresh direction after takeoff. To reuse a held direction, centre the stick first. Diagonals count. Holding W through both jumps gives extra lift. Release W and press it again with the second jump for a forward flip.
 
 The **2nd jump** indicator stays visible until you use that press or land. You also get one jump or flip if you fall off a wall or ceiling. Holding Jump never triggers another jump. The stick has a 15% dead zone on each axis.
 
@@ -114,7 +116,7 @@ Open **Arenas** from the main menu or pause screen. Preview the courts with the 
 
 All four courts use the same physics, including tyre grip on ice. Mint and coral lights mark the goals. A curved seam shows the ball’s spin, and a ring on the floor marks the spot below it.
 
-| Element | v0.8.0 | Gameplay |
+| Element | v0.9.0 | Gameplay |
 | --- | --- | --- |
 | Court | 192 × 144 m, 36 m ceiling | The floor, four walls and ceiling flow into one continuous driving surface through 7.5 m bends. |
 | Goals | 32 m wide, 11 m high, 12 m deep | Cars and the ball can enter either goal. The curved net connects the floor, sides, back and inside roof. |
@@ -138,14 +140,14 @@ Momentum carries the car through an upper bend. On the flat ceiling, staying att
 - **Drive.** On level ground, speed tops out at 28 m/s on forward throttle, 25 m/s in reverse and 36 m/s with boost. Boost also applies forward throttle. Gravity slows a climb and speeds up a descent.
 - **Turn.** At 28 m/s and full steering, the tyres slip about 2.6° from the direction the car faces. Steering builds from zero at rest to full response at 2.5 m/s, then eases as speed increases.
 - **Powerslide.** Hold Square / X while steering to swing the tail out. Starting at 28 m/s with full throttle and steering, the car slides at about 31° after a quarter second and 46° after half a second. [Smoke](../src/skid.ts) and [tyre squeal](../src/driveAudio.ts) build with sideways speed. Release the button and centre the stick to regain grip in about a quarter second.
-- **Jump.** The first press adds 9.6 m/s away from the surface. A neutral second press adds up to 9.6 m/s in the direction the roof points. It stops adding lift at 14.4 m/s and preserves faster climbs.
-- **Flip.** A directional second press adds 7 m/s in the selected direction and starts a 0.6 s rotation. Close to the ground, the game adds clearance and delays rotation by up to 0.16 s to protect the nose. A collision can interrupt the flip.
+- **Jump.** The first press adds 9.6 m/s away from the surface. A second press without a fresh direction adds up to 9.6 m/s in the direction the roof points. It stops adding lift at 14.4 m/s and preserves faster climbs.
+- **Flip.** A second press with a fresh direction adds 7 m/s in the selected direction and starts a 0.6 s rotation. Close to the ground, the game adds clearance and delays rotation by up to 0.16 s to protect the nose. A collision can interrupt the flip.
 - **Fly.** Boost adds 32 m/s² along the nose against 18 m/s² of downward gravity. Release it to coast. Poor landings roll back onto the tyres.
 - **Contact.** An oriented rounded box follows the chassis for ball hits. A pair of lengthwise capsules handles two-car contact. The ball loses speed to drag, caps at 60 m/s and keeps 67% of incoming speed perpendicular to a fixed surface on hard rebounds. Very soft contacts settle. The goal check counts each complete crossing once.
 
 A single level jump rises 2.52 m and lasts 1.06 s. A neutral second press about 0.27 s after launch raises the peak to 7.60 m without boost. On the ground at 28 m/s, releasing the throttle stops the car in 1.28 s over 17.70 m. Full braking takes 0.44 s and 6.01 m.
 
-## 4. Playtest v0.8.0
+## 4. Playtest v0.9.0
 
 ### Quick browser loop
 
@@ -159,6 +161,7 @@ Use Node 24 and run `npm ci` once from the repository root. Start the game with 
 | Connect a controller during a touch match and then disconnect it | Check that the touch controls disappear and return, without losing the car, score or boost. |
 | Change boost volume and sound while paused | Compare each preview and reopen the game to check persistence. With boost set to Off, the motor, wind and scoring cues should remain audible. |
 | Press D-pad up and jump together with the stick centred, pull back for a quarter second, then hold Circle / B | The car starts at 11 m/s with a lob 20 m ahead. The ball rises and then descends through about 5.8 m after 1.1 s if untouched. Repeat to practise an aerial. |
+| Hold the touch stick forward or keep W down through both jumps, then repeat with a fresh forward input | The car stays level through both presses when the input is held. Releasing and reapplying forward in the air should give a forward flip on the second press. |
 | Jump once while steering, then release and press Jump again with the stick centred | The first press lifts the car without a flip. The second adds lift. Check that the **2nd jump** indicator clears and a third press has no effect until landing. |
 | Try a directional second press in all eight directions | Check front and rear clearance, diagonal rotation and recovery after hitting a bank. |
 | Repeat a tight turn with and without Square / X | Compare slight tyre slip with a sustained powerslide. Look for smoke and listen for tyre scrub only during a slide. Release and check how quickly grip returns. |
@@ -194,7 +197,7 @@ Review bot positioning and passing lanes before adding difficulty settings. Onli
 
 The [project](https://github.com/vesanieminen/Rakettiliiga) uses TypeScript, Three.js, the Gamepad API and WebGL 2. A single renderer draws each view into a separate rectangle and adjusts resolution as frame times change. Web Audio synthesizes the motor, boost thrusters, tyre scrub, impacts and goal music.
 
-`npm run build` creates the site in `dist/` and a standalone `dist/Rakettiliiga.html`. The site includes a manifest and a service worker scoped to the game. It caches the full set of game files together and switches releases after the previous game windows close. The single HTML file embeds its assets and runs independently. GitHub Actions publishes both. Share the [game link](https://vesanieminen.github.io/Rakettiliiga/) for a preview of the [main menu](../public/social/main-menu.png). For offline play, right-click [Rakettiliiga.html](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html), choose **Save link as** and open the saved file in a WebGL 2 browser.
+`npm run build` creates the site in `dist/` and a standalone `dist/Rakettiliiga.html`. The site includes a manifest and a service worker scoped to the game. The [worker](../src/sw.js) verifies and saves a complete build before activating. Each open game compares its release with the active worker and [reloads at the main menu](../src/updates.ts). The visible version comes from the running game bundle. The [update test](../tests/update.mjs) simulates a failed release, a foreground update, an update during play and an offline relaunch. The single HTML file embeds its assets and runs independently. GitHub Actions publishes both. Share the [game link](https://vesanieminen.github.io/Rakettiliiga/) for a preview of the [main menu](../public/social/main-menu.png). For offline play, right-click [Rakettiliiga.html](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html), choose **Save link as** and open the saved file in a WebGL 2 browser.
 
 [BloxBloger’s 2026 Tesla Model Y Performance](https://sketchfab.com/3d-models/2026-tesla-model-y-performance-8a0bc252f9da4015a02a7bd99efd4847) is licensed under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). The game uses an adapted copy of the [Showroom GLB](https://github.com/vesanieminen/showroom/blob/ce9c1e592cd92ff33707f83f1667e4ba9a0064ec/public/models/model-y.glb). Preserve the author, source, licence and modifications in the [asset notices](../ASSETS.md) and in-game credits. Commercial use requires permission or a replacement asset.
 

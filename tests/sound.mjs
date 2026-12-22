@@ -82,22 +82,42 @@ export async function testSound(page) {
       }
       const result = await demo.startRendering()
       const timbres = [0, 1, 2].map((i) => {
-        const start = (i * interval + 0.76) * rate
-        const block = result.getChannelData(0).slice(Math.round(start), Math.round(start) + rate)
-        const energy = block.reduce((sum, v) => sum + v * v, 0)
-        // Measure the Electric whistle and the 7 Hz Pulse amplitude envelope.
-        function component(hz, power) {
-          let real = 0,
-            imaginary = 0
-          for (let n = 0; n < block.length; n++) {
-            const phase = (n * 2 * Math.PI * hz) / rate
-            const sample = power ? block[n] ** 2 : block[n]
-            real += sample * Math.cos(phase)
-            imaginary += sample * Math.sin(phase)
+        const start = i * interval
+        // Both channels contribute to the pressure and spectral measurements.
+        // Differencing adjacent samples weights the higher frequencies, so
+        // the bright air stream separates from the bass-heavy pulsed nozzle.
+        const measure = (a, b) => {
+          let energy = 0,
+            edges = 0,
+            whistle = 0
+          const from = Math.round((start + a) * rate)
+          const to = Math.round((start + b) * rate)
+          for (let lane = 0; lane < 2; lane++) {
+            const data = result.getChannelData(lane)
+            let re = 0,
+              im = 0
+            for (let n = from; n < to; n++) {
+              const sample = data[n]
+              energy += sample * sample
+              edges += (sample - data[n - 1]) ** 2
+              const phase = (n * 2 * Math.PI * 355) / rate
+              re += sample * Math.cos(phase)
+              im += sample * Math.sin(phase)
+            }
+            whistle += re * re + im * im
           }
-          return Math.hypot(real, imaginary) / (power ? energy : Math.sqrt(energy * rate))
+          return {
+            rms: Math.sqrt(energy / ((to - from) * 2)),
+            brightness: edges / energy,
+            whistle: Math.sqrt(whistle / (energy * (to - from))),
+          }
         }
-        return { rms: Math.sqrt(energy / rate), tone: component(355, false), pulse: component(7, true) }
+        return {
+          ...measure(0.76, 1.76),
+          onset: measure(0.12, 0.18).rms,
+          release: measure(1.86, 2.05).rms,
+          stopped: measure(2.42, 2.48).rms,
+        }
       })
       return { rms, ...encode(audio), comparison: encode(result), timbres }
     },
@@ -112,10 +132,16 @@ export async function testSound(page) {
   console.log('Boost sound levels • Air, Electric, Pulse', amplitudes)
   assert(comparison.peak < 0.17 && Math.min(...amplitudes) > 0.01)
   assert(Math.max(...amplitudes) < Math.min(...amplitudes) * 1.25)
-  assert(air.tone < 0.13 && electric.tone > 0.2 && pulse.tone < 0.13)
-  assert(air.pulse < 0.2 && electric.pulse < 0.2 && pulse.pulse > 0.3)
+  assert(air.brightness > 1.5 * electric.brightness && electric.brightness > 1.15 * pulse.brightness)
+  for (const voice of timbres) {
+    assert(voice.whistle < 0.1, 'A steady 355 Hz boost whistle should not return')
+    assert(voice.onset > 0.01 && voice.release > 0.002 && voice.release < voice.rms)
+    assert(voice.stopped < 0.0001)
+  }
+  console.log('PASS Audio • distinct air, compressor and pulsed exhaust, pressure onset and release')
   writeWave('boost-sounds', rate, comparison.pcm)
   await testBoostMix(page, source, rate)
+  await testSplitScreen(page, source)
   const cues = 'src/stadiumAudio.ts'
   const { code } = await transformWithOxc(readFileSync(cues, 'utf8'), cues)
   const sounds = await page.evaluate(
@@ -225,6 +251,52 @@ async function testBoostMix(page, source, rate) {
     'PASS Audio • Garage and driving boost gains',
     levels[0].map((gain) => gain.toFixed(2)),
   )
+}
+
+// Four simultaneous drivers at High with rapid valve taps and a pause in
+// mid-boost. Measure the raw sum before the master compressor at phone rates.
+async function testSplitScreen(page, source) {
+  const { peak, rms, tail } = await page.evaluate(async (source) => {
+    const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }))
+    const { boostGains, makeAir, driveVoice } = await import(url)
+    URL.revokeObjectURL(url)
+    const rate = 48000
+    const ctx = new OfflineAudioContext(2, 3 * rate, rate)
+    const air = makeAir(ctx)
+    const volume = ctx.createConstantSource()
+    volume.offset.value = boostGains[3]
+    volume.start()
+    for (let seat = 0; seat < 4; seat++) {
+      const voice = driveVoice(ctx, air, ctx.destination, volume, () => seat % 3, seat)
+      for (let frame = 0; frame < 144; frame++) {
+        const t = frame / 60
+        const speed = Math.min(36, 60 * t)
+        const boost = frame < 60 || frame % 10 < 5
+        voice(
+          { speed, boost, power: 1, braking: 0, attached: true, skid: +(t > 1.4) },
+          seat % 2 ? 0.36 : -0.36,
+          0.5,
+          t,
+        )
+      }
+      voice(undefined, 0, 1, 2.4)
+    }
+    const audio = await ctx.startRendering()
+    let peak = 0,
+      tail = 0,
+      energy = 0
+    for (let lane = 0; lane < 2; lane++) {
+      const samples = audio.getChannelData(lane)
+      for (let n = 0; n < samples.length; n++) {
+        peak = Math.max(peak, Math.abs(samples[n]))
+        if (n > 2.8 * rate) tail = Math.max(tail, Math.abs(samples[n]))
+        energy += samples[n] * samples[n]
+      }
+    }
+    return { peak, tail, rms: Math.sqrt(energy / (2 * audio.length)) }
+  }, source)
+  assert(peak < 0.98 && rms > 0.02 && rms < 0.15 && tail < 0.0001)
+  console.log('PASS Audio • four drivers at High, repeated boosts and pause', { peak, rms, tail })
 }
 
 function writeWave(name, rate, pcm) {
