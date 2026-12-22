@@ -1350,3 +1350,11 @@ h2 {
 .cell.out .speed, .cell.out .arrow {
   visibility: hidden;
 }
+
+.cell .name i {
+  border-left: 1px solid #ffffff50;
+  padding-left: 0.65em;
+  color: #ffde84;
+  font-style: normal;
+  text-transform: uppercase;
+}

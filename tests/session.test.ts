@@ -27,7 +27,7 @@ function near(value: number, expected: number) {
 
 // Enter a goal from just short of the whole-ball threshold in one tick.
 function score(game: Session, end: 1 | -1) {
-  game.ball.pos.set(0, 3, 65.7 * end)
+  game.ball.pos.set(0, 3, 97.7 * end)
   game.ball.vel.set(0, 0, 36 * end)
   advance(game, 1)
 }
@@ -160,7 +160,7 @@ test('waiting play cannot carry a shot into kickoff and countdown consumes jump 
   const a = join(game, 'pad0')
   assert.ok(game.waiting)
   a.controls.boost = true
-  advance(game, HZ)
+  advance(game, HZ * 1.5)
   assert.equal(game.clock, 180)
   assert.deepEqual(game.scores, [0, 0])
   assert.ok(game.ball.vel.z < 0)
@@ -169,8 +169,8 @@ test('waiting play cannot carry a shot into kickoff and countdown consumes jump 
   assert.equal(game.countdown, 3)
   assert.deepEqual(game.ball.pos.toArray(), [0, 1.8, 0])
   assert.equal(game.ball.vel.length(), 0)
-  assert.equal(a.car.pos.z, 24)
-  assert.equal(b.car.pos.z, -24)
+  assert.equal(a.car.pos.z, 36)
+  assert.equal(b.car.pos.z, -36)
   a.controls.jump = true
   advance(game, 3 * HZ)
   assert.equal(game.countdown, 0)
@@ -264,7 +264,7 @@ test('co-op waits for two distinct humans and reserves the other two seats for b
   assert.ok(game.waiting)
   first.controls.throttle = 1
   advance(game, HZ / 2)
-  assert.ok(first.car.pos.z < 24)
+  assert.ok(first.car.pos.z < 36)
   assert.deepEqual(game.drivers, [first])
   assert.equal(game.clock, 180)
   assert.equal(game.countdown, 0)
@@ -274,7 +274,7 @@ test('co-op waits for two distinct humans and reserves the other two seats for b
   const second = join(game, 'pad1')
   assert.equal(game.waiting, false)
   assert.equal(game.countdown, 3)
-  assert.equal(first.car.pos.z, 24)
+  assert.equal(first.car.pos.z, 36)
   assert.equal(game.join('keys'), undefined)
   assert.deepEqual(game.humans, [first, second])
   assert.deepEqual(
@@ -356,7 +356,7 @@ test('boost lasts three seconds and stays empty until a pad is collected', () =>
   assert.equal(mint.charge, 0)
   game.position(mint)
   mint.charge = 0
-  mint.car.pos.set(30, 0.83, 56.45)
+  mint.car.pos.set(62, 0.83, 88.45)
   mint.controls.throttle = 1
   advance(game, HZ / 2)
   assert.equal(mint.charge, 1)
@@ -381,11 +381,11 @@ test('driving the ball into either home net awards the opponent a point', () => 
   for (const end of [-1, 1]) {
     const { game, mint, coral } = liveMatch()
     const own: Driver = end === 1 ? mint : coral
-    own.car.pos.z = end * 40
+    own.car.pos.z = end * 72
     own.car.q.set(0, end === 1 ? 1 : 0, 0, end === 1 ? 0 : 1)
     own.car.vel.z = end * 22
     own.controls.throttle = 1
-    game.ball.pos.z = end * 48
+    game.ball.pos.z = end * 80
     for (let i = 0; i < 2 * HZ && !game.goals; i++) advance(game, 1)
     assert.equal(game.lastGoal, end)
     assert.deepEqual(game.scores, end === 1 ? [0, 1] : [1, 0])

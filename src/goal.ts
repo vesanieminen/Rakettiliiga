@@ -3,10 +3,13 @@ import { Vector3 } from 'three'
 // Dimensions are measured to the inside of the frame. The opening's corner
 // radius is one ball radius, so a ball just inside both posts can roll in.
 // Deeper in the net the bends widen to let cars loop from floor to roof.
-export const post = 12,
-  bar = 8,
-  line = 64,
-  back = 72
+export const halfWidth = 72,
+  height = 36,
+  radius = 7.5,
+  post = 16,
+  bar = 11,
+  line = 96,
+  back = 108
 export const lip = 1.8,
   bank = 3.25
 export const seam = back - bank
@@ -19,7 +22,7 @@ export function insideRadius(z: number) {
   return lip + (bank - lip) * smooth(fraction((z - line - lip) / run))
 }
 export function outsideRadius(x: number) {
-  return lip + (7.5 - lip) * smooth(fraction((x - post) / 10))
+  return lip + (radius - lip) * smooth(fraction((x - post) / 10))
 }
 
 // Signed clearance with inward unit normal, used by wheels, aerial contacts,
@@ -84,7 +87,7 @@ export function goalSurface(p: Vector3) {
   const d = Math.hypot(floor, edge)
   normal.multiplyScalar(edge)
   normal.y += floor
-  normal.x += (sx * (d - floor - edge) * (7.5 - lip) * derivative(fraction((x - post) / 10))) / 10
+  normal.x += (sx * (d - floor - edge) * (radius - lip) * derivative(fraction((x - post) / 10))) / 10
   const scale = d / normal.length()
   return { normal: normal.normalize(), distance: (r - d) * scale }
 }
@@ -104,8 +107,8 @@ export function clipCamera(
   }
   if (
     Math.max(Math.abs(camera.z), Math.abs(focus.z)) < line - margin ||
-    Math.min(Math.abs(camera.x), Math.abs(focus.x)) > 22 ||
-    Math.min(camera.y, focus.y) > 14
+    Math.min(Math.abs(camera.x), Math.abs(focus.x)) > post + 10 ||
+    Math.min(camera.y, focus.y) > height / 2
   ) {
     project(camera, margin, 1)
     return

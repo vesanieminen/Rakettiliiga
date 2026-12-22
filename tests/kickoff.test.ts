@@ -9,7 +9,7 @@ function symmetric(g: Session) {
   for (const p of g.drivers) {
     const { pos, q, vel } = p.car
     const radius = Math.hypot(pos.x, pos.z)
-    assert.equal(radius, count > 2 ? 25 : 24)
+    assert.equal(radius, count > 2 ? 37.5 : 36)
     assert.equal(vel.length(), 0)
     const forward = new Vector3(0, 0, -1).applyQuaternion(q)
     assert(forward.dot(new Vector3(-pos.x, 0, -pos.z).normalize()) > 0.999999)
@@ -42,8 +42,8 @@ test('kickoff lanes face centre and are mirrored after joins, departures and goa
     symmetric(g)
     // Parking in the other car's next lane must not move that spawn.
     g.countdown = 0
-    g.drivers[1].car.pos.set(-7, 0.83, 24)
-    g.ball.pos.set(0, 3, -65.7)
+    g.drivers[1].car.pos.set(-10.5, 0.83, 36)
+    g.ball.pos.set(0, 3, -97.7)
     g.ball.vel.z = -36
     g.tick(1 / HZ)
     assert.equal(g.goals, 1)
@@ -54,7 +54,7 @@ test('four identical inputs give a simultaneous 2v2 kickoff and a vertical rebou
   const g = new Session('match')
   for (const device of ['a', 'b', 'c', 'd']) g.join(device)
   for (const d of g.drivers) d.controls.boost = true
-  for (let n = 0; n < 3 * HZ + 135; n++) g.tick(1 / HZ)
+  for (let n = 0; n < 3 * HZ + 175; n++) g.tick(1 / HZ)
   assert(g.ball.pos.y > 6)
   assert(Math.hypot(g.ball.pos.x, g.ball.pos.z) < 1e-6)
   assert.equal(g.demolitions, 0)

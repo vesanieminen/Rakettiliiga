@@ -1,5 +1,5 @@
 import { MathUtils } from 'three'
-import type { Car, Input } from './physics'
+import { canJump, flipDuration, type Car, type Input } from './physics'
 
 // Car-local coordinates. Forward is -Z. These are visual actuator positions,
 // not extra forces. All cars obey the same flight and fuel rules.
@@ -19,17 +19,18 @@ export type JetState = ReturnType<typeof idleJets>
 // Sample controls at the same fixed rate as the physics. This preserves even
 // short valve pulses in the replay and under low rendering frame rates.
 export function advanceJets(j: JetState, car: Car, input: Input, dt: number) {
-  const launch = input.jump && !car.jumpHeld && car.grounded
+  const launch = input.jump && canJump(car)
   const airborne = !car.grounded
-  const turn = airborne && !car.flipTime
-  const flip = car.flipTime > 0 && car.flipTime < 0.6
+  const turn = airborne && !launch && !car.flipTime
+  const flip = car.flipTime > 0 && car.flipTime <= flipDuration
   // One side fires to start the flip, the other arrests rotation at the end.
-  const rollImpulse = flip ? (car.flipTime > 0.3 ? 1 : -1) : 0
+  const rollImpulse = flip ? (car.flipTime > flipDuration / 2 ? 1 : -1) : 0
   const speed = car.vel.length()
   const actuate = (from: number, to: number, rate = 26) => MathUtils.damp(from, to, rate, dt)
   j.time = (j.time + dt) % 120
   j.rear = actuate(j.rear, +input.boost, input.boost ? 38 : 18)
   j.lift = launch ? 1 : actuate(j.lift, airborne && input.boost ? 0.29 : 0, airborne ? 6.4 : 30)
+  if (launch) j.pitch = j.roll = j.yaw = 0
   j.pitch = actuate(j.pitch, turn ? input.pitch : rollImpulse * car.flipAxis.x)
   j.roll = actuate(j.roll, turn && input.airRoll ? -input.steer : rollImpulse * car.flipAxis.z)
   j.yaw = actuate(j.yaw, turn && !input.airRoll ? -input.steer : 0)

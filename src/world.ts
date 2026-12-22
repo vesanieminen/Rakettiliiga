@@ -9,7 +9,7 @@ import { Pads } from './pads'
 import type { Highlight } from './replay'
 import { paintIds, modelIds, type Garage } from './garage'
 import { surface, skidLevel } from './physics'
-import { clipCamera } from './goal'
+import { bar, clipCamera, halfWidth, height, line, post } from './goal'
 import type { Driver, Session } from './session'
 import { splitRects, type Rect } from './positions'
 const V = T.Vector3,
@@ -18,6 +18,8 @@ const V = T.Vector3,
   SIDE = new V(1, 0, 0)
 const clamp = T.MathUtils.clamp
 const TAU = Math.PI * 2
+const demoSpot = new V(halfWidth * 0.16, 0.83, line * 0.19)
+const previewGoal = new V(0, 3, -line - 1.8)
 function fabric() {
   const cnv = document.createElement('canvas')
   cnv.width = 1536
@@ -69,99 +71,143 @@ function shadow(w: number, l: number) {
   return m
 }
 
-class Chase {
-  camera = new T.PerspectiveCamera(60, 1, 0.08, 700)
-  private orientation = new T.Quaternion()
-  private look = new T.Quaternion()
+const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle))
+const bearing = (v: T.Vector3) => Math.atan2(-v.x, -v.z)
+const horizontal = (v: T.Vector3) => Math.hypot(v.x, v.z)
+const elevation = (v: T.Vector3) => Math.atan2(v.y, horizontal(v))
+
+function cameraArm(position: T.Vector3, center: T.Vector3, yaw: number, tilt: number, length: number) {
+  position
+    .set(0, Math.sin(tilt), -Math.cos(tilt))
+    .applyAxisAngle(UP, yaw)
+    .multiplyScalar(length)
+    .add(center)
+}
+
+export class Chase {
+  readonly camera = new T.PerspectiveCamera(60, 1, 0.08, 700)
   private ready = false
-  private wasAttached = false
-  private airtime = 0
+  private heading = 0
+  private azimuth = 0
   private yaw = 0
   private pitch = 0
   private targetBlend = 0
+  private lastArm = new V()
+
   adjust(player: Driver, world: Session, r: Rect, dt: number) {
-    const c = player.car,
-      cam = this.camera
-    const basis = c.q.clone()
-    if (!this.ready) this.orientation.copy(basis)
-    this.airtime = c.grounded ? 0 : this.airtime + dt
-    if (c.grounded) {
-      // Follow steering without the old yaw delay on a flat driving surface.
-      // Keep the horizon smooth through curved banks and aerial recoveries.
-      const normal = UP.clone().applyQuaternion(basis)
-      const aligned = normal.dot(UP.clone().applyQuaternion(this.orientation)) > 0.99999
-      if (this.wasAttached && aligned && this.orientation.angleTo(basis) < 0.65)
-        this.orientation.copy(basis)
-      else this.orientation.slerp(basis, 1 - Math.exp(-dt * 23))
-    } else if (c.flipTime <= 0) {
-      // Keep the launch frame briefly. Then level the horizon during a long
-      // fall so the camera never has to flip by 180 degrees at touchdown.
-      if (this.airtime > 0.16) {
-        const ahead = FORWARD.clone().applyQuaternion(this.orientation)
-        if (Math.abs(ahead.y) > 0.995) ahead.copy(UP).applyQuaternion(this.orientation).multiplyScalar(-1)
-        const heading = Math.atan2(-ahead.x, -ahead.z)
-        const level = new T.Quaternion().setFromAxisAngle(UP, heading)
-        this.orientation.rotateTowards(level, 3.2 * dt)
-      }
-      const up = UP.clone().applyQuaternion(this.orientation)
-      const aim = FORWARD.clone().applyQuaternion(basis)
-      const projected = aim.clone().projectOnPlane(up)
-      if (projected.lengthSq() > 0.08) {
-        const ahead = FORWARD.clone().applyQuaternion(this.orientation)
-        const angle = Math.atan2(ahead.clone().cross(projected).dot(up), ahead.dot(projected))
-        this.orientation.multiply(new T.Quaternion().setFromAxisAngle(UP, angle * (1 - Math.exp(-dt * 6))))
-      }
-    }
-    const up = UP.clone().applyQuaternion(this.orientation)
-    const forward = FORWARD.clone().applyQuaternion(this.orientation)
+    const c = player.car
+    const cam = this.camera
+    const nose = FORWARD.clone().applyQuaternion(c.q)
+    const aim = world.ball.pos.clone().sub(c.pos)
     const orbit = player.orbitX !== 0 || player.orbitY !== 0
+    const tracking = player.tracking && !orbit
+
+    // Only the horizontal projection controls heading. A vertical nose has
+    // no compass bearing, so keep the last one until the projection returns.
+    // If playback starts on a wall, the axle still defines a heading.
+    const flat = horizontal(nose)
+    if (!this.ready) {
+      this.heading =
+        flat > 0.1 ? bearing(nose) : bearing(UP.clone().cross(SIDE.clone().applyQuaternion(c.q)))
+      this.azimuth = tracking && horizontal(aim) > 0.9 ? bearing(aim) : this.heading
+      this.targetBlend = Number(tracking)
+    } else if (c.flipTime <= 0 && flat > 0.1) {
+      const turn = wrap(bearing(nose) - this.heading)
+      const rate = T.MathUtils.smoothstep(flat, 0.1, 0.4) * 5.8 * dt
+      this.heading += clamp(turn, -rate, rate)
+    }
     if (orbit) {
-      this.yaw = T.MathUtils.euclideanModulo(this.yaw - player.orbitX * dt * 4.2 + Math.PI, TAU) - Math.PI
+      if (this.targetBlend > 0.9) this.yaw = wrap(this.azimuth - this.heading)
+      this.yaw = wrap(this.yaw - player.orbitX * dt * 4.2)
       this.pitch = clamp(this.pitch + player.orbitY * dt * 2, -0.68, 1.08)
     } else {
       this.yaw *= Math.exp(-dt * 8)
       this.pitch *= Math.exp(-dt * 8)
     }
-    const aim = world.ball.pos.clone().sub(c.pos)
-    const ballDistance = aim.length()
-    this.targetBlend = T.MathUtils.damp(this.targetBlend, player.tracking && !orbit ? 1 : 0, 7, dt)
-    const horizontal = aim.clone().projectOnPlane(up)
-    if (horizontal.lengthSq() > 0.7) {
-      const theta = Math.atan2(forward.clone().cross(horizontal).dot(up), forward.dot(horizontal))
-      this.look.slerp(new T.Quaternion().setFromAxisAngle(UP, theta), 1 - Math.exp(-dt * 10))
-    }
-    forward
-      .applyQuaternion(new T.Quaternion().slerp(this.look, this.targetBlend))
-      .applyAxisAngle(up, this.yaw)
-    const distance = 9.6 + (1.4 * c.vel.length()) / 36
-    // Look over the Semi's tall cab as the ball approaches the bumper.
+    const ballBearing = horizontal(aim) > 0.9 ? bearing(aim) : this.azimuth
+    const turn = wrap((tracking ? ballBearing : this.heading + this.yaw) - this.azimuth)
+    const follow = tracking ? 1 - Math.exp(-dt * 12) : 1
+    this.azimuth += clamp(turn * follow, -6.5 * dt, 6.5 * dt)
+    this.targetBlend = T.MathUtils.damp(this.targetBlend, Number(tracking), 7, dt)
+    this.ready = true
+
+    const forward = FORWARD.clone().applyAxisAngle(UP, this.azimuth)
     const tall = VEHICLES[modelIds[c.id]].file === 'semi'
-    const elevation = (tall ? 0.485 : 0.32) + this.pitch
+    const speed = c.vel.length() / 36
+    // Pull out and flatten the camera arm for a ball directly overhead or
+    // beneath the car. Approach the ceiling from below with world up intact.
+    const vertical = Math.abs(aim.y) / Math.max(1, aim.length())
+    const overhead = this.targetBlend * vertical ** 2 * T.MathUtils.smoothstep(Math.abs(aim.y), 3, 21)
+    const ceiling = 1 - 2 * T.MathUtils.smoothstep(c.pos.y, height - 11, height - 1)
+    const pitch = clamp((tall ? 0.485 : 0.32) * ceiling * (1 - 0.92 * overhead) + this.pitch, -1.3, 1.3)
+    const length = 9.6 + 1.4 * speed + 8.5 * overhead
     cam.position
       .copy(c.pos)
-      .addScaledVector(forward, -Math.cos(elevation) * distance)
-      .addScaledVector(up, Math.sin(elevation) * distance)
+      .addScaledVector(forward, -Math.cos(pitch) * length)
+      .addScaledVector(UP, Math.sin(pitch) * length)
     clipCamera(cam.position, c.pos, 0.65, surface)
-    const target = c.pos.clone().addScaledVector(forward, 4.8).addScaledVector(up, 1.06)
-    if (ballDistance > 0.01)
-      target.lerp(c.pos.clone().addScaledVector(aim, Math.min(0.5, 6 / ballDistance)), this.targetBlend)
-    // Inside the net the rear panel can shorten the chase arm to a few
-    // metres. Ease the aim back and widen the view to keep the bumper in shot.
-    const net =
-      T.MathUtils.smoothstep(Math.abs(c.pos.z), 60, 64) *
-      (1 - T.MathUtils.smoothstep(Math.abs(c.pos.x), 12, 14)) *
-      (1 - T.MathUtils.smoothstep(c.pos.y, 8, 10)) *
-      (1 - T.MathUtils.smoothstep(cam.position.distanceTo(c.pos), 4.5, 9.6))
-    target.lerp(c.pos, net * 0.92)
-    cam.up.copy(up)
-    cam.lookAt(target)
+    // An end wall or net can leave the lens right on the bumper. Slide
+    // along the wall on the same side as the previous frame if possible.
+    const arm = cam.position.clone().sub(c.pos)
+    const minArm = Math.min(5.5, Math.sqrt(Math.max(0, length ** 2 - arm.y ** 2)))
+    if (horizontal(arm) < minArm - 0.001) {
+      const side = forward.clone().cross(UP)
+      const sign = Math.sign(this.lastArm.dot(side)) || Math.sign(arm.dot(side)) || 1
+      const behind = Math.max(0, -arm.dot(forward))
+      const shift = Math.sqrt(minArm ** 2 - behind ** 2)
+      const sideArm = c.pos.clone().addScaledVector(forward, -behind)
+      sideArm.y = c.pos.y + Math.sin(pitch) * length
+      for (const direction of [sign, -sign]) {
+        const alternative = sideArm.clone().addScaledVector(side, direction * shift)
+        clipCamera(alternative, c.pos, 0.65, surface)
+        const room = horizontal(arm.copy(alternative).sub(c.pos))
+        if (room >= 3 || room > horizontal(arm.copy(cam.position).sub(c.pos)))
+          cam.position.copy(alternative)
+        if (room >= 3) break
+      }
+    }
+    // Swing around the car if a post sends the camera to the opposite side.
+    // Linear interpolation here can pass straight through the chassis.
+    if (this.lastArm.lengthSq()) {
+      arm.copy(cam.position).sub(c.pos)
+      const delta = wrap(bearing(arm) - bearing(this.lastArm))
+      const pitchDelta = elevation(arm) - elevation(this.lastArm)
+      if (Math.abs(delta) > 8 * dt || Math.abs(pitchDelta) > 6 * dt) {
+        const yaw = bearing(this.lastArm) + clamp(delta, -8 * dt, 8 * dt)
+        const tilt = elevation(this.lastArm) + clamp(pitchDelta, -6 * dt, 6 * dt)
+        const reach = arm.length()
+        cameraArm(cam.position, c.pos, yaw, tilt, reach)
+        clipCamera(cam.position, c.pos, 0.65, surface)
+      }
+    }
+    this.lastArm.copy(cam.position).sub(c.pos)
+
+    const car = this.lastArm.clone().negate()
+    const ball = world.ball.pos.clone().sub(cam.position)
+    const room = T.MathUtils.smoothstep(Math.min(car.length(), horizontal(car) + 1), 4.5, 9.6)
+    const look = car.clone().addScaledVector(forward, 4.8 * room)
+    look.y += 1.06 * ceiling * room
+    const facing = horizontal(car) > 0.1 ? bearing(car) : this.azimuth
+    const ballTurn = wrap(bearing(ball) - facing)
+    const blend = this.targetBlend * (1 - T.MathUtils.smoothstep(Math.abs(ballTurn), 1.85, 2.65))
+    const yaw = facing + T.MathUtils.lerp(wrap(bearing(look) - facing), ballTurn * 0.5, blend)
+    const depth = Math.max(0.1, Math.cos(ballTurn * 0.5))
+    const carTilt = Math.atan2(car.y, horizontal(car) * depth)
+    const ballTilt = Math.atan2(ball.y, horizontal(ball) * depth)
+    const tilt = T.MathUtils.lerp(elevation(look), (carTilt + ballTilt) * 0.5, blend)
+    // Yaw then pitch only. No chassis rotation ever reaches the horizon.
+    cam.rotation.set(clamp(tilt, -1.4, 1.4), yaw, 0, 'YXZ')
     cam.aspect = r.w / r.h
-    cam.fov =
-      clamp((2 * Math.atan(Math.tan(0.78) / cam.aspect) * 180) / Math.PI, 46, 87) +
-      (3 * c.vel.length()) / 36 + net * 20
+    const base = clamp(T.MathUtils.radToDeg(2 * Math.atan(Math.tan(0.78) / cam.aspect)), 46, 87)
+    const margin = Math.asin(
+      Math.min(0.85, Math.max((tall ? 2.1 : 1.8) / car.length(), 1.8 / ball.length())),
+    )
+    const verticalFrame = Math.abs(carTilt - ballTilt) + 2 * margin
+    const horizontalFrame = 2 * Math.atan(Math.abs(Math.tan(ballTurn * 0.5)) / cam.aspect)
+    const frame = T.MathUtils.radToDeg(Math.max(verticalFrame, horizontalFrame)) * 1.1
+    const normal = base + 3 * speed + 18 * (1 - room)
+    cam.fov = T.MathUtils.lerp(normal, clamp(frame, normal, 108), blend)
     cam.updateProjectionMatrix()
-    this.wasAttached = c.grounded
-    this.ready = true
     return cam
   }
 }
@@ -253,15 +299,27 @@ export class World {
     this.scene.add(this.venue)
     this.tourTime = 0
   }
+  cameraState(car: Driver['car']) {
+    const cam = this.cameras.get(car)?.camera
+    if (!cam) return
+    return {
+      position: cam.position.toArray(),
+      up: UP.clone().applyQuaternion(cam.quaternion).toArray(),
+      right: SIDE.clone().applyQuaternion(cam.quaternion).toArray(),
+      forward: cam.getWorldDirection(new V()).toArray(),
+      carNDC: car.pos.clone().project(cam).toArray(),
+      fov: cam.fov,
+    }
+  }
   // The replay uses one shared broadcast view even in a four-player match.
   private broadcastView(w: number, h: number, highlight?: Highlight) {
     const cam = this.broadcast,
       side = highlight?.clip.side ?? -1
     const age = highlight?.age ?? 0
-    const end = highlight?.final.ball.pos ?? new V(0, 3, -65.8)
-    const target = new V(end.x * 0.52, 5.4, side * 63)
+    const end = highlight?.final.ball.pos ?? previewGoal
+    const target = new V(end.x * 0.45, bar * 0.54, side * (line - 1))
     const orbit = highlight?.live ? 6 - age * 4 : -5 - Math.max(0, age) * 2
-    cam.position.set(end.x * 0.5 + orbit, 6.6, side * (highlight ? 36 : 28))
+    cam.position.set(end.x * 0.45 + orbit, bar * 0.7, side * (line - post * (highlight ? 2.15 : 2.75)))
     if (highlight && age < 0) {
       const aim = highlight.frame.ball.pos
       // Settle into a wider view before the shot crosses the line.
@@ -306,7 +364,7 @@ export class World {
     const frame = highlight?.frame
     const preview = garage && garage.previewAge < 1.7
     this.pads.update(browse ? this.previewPads : (frame?.pads ?? game?.fuel.times), this.elapsed)
-    if (preview) this.celebration.update(garage.effect, new V(0, 3, -65.8), garage.previewAge)
+    if (preview) this.celebration.update(garage.effect, previewGoal, garage.previewAge)
     else if (highlight) this.celebration.update(highlight.effect, highlight.final.ball.pos, highlight.age)
     else this.celebration.hide()
     if (game) {
@@ -314,7 +372,7 @@ export class World {
       ball.position.copy(current.pos)
       ball.quaternion.copy(current.q)
     } else {
-      ball.position.set(13.65, 2.26 + 0.1 * Math.sin(this.elapsed * 0.9), 6.8)
+      ball.position.set(demoSpot.x + 3.65, 2.26 + 0.1 * Math.sin(this.elapsed * 0.9), demoSpot.z - 11.2)
       ball.rotation.set(0.15, 0.06 * this.elapsed, -0.6)
     }
     this.ball.visible = this.ballShadow.visible =
@@ -375,7 +433,8 @@ export class World {
         )
       } else {
         const demo = garage?.inspection
-        view.root.position.set(10, 0.83 + (demo?.height ?? 0), 18)
+        view.root.position.copy(demoSpot)
+        view.root.position.y += demo?.height ?? 0
         view.root.rotation.set(0, garage?.angle ?? -0.8, 0)
         view.update(1, 0, 0, false, false, demo?.jets)
       }
@@ -392,8 +451,8 @@ export class World {
     if (browse) {
       this.tourTime += dt
       const cam = this.tour
-      cam.position.set(-23 + 5 * Math.sin(0.17 * this.tourTime), 11.5, 31)
-      cam.lookAt(3, 5, -21)
+      cam.position.set(-halfWidth * 0.57 + 7 * Math.sin(0.17 * this.tourTime), height * 0.49, line * 0.5)
+      cam.lookAt(halfWidth * 0.06, bar * 0.63, -line * 0.32)
       cam.aspect = w / h
       cam.fov = clamp(90 / (w / h), 54, 92)
       cam.updateProjectionMatrix()
@@ -410,8 +469,8 @@ export class World {
       const cam = this.hero,
         aspect = w / h
       const narrow = aspect < 1.12
-      cam.position.set(10 + Math.sin(this.elapsed * 0.11) * 0.21, 2.3, 25.96)
-      cam.lookAt(10, 1.03, 18)
+      cam.position.set(demoSpot.x + Math.sin(this.elapsed * 0.11) * 0.21, 2.3, demoSpot.z + 7.96)
+      cam.lookAt(demoSpot.x, 1.03, demoSpot.z)
       cam.fov = narrow ? Math.min(83, 46 / aspect) : Math.max(h < 500 ? 33 : 32, (38 * 1.6) / aspect)
       cam.setViewOffset(
         w,

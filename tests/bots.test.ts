@@ -65,8 +65,8 @@ test('a contested kickoff deflects out of the centre even against full boost', (
 test('a defender intercepts an off-centre shot but can be beaten by a faster one', () => {
   for (const speed of [30, 45]) {
     const { game } = start()
-    // At 28 m/s the defender can reach either shot 6 m off centre. Aim
-    // closer to the post to test the edge of its interception range.
+    // Keep a 24 m run-up to the defender for both incoming shots.
+    game.ball.pos.z = -12
     game.ball.pos.x = 8
     game.ball.vel.z = -speed
     for (let i = 0; i < 3 * HZ && !game.goals && game.ball.vel.z < 0; i++) game.tick(dt)
@@ -77,6 +77,7 @@ test('a defender intercepts an off-centre shot but can be beaten by a faster one
 
 test('a striker jumps to strike a rising ball', () => {
   const { game, bots } = start()
+  game.ball.pos.z = -12
   game.ball.vel.y = 11
   for (let i = 0; i < 2 * HZ && game.ball.vel.z < 1; i++) game.tick(dt)
   assert.ok(!bots[0].car.grounded)
@@ -86,7 +87,7 @@ test('a striker jumps to strike a rising ball', () => {
 test('a stranded car jumps off the wall and returns to play', () => {
   const { game, bots } = start()
   const { car } = bots[0]
-  car.pos.set(39.17, 12, 1)
+  car.pos.set(71.17, 12, 1)
   car.q.setFromUnitVectors(new Vector3(0, 1, 0), new Vector3(-1, 0, 0))
   game.tick(dt)
   assert.ok(!car.grounded)
@@ -100,9 +101,9 @@ function flankApproach() {
     bots: [bot],
   } = start()
   const fuel = new Fuel()
-  bot.car.pos.set(24, 0.83, -10)
+  bot.car.pos.set(56, 0.83, -10)
   bot.charge = 0.1
-  game.ball.pos.set(13, 1.8, 43)
+  game.ball.pos.set(45, 1.8, 43)
   return { game, bot, fuel }
 }
 

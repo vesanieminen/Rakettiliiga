@@ -8,7 +8,7 @@ import { World } from './world'
 import { poll, type Device } from './input'
 import { Session, HZ, PAINT, TEAM, neutral, modeNames, type Mode } from './session'
 import { splitRects } from './positions'
-import { atRammingSpeed, skidLevel } from './physics'
+import { atRammingSpeed, canJump, skidLevel } from './physics'
 import {
   stadium,
   endMusic,
@@ -72,7 +72,7 @@ const guide = [
   ['Action', 'PS / Xbox', 'Keyboard'],
   ['Drive · reverse', 'R2 · L2 / RT · LT', 'W · S'],
   ['Steer · pitch in air', 'Left stick', 'A D · W S'],
-  ['Jump · flip', 'Cross / A', 'Space'],
+  ['Jump · jump again', 'Cross / A', 'Space'],
   ['Boost', 'Circle / B', 'Shift'],
   ['Powerslide (hold)', 'Square / X', 'X'],
   ['Air roll (hold)', 'L2 / LT', 'Q'],
@@ -172,7 +172,7 @@ function hud() {
           PAINT[match ? p.team : p.car.id] +
           '"><div class="name">' +
           name +
-          ' <span></span></div><div class="speed"><b></b><span>KM/H</span><div class="boost"><label><svg viewBox="0 0 24 24"><path fill="currentColor" d="M14 2 4 14h7l-2 8 11-13h-7z"/></svg>BOOST</label><i></i><div class="gauge"></div></div></div><div class="arrow"></div><div class="impact-label"></div>' +
+          ' <span></span><i hidden>2nd jump</i></div><div class="speed"><b></b><span>KM/H</span><div class="boost"><label><svg viewBox="0 0 24 24"><path fill="currentColor" d="M14 2 4 14h7l-2 8 11-13h-7z"/></svg>BOOST</label><i></i><div class="gauge"></div></div></div><div class="arrow"></div><div class="impact-label"></div>' +
           tags +
           '</div>'
         )
@@ -243,7 +243,7 @@ function setScreen(s: Screen) {
         guide
           .map((row, i) => row.map((t) => (i ? '<span>' + t + '</span>' : '<b>' + t + '</b>')).join(''))
           .join('') +
-        '</div><p>Centre the stick and jump, then pull back and boost to fly. Push the stick first for a flip. Keep your speed up on walls and the ceiling. Slow down to fall or jump to detach.</p><p>Hold Square / X to swing the tail out. In the air, steer to turn or hold L2 / LT and steer to roll. Hit a rival nose-first when your speed turns gold (119 km/h) to demolish them for 2.5 seconds. Teammates are safe. Join during play with a spare controller. Drive over a gold bolt in any corner or on either side of midfield to refill boost. Pads recharge after 8 seconds. Free play has unlimited boost and no opponents.</p>' +
+        '</div><p>Jump once to lift off. Release and press Jump again in the air with the stick centred to rise higher, or push it in any direction for a flip. Pull back and boost to fly. Carry speed up walls and keep boosting across the ceiling. Release boost to drop.</p><p>Hold Square / X to swing the tail out. In the air, steer to turn or hold L2 / LT and steer to roll. Hit a rival nose-first when your speed turns gold (119 km/h) to demolish them for 2.5 seconds. Teammates are safe. Join during play with a spare controller. Drive over a gold bolt in any corner or on either side of midfield to refill boost. Pads recharge after 8 seconds. Free play has unlimited boost and no opponents.</p>' +
         action('back', 'Back', 'back')
     }
     if (s === 'credits') {
@@ -505,7 +505,10 @@ function readDevices(dt: number) {
     }
     if (d.tracker) p.tracking = !p.tracking
     if (d.car || d.ball || d.lob) game.practiceAction(p, d.car ? 'car' : d.ball ? 'ball' : 'lob')
-    if (d.input.jump && p.car.grounded && !game.countdown) tone(185, 550, 0.14)
+    if (d.input.jump && canJump(p.car) && !game.countdown) {
+      if (p.car.grounded) tone(185, 550, 0.14)
+      else tone(330, 880, 0.17)
+    }
     d.input.jump ||= p.controls.jump
     p.controls = d.input
     p.orbitX = d.x
@@ -569,6 +572,7 @@ function updateHUD(g: Session, views: ReturnType<World['draw']>) {
       (g.mode === 'practice' ? 'FREE PLAY' : TEAM[p.team].toUpperCase()) +
         (p.tracking ? ' · BALL CAM' : ''),
     )
+    el.querySelector<HTMLElement>('.name i')!.hidden = !p.car.airJump || p.car.respawn > 0
     const speed = el.querySelector<HTMLElement>('.speed')!
     set(speed.querySelector('b')!, String(Math.round(p.car.vel.length() * 3.6)))
     set(speed.querySelector('i')!, g.mode === 'practice' ? '∞' : String(Math.round(p.charge * 100)))
@@ -741,6 +745,9 @@ async function boot() {
               pos: p.car.pos.toArray(),
               rot: p.car.q.toArray(),
               attached: p.car.grounded,
+              airJump: p.car.airJump,
+              flip: p.car.flipTime,
+              camera: world.cameraState(p.car),
               speed: p.car.vel.length(),
               tracking: p.tracking,
               charge: p.charge,

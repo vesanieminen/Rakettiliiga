@@ -1,3 +1,4 @@
+import { halfWidth, line, post, radius } from './goal'
 import { MathUtils, Vector3 } from 'three'
 import { PADS, type Fuel } from './fuel'
 import { step, type Ball, type Car } from './physics'
@@ -101,11 +102,12 @@ function drive(driver: Driver, ball: Ball, striker: boolean, contested: boolean,
   const contact = brain.intercept
   const delta = contact.clone().sub(pos)
   const distance = Math.hypot(delta.x, delta.z)
-  const goal = new Vector3(-contact.x, 0, 64 * attack - contact.z).normalize()
+  const goal = new Vector3(-contact.x, 0, line * attack - contact.z).normalize()
   const behind = delta.x * goal.x + delta.z * goal.z
   const cross = delta.x * goal.z - delta.z * goal.x
-  const danger = ball.pos.z * attack < -34 && Math.abs(ball.pos.x) < 17 && ball.vel.z * attack < -4
-  const nearWall = Math.abs(contact.x) > 31 || Math.abs(contact.z) > 53
+  const danger =
+    ball.pos.z * attack < 30 - line && Math.abs(ball.pos.x) < post + 5 && ball.vel.z * attack < -4
+  const nearWall = Math.abs(contact.x) > halfWidth - radius - 2 || Math.abs(contact.z) > line - radius - 4
   const clear = behind > 1 && Math.abs(cross) < 1.2 + 0.12 * behind
   // The outside lanes face the centre at kickoff. Take the run-up at
   // speed, cutting in a little to put the nose squarely behind the ball.
@@ -115,8 +117,8 @@ function drive(driver: Driver, ball: Ball, striker: boolean, contested: boolean,
   if (!striker) {
     // Cover the return lane between play and our goal, then rotate forward
     // when the first car overshoots a pass or takes itself up a wall.
-    target.x = clamp(contact.x * 0.46, -14, 14)
-    target.z = attack * clamp(attack * contact.z - 25, -54, -6)
+    target.x = clamp(contact.x * 0.46, -post - 2, post + 2)
+    target.z = attack * clamp(attack * contact.z - line * 0.4, 10 - line, -6)
   } else if (!shoot) {
     // Approach a spot in line with the goal. When on the wrong side, skirt
     // around the ball so the car can turn and attack from behind it.
@@ -140,13 +142,13 @@ function drive(driver: Driver, ball: Ball, striker: boolean, contested: boolean,
     striker &&
     ball.vel.z * attack < -12 &&
     (ball.pos.z - pos.z) * attack > 0 &&
-    Math.abs(ball.pos.x) < 13 &&
+    Math.abs(ball.pos.x) < post + 1 &&
     behind < 4 &&
     pos.z * attack < 0
   )
     target.z = pos.z + attack * 1.5
-  target.x = clamp(target.x, -34, 34)
-  target.z = clamp(target.z, -57, 57)
+  target.x = clamp(target.x, 6 - halfWidth, halfWidth - 6)
+  target.z = clamp(target.z, 7 - line, line - 7)
   target.y = 0.83
   const defending = ball.pos.z * attack < 0 || contact.z * attack < 0 || ball.vel.z * attack < -10
   const shotRange = Math.max(18, speed * 0.85 + 3)

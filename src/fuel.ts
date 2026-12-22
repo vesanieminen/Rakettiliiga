@@ -1,17 +1,21 @@
 import type { Driver } from './session'
 
-// The planar floor meets the banks at ±32.5 and ±56.5. Leave 2.5 m
-// for the 2.4 m pickup radius so the whole corner pad is driveable.
+import { halfWidth, line, radius as bankRadius } from './goal'
+
+// Inset by the pickup radius plus a small margin so the whole pad stays flat.
+const radius = 2.4
+const inset = bankRadius + radius + 0.1
+const wing = halfWidth - inset
+const end = line - inset
 export const PADS = [
-  { x: -30, z: -54 },
-  { x: 30, z: -54 },
-  { x: -30, z: 0 },
-  { x: 30, z: 0 },
-  { x: -30, z: 54 },
-  { x: 30, z: 54 },
+  { x: -wing, z: -end },
+  { x: wing, z: -end },
+  { x: -wing, z: 0 },
+  { x: wing, z: 0 },
+  { x: -wing, z: end },
+  { x: wing, z: end },
 ] as const
 
-const radius = 2.4
 export const PAD_COOLDOWN = 8
 
 export class Fuel {

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { halfWidth, height as ceiling, line as goalLine, post, back } from './goal'
 
 const { sin, cos, PI, exp } = Math
 const TAU = 2 * PI
@@ -192,23 +193,23 @@ export function decorateCourt(c: CanvasRenderingContext2D, index: number, name: 
     c.stroke()
   }
   c.lineJoin = 'round'
-  const base = c.createLinearGradient(-40, 0, 40, 0)
+  const base = c.createLinearGradient(-halfWidth, 0, halfWidth, 0)
   base.addColorStop(0, ice ? '#0c1639' : stone ? '#38353b' : '#0e382f')
   base.addColorStop(0.48, ice ? '#263f6a' : stone ? '#635f61' : '#306550')
   base.addColorStop(1, ice ? '#0d254e' : stone ? '#34333a' : '#103d37')
   c.fillStyle = base
-  c.fillRect(-40, -72, 80, 144)
+  c.fillRect(-halfWidth, -back, 2 * halfWidth, 2 * back)
   if (ice) {
     // Scratched translucent ice and fractured edges.
-    for (let i = 0; i < 1800; i++) {
-      const x = random() * 80 - 40,
-        y = random() * 144 - 72
+    for (let i = 0; i < 3200; i++) {
+      const x = (random() * 2 - 1) * halfWidth,
+        y = (random() * 2 - 1) * back
       line('#c4f4ff11', 0.042, [x, y], [x + (random() - 0.5) * 8, y + random() * 11])
     }
-    for (let i = 0; i < 112; i++) {
+    for (let i = 0; i < 174; i++) {
       const sign = i % 2 === 0 ? 1 : -1
-      let x = sign * 38,
-        y = random() * 144 - 72
+      let x = sign * (halfWidth - 2),
+        y = (random() * 2 - 1) * back
       for (let j = 0; j < 7; j++) {
         const nx = x - sign * random() * 4,
           ny = y + (random() - 0.5) * 6
@@ -219,8 +220,8 @@ export function decorateCourt(c: CanvasRenderingContext2D, index: number, name: 
       }
     }
   } else if (stone) {
-    for (let x = -40; x < 40; x += 8)
-      for (let y = -72; y < 72; y += 8) {
+    for (let x = -halfWidth; x < halfWidth; x += 8)
+      for (let y = -back; y < back; y += 8) {
         c.fillStyle = random() > 0.5 ? '#b0a59914' : '#150d1112'
         c.fillRect(x, y, 8, 8)
         line('#19243274', 0.068, [x + 8, y], [x, y], [x, y + 8])
@@ -231,31 +232,33 @@ export function decorateCourt(c: CanvasRenderingContext2D, index: number, name: 
             c.fillRect(x + u, y + v, 0.14, 0.14)
           }
       }
-    for (let i = 0; i < 680; i++) {
-      const x = random() * 80 - 40,
-        y = random() * 144 - 72
+    for (let i = 0; i < 1200; i++) {
+      const x = (random() * 2 - 1) * halfWidth,
+        y = (random() * 2 - 1) * back
       line('#241c1c22', 0.065, [x, y], [x, y + random() * 4])
     }
     // A diagonal lattice casts its shadow across the concrete.
     c.save()
     c.transform(1, 0.51, 0, 1, 0, 0)
-    for (const z of [-44, -3, 38]) {
-      for (const offset of [0, 2]) line('#100e2259', 0.45, [-44, z + offset], [44, z + offset])
-      for (let j = -44; j < 44; j += 6) line('#0f142347', 0.23, [j, z], [j + 3, z + 2], [j + 6, z])
+    for (const z of [-65, -3, 59]) {
+      for (const offset of [0, 2])
+        line('#100e2259', 0.45, [-halfWidth, z + offset], [halfWidth, z + offset])
+      for (let j = -halfWidth; j < halfWidth; j += 6)
+        line('#0f142347', 0.23, [j, z], [j + 3, z + 2], [j + 6, z])
     }
     c.restore()
   } else {
     // Pool of sunlit lawn under the central skylight and mullion shadows.
-    for (let z = -68; z <= 72; z += 8) {
+    for (let z = -back; z <= back; z += 8) {
       c.fillStyle = '#60b5721f'
-      c.fillRect(-40, z, 80, 4)
+      c.fillRect(-halfWidth, z, 2 * halfWidth, 4)
       c.fillStyle = '#051a2f38'
-      c.fillRect(-40, z, 80, 0.72)
+      c.fillRect(-halfWidth, z, 2 * halfWidth, 0.72)
     }
-    for (let x = -40; x < 40; x += 8) line('#08261654', 0.24, [x, -72], [x, 72])
+    for (let x = -halfWidth; x < halfWidth; x += 8) line('#08261654', 0.24, [x, -back], [x, back])
     for (let i = 0; i < 500; i++) {
-      const x = 38 * Math.sign(random() - 0.5),
-        y = random() * 144 - 72
+      const x = (halfWidth - 2) * Math.sign(random() - 0.5),
+        y = (random() * 2 - 1) * back
       line('#061f2c20', random() * 0.5, [x, y], [x * 0.63, y + random() * 7])
     }
   }
@@ -263,13 +266,13 @@ export function decorateCourt(c: CanvasRenderingContext2D, index: number, name: 
     c.save()
     if (s === 1) c.rotate(PI)
     const color = teams[s === -1 ? 0 : 1]
-    const g = c.createLinearGradient(0, -65, 0, -36)
+    const g = c.createLinearGradient(0, -goalLine, 0, 41 - goalLine)
     g.addColorStop(0, color + '80')
     g.addColorStop(0.27, color + '3c')
     g.addColorStop(1, color + '00')
     c.fillStyle = g
-    c.fillRect(-40, -72, 80, 38)
-    line('#fff5d5', 0.16, [-12, -64], [12, -64])
+    c.fillRect(-halfWidth, -back, 2 * halfWidth, back - goalLine + 41)
+    line('#fff5d5', 0.16, [-post, -goalLine], [post, -goalLine])
     if (stone) {
       for (const [k, col, w] of [
         [0, color, 0.45],
@@ -278,56 +281,56 @@ export function decorateCourt(c: CanvasRenderingContext2D, index: number, name: 
         line(
           col,
           w,
-          [-21 - k, -64],
-          [-21 - k, -48],
-          [-12, -39 + k],
-          [12, -39 + k],
-          [21 + k, -48],
-          [21 + k, -64],
+          [-31 - k, -goalLine],
+          [-31 - k, 22 - goalLine],
+          [-post, 37 - goalLine + k],
+          [post, 37 - goalLine + k],
+          [31 + k, 22 - goalLine],
+          [31 + k, -goalLine],
         )
     } else {
       c.strokeStyle = color
       c.lineWidth = 0.36
       c.beginPath()
-      c.arc(0, -57, 19, 0, PI)
+      c.arc(0, 7 - goalLine, 30, 0, PI)
       c.stroke()
-      line(color, 0.17, [-19, -64], [-19, -57], [19, -57], [19, -64])
+      line(color, 0.17, [-30, -goalLine], [-30, 7 - goalLine], [30, 7 - goalLine], [30, -goalLine])
     }
     for (const dir of [-1, 1]) {
       c.save()
       c.scale(dir, 1)
-      line('#fcfff3', 0.21, [31, 0], [31, -47], [22, -56], [12, -56])
-      line(color, 0.61, [32, -0.5], [32, -47.6], [22.6, -57], [12, -57])
+      line('#fcfff3', 0.21, [63, 0], [63, -73], [48, -88], [post, -88])
+      line(color, 0.61, [64, -0.5], [64, -73.6], [48.6, -89], [post, -89])
       if (stone) {
-        for (let z = -44; z < 0; z += 2) line(trim, 0.78, [32.7, z], [35.8, z - 1.6])
-        for (let j = 0; j < 4; j++)
-          line(trim, 0.42, [4, -16 - 2 * j], [6.8, -18 - 2 * j], [9.6, -16 - 2 * j])
+        for (let z = -70; z < 0; z += 2) line(trim, 0.78, [64.7, z], [67.8, z - 1.6])
+        for (let j = 0; j < 4; j++) line(trim, 0.42, [6, -23 - 3 * j], [10, -26 - 3 * j], [14, -23 - 3 * j])
       } else if (ice) {
-        for (let z = -43; z < 0; z += 3) line(color, 0.24, [27, z], [28.5, z - 1], [30, z])
+        for (let z = -69; z < 0; z += 3) line(color, 0.24, [59, z], [60.5, z - 1], [62, z])
       } else {
-        line(trim, 0.13, [28, 0], [28, -43])
-        for (let z = -43; z < 0; z += 4) petal(28, z + 2, 3.8, trim + '87')
+        line(trim, 0.13, [60, 0], [60, -69])
+        for (let z = -69; z < 0; z += 4) petal(60, z + 2, 3.8, trim + '87')
         c.strokeStyle = trim
         c.lineWidth = 0.12
         c.beginPath()
-        c.arc(31, -47, 6, PI * 0.5, PI)
+        c.arc(63, -73, 6, PI * 0.5, PI)
         c.stroke()
       }
       c.restore()
       c.save()
-      c.translate(dir * 34, -24)
+      c.translate(dir * 66, -36)
       c.rotate((dir * PI) / 2)
       c.fillStyle = '#08182dba'
-      c.fillRect(-11, -1.45, 22, 2.9)
-      c.font = 'italic 900 2.2px sans-serif'
+      c.fillRect(-14, -1.6, 28, 3.2)
+      c.font = 'italic 900 2.65px sans-serif'
       c.textAlign = 'center'
       c.fillStyle = '#f9ffff'
       c.fillText(name.toUpperCase(), 0, 0.72)
       c.restore()
-      line('#fff5dc', 0.21, [10 * dir, 0], [36 * dir, 0])
+      line('#fff5dc', 0.21, [14 * dir, 0], [68 * dir, 0])
     }
     c.restore()
   }
+  c.scale(1.4, 1.4)
   ring(10, 0.27, '#f9fef0')
   ring(9.3, 0.14, trim)
   ring(2.2, 0.2, trim)
@@ -459,10 +462,11 @@ function lake(m: Scenery) {
   m.face(0x758cb0, [-240, -2, -240], [240, -2, -240], [240, -2, 240], [-240, -2, 240])
   for (let i = 0; i < 280; i++) {
     const a = rand() * TAU,
-      r = 93 + rand() * 55,
-      x = r * sin(a),
-      z = r * cos(a)
-    const h = 6 + rand() ** 2 * 16
+      edge = Math.max(Math.abs(sin(a)), Math.abs(cos(a))),
+      depth = 26 + rand() * 47,
+      x = ((halfWidth + depth) * sin(a)) / edge,
+      z = ((back + depth) * cos(a)) / edge
+    const h = 8 + rand() ** 2 * 19
     m.face(
       0x596c95,
       [x - h * 0.23, -1.92, z],
@@ -486,8 +490,8 @@ function lake(m: Scenery) {
     }
   }
   for (const s of [-1, 1]) {
-    for (let i = -5; i <= 5; i++) {
-      const x = 52 * s,
+    for (let i = -8; i <= 8; i++) {
+      const x = (halfWidth + 12) * s,
         z = i * 12
       const h = i % 3 === 0 ? 15 : 7
       for (let j = 0; j < 3; j++) {
@@ -505,8 +509,8 @@ function lake(m: Scenery) {
       }
     }
     // Scandinavian A-frame cabins with amber windows recessed behind glass.
-    for (const x of [-34, -23, 22, 32]) {
-      const z = 86 * s
+    for (const x of [-55, -41, -26, 26, 39, 51]) {
+      const z = (back + 14) * s
       m.box(x, 1, z, 8, 6, 6, 0x212945)
       m.light(x, 2, z - 3.3 * s)
       m.box(x + 2, 6.1, z + 0.2, 1.05, 4.6, 1.1, 0x263454)
@@ -522,8 +526,8 @@ function lake(m: Scenery) {
         m.beam([x + sign * 4.9, 3.2, z - 4.1 * s], [x, 8.4, z - 4.1 * s], 0.13, 0xffecad)
       }
     }
-    for (let i = -6; i <= 6; i++) {
-      const x = 42 * s,
+    for (let i = -9; i <= 9; i++) {
+      const x = (halfWidth + 2) * s,
         z = i * 10
       const top = 5 + 3 * (1 + cos(i * 0.9))
       m.beam([x, -1, z], [x + s * 3, top, z], 0.68, 0x243b6b, 0.8)
@@ -540,15 +544,15 @@ function quarry(m: Scenery) {
   const rand = m.random
   m.face(0x918479, [-270, -3, -270], [270, -3, -270], [270, -3, 270], [-270, -3, 270])
   for (let row = 0; row < 5; row++) {
-    const count = 82
+    const count = 110
     const stone = [0x675959, 0x957469, 0x736566, 0x967f6f, 0xaf9582][row]
     for (let i = 0; i < count; i++) {
       const angle = ((i + row * 0.36) * TAU) / count
-      const radius = 80 + row * 13 + 3 * sin(angle * 9)
-      const h = 7 * row + 4 + rand() * 3 + row * (2.5 * sin(5 * angle) + 1.4 * cos(11 * angle))
+      const radius = row * 13 + 3 * sin(angle * 9)
+      const h = 9 * row + 6 + rand() * 4 + row * (2.5 * sin(5 * angle) + 1.4 * cos(11 * angle))
       const face = (offset: number, y: number, depth: number): P => {
         const a = angle + (offset * TAU) / count
-        return [(radius + depth) * 0.83 * sin(a), y, (radius + depth) * 1.24 * cos(a)]
+        return [(halfWidth + 44 + radius + depth) * sin(a), y, (back + 48 + radius + depth) * cos(a)]
       }
       const a = face(0, h, 1),
         b = face(1.02, h - 1, 2),
@@ -594,8 +598,8 @@ function quarry(m: Scenery) {
   const steel = 0x343b45,
     paint = 0xf6a329
   for (const s of [-1, 1]) {
-    const x = -29 * s,
-      z = 81 * s
+    const x = -37 * s,
+      z = (back + 9) * s
     for (const u of [-2, 2]) for (const v of [-2, 2]) m.box(x + u, 14, z + v, 0.38, 34, 0.38, paint)
     for (let j = 0; j < 8; j++) {
       const y = j * 4
@@ -620,9 +624,9 @@ function quarry(m: Scenery) {
     m.box(load, 19.5, z, 1.55, 1.5, 1.6, paint)
     m.box(load, 18.3, z, 0.33, 1.5, 0.3, steel)
 
-    for (let i = -4; i <= 4; i++) {
+    for (let i = -6; i <= 6; i++) {
       const z = i * 14,
-        x = 44 * s
+        x = (halfWidth + 4) * s
       m.box(x, 1.3, z, 3, 3.6, 14, steel)
       m.box(x, 3.16, z, 3.2, 0.23, 14, paint)
       if (i % 2 !== 0) continue
@@ -643,29 +647,31 @@ function garden(m: Scenery) {
     bulb = 0xffeca5
   m.face(0x0e4038, [-180, -2, -180], [180, -2, -180], [180, -2, 180], [-180, -2, 180])
   // A barrel-vaulted winter garden with longitudinal glazing bars.
+  const span = halfWidth + 10,
+    endWall = back + 12
   const arch = (x: number, z: number, layer = 0): P => [
     x,
-    22 + 26 * Math.sqrt(Math.max(0, 1 - (x / 46) ** 2)) + layer,
+    ceiling - 6 + 34 * Math.sqrt(Math.max(0, 1 - (x / span) ** 2)) + layer,
     z,
   ]
-  for (let i = -5; i <= 5; i++) {
+  for (let i = -8; i <= 8; i++) {
     const z = i * 15
     for (let j = 0; j < 24; j++) {
-      const x = 46 * cos((j * PI) / 24),
-        u = 46 * cos(((j + 1) * PI) / 24)
+      const x = span * cos((j * PI) / 24),
+        u = span * cos(((j + 1) * PI) / 24)
       m.beam(arch(x, z), arch(u, z), 0.7, iron, 0.6)
       m.beam(arch(x, z, -2), arch(u, z, -2), 0.36, brass, 0.3)
       m.beam(arch(x, z), arch(u, z, -2), 0.22, iron)
-      if (i < 5) {
+      if (i < 8) {
         for (const v of [5, 10]) m.beam(arch(x, z + v), arch(u, z + v), 0.12, iron)
         m.beam(arch(x, z), arch(x, z + 15), 0.19, iron)
       }
     }
     for (const s of [-1, 1]) {
-      const x = 46 * s
-      m.box(x, 11, z, 1.3, 24, 1.3, iron)
-      for (const h of [2, 3, 14, 18, 19.5, 22]) m.box(x, h, z, 2, 0.48, 2, brass)
-      m.beam([x, 14, z], [x * 0.75, 35, z], 0.41, brass)
+      const x = span * s
+      m.box(x, 15, z, 1.3, 32, 1.3, iron)
+      for (const h of [2, 3, 14, 18, 19.5, 25, 30]) m.box(x, h, z, 2, 0.48, 2, brass)
+      m.beam([x, 20, z], [x * 0.85, 46, z], 0.41, brass)
       m.beam([x, 19, z], [x - s * 2.7, 19, z], 0.36, iron)
       m.box(x - s * 2.7, 16, z, 0.1, 6, 0.1, iron)
       m.box(x - s * 2.7, 13, z, 1, 1.8, 1, bulb)
@@ -673,10 +679,10 @@ function garden(m: Scenery) {
       for (const y of [12, 14]) m.box(x - s * 2.7, y, z, 1.38, 0.22, 1.38, brass)
       // Loops of creeping vines descend from the arches.
       for (let j = 0; j < 15; j++) {
-        const side = s * (43 - rand() * 12)
+        const side = s * (span - 4 - rand() * 18)
         const start = arch(side, z, -1.7)
         const len = 2 + rand() * 12
-        if (start[1] - len < 29) continue
+        if (start[1] - len < ceiling + 2) continue
         for (let l = 0; l < len; l += 0.65) {
           const p = start[0] + sin(l) * 0.28,
             y = start[1] - l
@@ -691,28 +697,28 @@ function garden(m: Scenery) {
     }
   }
   for (const s of [-1, 1]) {
-    const z = s * 75
-    for (let x = -44; x <= 44; x += 4) {
+    const z = s * endWall
+    for (let x = -80; x <= 80; x += 4) {
       m.beam([x, -2, z], arch(x, z), x % 12 === 0 ? 0.49 : 0.18, iron)
     }
-    for (let y = 4; y <= 24; y += 5) m.box(0, y, z, 93, 0.25, 0.25, iron)
+    for (let y = 4; y <= 24; y += 5) m.box(0, y, z, span * 2, 0.25, 0.25, iron)
     // The fan window sits high over the goal to frame the crossbar.
-    const curve = (a: number, r: number): P => [r * cos(a), 21 + sin(a) * r, z - s * 0.42]
+    const curve = (a: number, r: number): P => [r * cos(a), 26 + sin(a) * r, z - s * 0.42]
     for (let j = 0; j < 32; j++) {
       const a = (j * PI) / 32,
         b = a + PI / 32
-      for (const r of [6, 17, 18]) m.beam(curve(a, r), curve(b, r), 0.27, brass)
-      if (j % 2 === 0) m.beam(curve(a, 0), curve(a, 18), 0.24, brass)
+      for (const r of [9, 24, 25]) m.beam(curve(a, r), curve(b, r), 0.27, brass)
+      if (j % 2 === 0) m.beam(curve(a, 0), curve(a, 25), 0.24, brass)
     }
-    for (let j = -4; j <= 4; j++) {
+    for (let j = -7; j <= 7; j++) {
       const x = j * 10
-      m.box(x, 10, z - s, 0.08, 18, 0.08, 0x293d32)
-      m.box(x, 9.5 + cos(j * 3), z - s, 0.95, 1.55, 0.95, bulb)
-      m.light(x, 9.5 + cos(j * 3), z - s * 1.3)
+      m.box(x, 14, z - s, 0.08, 24, 0.08, 0x293d32)
+      m.box(x, 14.5 + cos(j * 3), z - s, 0.95, 1.55, 0.95, bulb)
+      m.light(x, 14.5 + cos(j * 3), z - s * 1.3)
     }
     for (let i = 0; i < 53; i++) {
-      const x = i < 27 ? s * (56 + rand() * 22) : rand() * 100 - 50
-      const z = i < 27 ? rand() * 145 - 72 : s * (81 + rand() * 20)
+      const x = i < 27 ? s * (span + 6 + rand() * 22) : (rand() * 2 - 1) * span
+      const z = i < 27 ? (rand() * 2 - 1) * endWall : s * (endWall + 4 + rand() * 20)
       const height = 5 + rand() ** 1.4 * 21
       const top: P = [x + (rand() - 0.5) * 8, height, z + rand() * 4]
       m.beam([x, -2, z], top, 0.75, 0x55452f)
@@ -744,8 +750,8 @@ function garden(m: Scenery) {
     }
     for (let i = 0; i < 1700; i++) {
       const flank = i < 990
-      const x = flank ? s * (43 + rand() * 14) : (rand() - 0.5) * 90
-      const z = flank ? (rand() - 0.5) * 144 : s * (74 + rand() * 8)
+      const x = flank ? s * (halfWidth + 5 + rand() * 14) : (rand() * 2 - 1) * span
+      const z = flank ? (rand() * 2 - 1) * endWall : s * (back + 6 + rand() * 8)
       const a = rand() * TAU,
         h = rand() * 9 + 2
       const leaf = [0x1e654b, 0x145240, 0x133b32, 0x2d7649, 0x569246][i % 5]

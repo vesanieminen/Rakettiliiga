@@ -1,3 +1,4 @@
+import { line } from './goal'
 import { RESPAWN_TIME, spawnBall, spawnCar, step, type Car, type Input } from './physics'
 import { Vector3 } from 'three'
 import { GoalRecorder, type GoalClip } from './replay'
@@ -5,6 +6,9 @@ import { advanceJets, idleJets, type JetState } from './thrust'
 import { Fuel } from './fuel'
 import { updateBots } from './bots'
 export const HZ = 120
+const kickoff = (line * 3) / 8
+const flank = (kickoff * 7) / 24
+const returnDepth = (line * 5) / 8
 export const neutral = (): Input => ({
   throttle: 0,
   brake: 0,
@@ -131,14 +135,14 @@ export class Session {
   // every spot at once so the previous rally cannot block a starting lane.
   private lineUp() {
     const teams = [0, 1].map((team) => this.drivers.filter((p) => p.team === team))
-    const depth = teams.some((t) => t.length > 1) ? 25 : 24
+    const depth = teams.some((t) => t.length > 1) ? Math.hypot(kickoff, flank) : kickoff
     for (const [team, players] of teams.entries()) {
       const side = team ? -1 : 1
       for (const [i, p] of players.entries()) {
         const c = this.resetCar(p)
-        const x = players.length === 2 ? (i ? 7 : -7) : 0
-        // 7-24-25 triangle. A lone car in a 2v1 is also 25 m from centre.
-        const z = x ? 24 : depth
+        const x = players.length === 2 ? (i ? flank : -flank) : 0
+        // Give the lone car in a 2v1 the same run-up as a flank starter.
+        const z = x ? kickoff : depth
         c.pos.set(x ? side * x : 0, 0.83, side * z)
         c.q.setFromAxisAngle(new Vector3(0, 1, 0), Math.atan2(c.pos.x, c.pos.z))
       }
@@ -153,7 +157,7 @@ export class Session {
     // A demolished car returns in its own half, away from the tackle.
     const lanes = returning ? [18, -18, 9, -9, 27, -27, 0] : [lane, 9, -9, 18, -18, 27, -27]
     for (const x of lanes) {
-      c.pos.set(end * x, 0.83, (returning ? 40 : 24) * end)
+      c.pos.set(end * x, 0.83, (returning ? returnDepth : practice ? 24 : kickoff) * end)
       if (
         this.ball.pos.distanceTo(c.pos) > 5 &&
         !this.drivers.some((d) => d !== p && !d.car.respawn && d.car.pos.distanceTo(c.pos) < 6)

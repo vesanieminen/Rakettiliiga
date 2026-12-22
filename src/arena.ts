@@ -2,7 +2,20 @@ import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
-import { post, bar, line, back, lip, bank, seam, insideRadius, outsideRadius } from './goal'
+import {
+  halfWidth,
+  height,
+  radius,
+  post,
+  bar,
+  line,
+  back,
+  lip,
+  bank,
+  seam,
+  insideRadius,
+  outsideRadius,
+} from './goal'
 import { backdrop, buildLandscape, decorateCourt } from './scenery'
 
 export const ARENAS = [
@@ -233,34 +246,35 @@ function addSky(scene: THREE.Scene, sky: THREE.Texture) {
 }
 
 function courtPaint(index: number) {
-  const scale = 24
-  const p = surface(80 * scale, 144 * scale)
-  p.translate(40 * scale, 72 * scale)
+  // Keep the longest texture under 4096 px, including both goal floors.
+  const scale = 18
+  const p = surface(2 * halfWidth * scale, 2 * back * scale)
+  p.translate(halfWidth * scale, back * scale)
   p.scale(scale, scale)
   if (index) {
     decorateCourt(p, index, ARENAS[index].name, [coral, mint])
     return texture(p)
   }
-  const base = p.createLinearGradient(-40, 0, 40, 0)
+  const base = p.createLinearGradient(-halfWidth, 0, halfWidth, 0)
   base.addColorStop(0, '#1b3842')
   base.addColorStop(0.15, '#245260')
   base.addColorStop(0.42, '#275763')
   base.addColorStop(0.85, '#1d4b58')
   base.addColorStop(1, '#112e3c')
   p.fillStyle = base
-  p.fillRect(-40, -72, 80, 144)
+  p.fillRect(-halfWidth, -back, 2 * halfWidth, 2 * back)
   p.fillStyle = '#7fcdcf0e'
-  for (let z = -68; z < 72; z += 8) p.fillRect(-40, z, 80, 4)
+  for (let z = -back; z < back; z += 8) p.fillRect(-halfWidth, z, 2 * halfWidth, 4)
   // Soft shadows from the repeating ribs fall diagonally across the sidelines.
   p.save()
   p.transform(1, 0.52, 0, 1, 0, 0)
-  const shadow = p.createLinearGradient(-40, 0, 36, 0)
+  const shadow = p.createLinearGradient(-halfWidth, 0, halfWidth, 0)
   shadow.addColorStop(0, '#08133178')
   shadow.addColorStop(0.67, '#09142b00')
   shadow.addColorStop(0.9, '#06142800')
   shadow.addColorStop(1, '#04132b51')
   p.fillStyle = shadow
-  for (let z = -66; z <= 88; z += 11) p.fillRect(-40, z, 80, 2.1)
+  for (let z = -88; z <= 88; z += 11) p.fillRect(-halfWidth, z, 2 * halfWidth, 2.1)
   p.restore()
 
   function path(style: string, weight: number, points: number[][]) {
@@ -284,72 +298,72 @@ function courtPaint(index: number) {
     p.save()
     if (s === 1) p.rotate(Math.PI)
     p.fillStyle = color + '1d'
-    p.fillRect(-40, -72, 80, 72)
+    p.fillRect(-halfWidth, -back, 2 * halfWidth, back)
     p.fillStyle = '#051f343d'
-    p.fillRect(-12, -72, 24, 17)
-    const shine = p.createLinearGradient(0, -64, 0, -41)
+    p.fillRect(-post, -back, 2 * post, back - line + 15)
+    const shine = p.createLinearGradient(0, -line, 0, 32 - line)
     shine.addColorStop(0, color + 'b5')
     shine.addColorStop(0.31, color + '47')
     shine.addColorStop(1, color + '00')
     p.fillStyle = shine
-    p.fillRect(-12, -64, 24, 23)
+    p.fillRect(-post, -line, 2 * post, 32)
     // Paired goal lines and an arc make the scoring end readable from the air.
     path(color, 0.32, [
-      [-12, -64],
-      [-12, -53],
-      [12, -53],
-      [12, -64],
+      [-post, -line],
+      [-post, 15 - line],
+      [post, 15 - line],
+      [post, -line],
     ])
     path('#f5f1d8', 0.15, [
-      [-12, -64],
-      [12, -64],
+      [-post, -line],
+      [post, -line],
     ])
     p.strokeStyle = color
     p.lineWidth = 0.24
     p.beginPath()
-    p.moveTo(-22, -64)
-    p.lineTo(-22, -53)
-    p.bezierCurveTo(-22, -34, 22, -34, 22, -53)
-    p.lineTo(22, -64)
+    p.moveTo(-31, -line)
+    p.lineTo(-31, 15 - line)
+    p.bezierCurveTo(-31, 41 - line, 31, 41 - line, 31, 15 - line)
+    p.lineTo(31, -line)
     p.stroke()
     p.fillStyle = color
     p.beginPath()
-    p.arc(0, -47, 0.36, 0, tau)
+    p.arc(0, 23 - line, 0.48, 0, tau)
     p.fill()
     for (const a of [-1, 1]) {
       path('#dae5d9', 0.18, [
-        [a * 31, 0],
-        [a * 31, -48],
-        [a * 23, -56],
-        [a * 12, -56],
+        [a * 63, 0],
+        [a * 63, -73],
+        [a * 48, -88],
+        [a * post, -88],
       ])
       path(color, 0.42, [
-        [a * 32, -1],
-        [a * 32, -48.5],
-        [a * 23.5, -57],
-        [a * 12, -57],
+        [a * 64, -1],
+        [a * 64, -73.5],
+        [a * 48.5, -89],
+        [a * post, -89],
       ])
       for (let j = 0; j < 4; j++) {
         const d = 10 + j * 0.78
         path(color, 0.27, [
-          [a * 25, -d],
-          [a * 26, -d - (s === 1 ? 0 : 0.48)],
-          [a * 27, -d],
+          [a * 54, -d],
+          [a * 55.5, -d - (s === 1 ? 0 : 0.48)],
+          [a * 57, -d],
         ])
       }
-      for (let j = 0; j < 13; j++) {
+      for (let j = 0; j < 20; j++) {
         const d = 2.3 + 3.45 * j
         path('#f8ebd99b', 0.12, [
-          [a * 30.4, -d],
-          [a * 31, -d],
+          [a * 62.2, -d],
+          [a * 63, -d],
         ])
       }
       p.save()
-      p.translate(a * 33.9, -22)
+      p.translate(a * 66, -36)
       p.rotate((-a * Math.PI) / 2)
       p.textAlign = 'center'
       p.fillStyle = '#dbf0e2d9'
-      p.font = 'italic 900 2.45px sans-serif'
+      p.font = 'italic 900 2.85px sans-serif'
       p.fillText('S A T A M A', 0, 0.72)
       p.restore()
     }
@@ -357,13 +371,14 @@ function courtPaint(index: number) {
   }
   const ivory = '#faf4db'
   path(ivory, 0.23, [
-    [-36, 0],
-    [-10, 0],
+    [-68, 0],
+    [-14, 0],
   ])
   path(ivory, 0.23, [
-    [10, 0],
-    [36, 0],
+    [14, 0],
+    [68, 0],
   ])
+  p.scale(1.4, 1.4)
   ring(10, ivory, 0.23)
   ring(9.4, '#ddece68e', 0.085)
   ring(2.4, ivory, 0.12)
@@ -417,8 +432,8 @@ export function endSurfaces() {
       }
       patches.push(strip)
     }
-    const start = 56.5
-    patch(1, 1, (u, v) => [(post - lip) * (2 * u - 1), 0, start + 7.5 * v])
+    const start = line - radius
+    patch(1, 1, (u, v) => [(post - lip) * (2 * u - 1), 0, start + radius * v])
     for (const s of [-1, 1]) {
       // The bank beside the opening tapers towards the post. A quarter
       // torus turns that bank through 90 degrees into the side of the goal.
@@ -433,7 +448,7 @@ export function endSurfaces() {
       patch(14, 1, (u, v) => [
         s * (post - lip * Math.cos(u * quarter)),
         0,
-        start + (7.5 - lip * Math.sin(u * quarter)) * v,
+        start + (radius - lip * Math.sin(u * quarter)) * v,
       ])
       patch(14, 12, (u, v) => {
         const w = lip * (1 - Math.sin(v * quarter))
@@ -454,7 +469,7 @@ export function endSurfaces() {
     // circle rounds the whole profile into the flat centre of the back net.
     type Profile = (u: number, r: number, arc: number) => [number, number]
     function sweep(steps: number, profile: Profile) {
-      patch(steps, 28, (u, v) => {
+      patch(steps, 36, (u, v) => {
         const a = Math.max(0, 2 * v - 1) * quarter
         const z = v <= 0.5 ? line + (seam - line) * 2 * v : seam + bank * Math.sin(a)
         const r = insideRadius(z)
@@ -462,12 +477,12 @@ export function endSurfaces() {
       })
     }
     for (const s of [-1, 1]) {
-      sweep(1, (u, r, a) => [(2 * u - 1) * (post - r), 4 + s * (4 - r + a)])
-      sweep(1, (u, r, a) => [s * (post - r + a), r + u * (8 - 2 * r)])
+      sweep(1, (u, r, a) => [(2 * u - 1) * (post - r), bar / 2 + s * (bar / 2 - r + a)])
+      sweep(1, (u, r, a) => [s * (post - r + a), r + u * (bar - 2 * r)])
       for (const v of [-1, 1])
         sweep(12, (u, r, a) => [
           s * (post - r + a * Math.cos(u * quarter)),
-          4 + v * (4 - r + a * Math.sin(u * quarter)),
+          bar / 2 + v * (bar / 2 - r + a * Math.sin(u * quarter)),
         ])
     }
     patch(1, 1, (u, v) => [(2 * u - 1) * (post - bank), bank + v * (bar - 2 * bank), back])
@@ -475,9 +490,22 @@ export function endSurfaces() {
   return mergeGeometries(patches)
 }
 
+// Compile the same dimensions into the wall cut-outs, glass, net and glow.
+const dimensions = `
+  const float endWall = ${line.toFixed(2)};
+  const float sideWall = ${halfWidth.toFixed(2)};
+  const float ceiling = ${height.toFixed(2)};
+  const float bend = ${radius.toFixed(2)};
+  const float post = ${post.toFixed(2)};
+  const float bar = ${bar.toFixed(2)};
+  const float netBack = ${back.toFixed(2)};
+  const float bank = ${bank.toFixed(2)};
+  const float lip = ${lip.toFixed(2)};
+`
+
 function addCourt(scene: THREE.Scene, index: number, sky: THREE.Texture) {
-  const shell = new RoundedBoxGeometry(80, 28, 128, 10, 7.5)
-  shell.translate(0, 14, 0)
+  const shell = new RoundedBoxGeometry(2 * halfWidth, height, 2 * line, 10, radius)
+  shell.translate(0, height / 2, 0)
   const uniforms = {
     grain: { value: grainMap() },
     paint: { value: courtPaint(index) },
@@ -489,14 +517,15 @@ function addCourt(scene: THREE.Scene, index: number, sky: THREE.Texture) {
     side: THREE.BackSide,
     vertexShader: worldVertex,
     fragmentShader: `
+      ${dimensions}
       uniform sampler2D paint,grain,sky;
       varying vec3 p;
       void main(){
         if(p.y>1.65) discard;
         #ifndef INSET
-          if(abs(p.z)>56.5 && abs(p.x)<22.) discard;
+          if(abs(p.z)>endWall-bend && abs(p.x)<post+10.) discard;
         #endif
-        vec2 uv=vec2(.5+p.x/80.,.5-p.z/144.);
+        vec2 uv=vec2(.5+p.x/(2.*sideWall),.5-p.z/(2.*netBack));
         vec3 color=texture2D(paint,uv).rgb;
         float g=texture2D(grain,p.xz/4.).r-.5;
         float g2=texture2D(grain,p.xz/20.).r-.5;
@@ -538,6 +567,7 @@ function addCourt(scene: THREE.Scene, index: number, sky: THREE.Texture) {
     depthWrite: false,
     vertexShader: worldVertex,
     fragmentShader: `
+      ${dimensions}
       varying vec3 p;
       float grid(float u,float weight){
         float w=max(fwidth(u),.0001);
@@ -546,48 +576,48 @@ function addCourt(scene: THREE.Scene, index: number, sky: THREE.Texture) {
       void main(){
         if(p.y<1.65) discard;
         #ifndef INSET
-          if(abs(p.z)>56.5 && abs(p.x)<22. && p.y<8.) discard;
+          if(abs(p.z)>endWall-bend && abs(p.x)<post+10. && p.y<bar) discard;
         #else
-          if(abs(p.z)>64.001) {
+          if(abs(p.z)>endWall+.001) {
             // Unwrap the rounded back around its flat central rectangle.
             // Continue each cord along the same radial until the mouth, so
             // the net never doubles up or crosses itself around a corner.
-            vec2 core=clamp(p.xy,vec2(-8.75,3.25),vec2(8.75,4.75));
+            vec2 core=clamp(p.xy,vec2(bank-post,bank),vec2(post-bank,bar-bank));
             vec2 offset=p.xy-core;
             float radius=length(offset);
-            float depth=abs(p.z)-68.75;
-            float arc=3.25*atan(radius,max(.0001,depth))+max(0.,-depth);
+            float depth=abs(p.z)-(netBack-bank);
+            float arc=bank*atan(radius,max(.0001,depth))+max(0.,-depth);
             vec2 netUV=core+offset*(arc/max(.0001,radius));
             float mesh=max(grid(netUV.x*1.5,.018),grid(netUV.y*1.5,.018));
             vec3 tint=p.z<0.?vec3(1.,.165,.09):vec3(.13,1.,.69);
             vec3 ground=p.z<0.?vec3(.039,.009,.017):vec3(.004,.029,.033);
-            float shade=.68+.32*max(0.,depth/3.25);
+            float shade=.68+.32*max(0.,depth/bank);
             gl_FragColor=vec4(ground*shade+tint*mesh,.72+.28*mesh);
             #include <colorspace_fragment>
             return;
           }
         #endif
-        bool top=p.y>20.5;
-        vec2 uv=vec2(abs(p.x)-32.5,abs(p.z)-56.5);
+        bool top=p.y>ceiling-bend;
+        vec2 uv=abs(p.xz)-vec2(sideWall-bend,endWall-bend);
         float circ= length(max(vec2(0.),uv));
         // Continue the grid over the rounded shoulders of the enclosure.
         float angle=atan(max(.001,uv.x),max(.001,uv.y));
-        float a= min(abs(p.x),32.5)+angle*7.5+max(0.,56.5-abs(p.z));
+        float a= min(abs(p.x),sideWall-bend)+angle*bend+max(0.,endWall-bend-abs(p.z));
         float h=p.y;
-        if(p.y<7.5)h=7.5-7.5*acos(min(1.,circ/7.5));
+        if(p.y<bend)h=bend-bend*acos(min(1.,circ/bend));
         #ifdef INSET
           // The tapered bank has a shorter arc near the posts.
-          h=mix(p.y,h,smoothstep(19.,22.,abs(p.x)));
+          h=mix(p.y,h,smoothstep(post+7.,post+10.,abs(p.x)));
         #endif
-        if(top)h=20.5+7.5*acos(min(1.,circ/7.5));
-        vec2 net=p.y>27.999 ? p.xz : vec2(a,h);
+        if(top)h=ceiling-bend+bend*acos(min(1.,circ/bend));
+        vec2 net=p.y>ceiling-.001 ? p.xz : vec2(a,h);
         float threads=max(grid(net.x*.667,.004),grid(net.y*.667,.004));
         float seams=grid(a/6.,.0018);
         vec3 team=p.z<0.?vec3(1.,.165,.09):vec3(.13,1.,.69);
-        float edge=max(grid((h-7.5)/80.,.0009),grid((h-20.5)/80.,.0006));
+        float edge=max(grid((h-bend)/80.,.0009),grid((h-ceiling+bend)/80.,.0006));
         vec3 col=mix(vec3(.16,.33,.41),vec3(.64,.83,.94),min(1.,threads*2.));
         col=mix(col,team,min(1.,edge*2.));
-        float skirt=1.-smoothstep(1.65,7.5,p.y);
+        float skirt=1.-smoothstep(1.65,bend,p.y);
         float alpha=.026+skirt*.18+threads*.37+seams*skirt*.46+edge*.46;
         gl_FragColor=vec4(col,alpha);
         #include <colorspace_fragment>
@@ -626,7 +656,12 @@ function goal(scene: THREE.Scene, end: number) {
       for (let i = 0; i < pos.count; i++) {
         const a = ((pos.getY(i) + 0.5) * Math.PI) / 2
         const r = lip + offset + pos.getX(i)
-        pos.setXYZ(i, s * (post - lip + r * Math.cos(a)), bar - lip + r * Math.sin(a), z * end + pos.getZ(i))
+        pos.setXYZ(
+          i,
+          s * (post - lip + r * Math.cos(a)),
+          bar - lip + r * Math.sin(a),
+          z * end + pos.getZ(i),
+        )
       }
       pieces.push(arc)
     }
@@ -635,20 +670,20 @@ function goal(scene: THREE.Scene, end: number) {
   }
   scene.add(
     new THREE.Mesh(
-      rim(0.72, 0.65, 64.34),
+      rim(0.72, 0.65, line + 0.34),
       new THREE.MeshBasicMaterial({ color: '#162335', side: THREE.DoubleSide }),
     ),
     new THREE.Mesh(
-      rim(0.42, 0.18, 63.94),
+      rim(0.42, 0.18, line - 0.06),
       new THREE.MeshBasicMaterial({ color: dye, side: THREE.DoubleSide }),
     ),
     new THREE.Mesh(
-      rim(0.14, 0.05, 63.83),
+      rim(0.14, 0.05, line - 0.17),
       new THREE.MeshBasicMaterial({ color: white, side: THREE.DoubleSide }),
     ),
   )
   const glow = new THREE.Mesh(
-    new THREE.PlaneGeometry(32, 12).translate(0, 6, end * 63.53),
+    new THREE.PlaneGeometry(2 * post + 8, bar + 4).translate(0, (bar + 4) / 2, end * (line - 0.47)),
     new THREE.ShaderMaterial({
       vertexShader: worldVertex,
       side: THREE.DoubleSide,
@@ -660,11 +695,12 @@ function goal(scene: THREE.Scene, end: number) {
         tint: { value: new THREE.Color(home ? '#39d8b3' : '#ff411e') },
       },
       fragmentShader: `
+        ${dimensions}
         varying vec3 p;
         uniform vec3 tint;
         void main(){
-          vec2 corner=vec2(abs(p.x)-10.2,p.y-6.2);
-          float d=abs(length(max(corner,vec2(0.)))+min(0.,max(corner.x,corner.y))-1.91);
+          vec2 corner=vec2(abs(p.x)-post+lip,p.y-bar+lip);
+          float d=abs(length(max(corner,vec2(0.)))+min(0.,max(corner.x,corner.y))-lip-.11);
           float intensity=.8*exp(-d*3.2)+.32*exp(-d*1.25);
           gl_FragColor=vec4(tint,intensity);
           #include <colorspace_fragment>
@@ -680,17 +716,24 @@ function beams(scene: THREE.Scene) {
     bulbs: THREE.BufferGeometry[] = [],
     plates: THREE.BufferGeometry[] = []
   const path = new THREE.CatmullRomCurve3([
-    new V(44, -5, 0),
-    new V(42, 8, 0),
-    new V(41, 18, 0),
-    new V(39.8, 24, 0),
-    new V(36, 28.8, 0),
-    new V(30, 30.5, 0),
-    new V(17, 32, 0),
+    new V(halfWidth + 4, -5, 0),
+    new V(halfWidth + 2, 10, 0),
+    new V(halfWidth + 1.5, height - 11, 0),
+    new V(halfWidth + 0.8, height - 4, 0),
+    new V(halfWidth - 4, height + 1.3, 0),
+    new V(halfWidth - 15, height + 3.8, 0),
+    new V(halfWidth * 0.4, height + 6, 0),
   ])
   // Rectangular glulam cross-section swept along one arch. Draw both
   // sideline arrays together, with recessed light strips on their inner edge.
-  function sweep(start: number, stop: number, width: number, offset: number, height: number, steps: number) {
+  function sweep(
+    start: number,
+    stop: number,
+    width: number,
+    offset: number,
+    height: number,
+    steps: number,
+  ) {
     const position: number[] = [],
       indices: number[] = [],
       uv: number[] = []
@@ -728,7 +771,7 @@ function beams(scene: THREE.Scene) {
   const rib = sweep(0, 1, 1.52, 0, 1, 32)
   const underside = sweep(0.15, 0.98, 0.46, -0.045, 0.04, 24)
   const lights = [0.175, 0.405, 0.635, 0.835].map((u) => sweep(u, u + 0.11, 0.29, -0.09, 0.035, 6))
-  for (let i = -5; i <= 5; i++)
+  for (let i = -8; i <= 8; i++)
     for (const side of [0, Math.PI]) {
       const add = (g: THREE.BufferGeometry) =>
         g

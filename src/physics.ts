@@ -1,5 +1,5 @@
 import { Quaternion, Vector3 } from 'three'
-import { bar, goalSurface, line, post } from './goal'
+import { bar, goalSurface, halfWidth, height, line, post, radius } from './goal'
 
 export type Input = {
   throttle: number
@@ -22,6 +22,7 @@ export type Car = {
   flipAxis: Vector3
   angular: Vector3
   jumpHeld: boolean
+  airJump: boolean
   team?: number
   respawn: number
   demolishedBy?: number
@@ -40,9 +41,8 @@ const idle: Input = { throttle: 0, brake: 0, steer: 0, pitch: 0, jump: false, bo
 const X = new Vector3(1, 0, 0)
 const Y = new Vector3(0, 1, 0)
 const nose = new Vector3(0, 0, -1)
-const coreMin = new Vector3(-32.5, 7.5, -56.5)
-const coreMax = new Vector3(32.5, 20.5, 56.5)
-const radius = 7.5
+const coreMin = new Vector3(radius - halfWidth, radius, radius - line)
+const coreMax = new Vector3(halfWidth - radius, height - radius, line - radius)
 const ride = 0.83
 const ballRadius = 1.8
 const gravity = 18
@@ -52,9 +52,11 @@ const coastDeceleration = 22
 const brakeDeceleration = 64
 const steeringRate = 3.28
 const sharpSteeringRate = 4.88
+const jumpLift = 9.6
+const doubleLift = 14.4
 const flipLift = 12
 const flipClearance = 0.16
-const flipDuration = 0.6
+export const flipDuration = 0.6
 const clamp = (x: number, min: number, max: number) => Math.min(max, Math.max(min, x))
 const smooth = (x: number) => x * x * (3 - 2 * x)
 
@@ -69,6 +71,7 @@ export function spawnCar(id: number): Car {
     flipAxis: new Vector3(),
     angular: new Vector3(),
     jumpHeld: false,
+    airJump: false,
     respawn: 0,
   }
 }
@@ -87,16 +90,16 @@ export function spawnBall(): Ball {
 // Inward gradient and signed clearance for a box swept by a sphere.
 // The continuous normal lets wheels traverse seams without changing heading.
 export function surface(p: Vector3): { normal: Vector3; distance: number } {
-  if (Math.abs(p.x) < 22 && Math.abs(p.z) > 56.5 && p.y < 14) return goalSurface(p)
+  if (Math.abs(p.x) < post + 10 && Math.abs(p.z) > coreMax.z && p.y < height / 2) return goalSurface(p)
   const normal = p.clone().clamp(coreMin, coreMax).sub(p)
   const length = normal.length()
   if (length > 1e-10) return { normal: normal.divideScalar(length), distance: radius - length }
   // Inside the core, use the nearest flat face (also used by the camera).
-  const x = 40 - Math.abs(p.x),
-    y = 14 - Math.abs(p.y - 14),
-    z = 64 - Math.abs(p.z)
+  const x = halfWidth - Math.abs(p.x),
+    y = height / 2 - Math.abs(p.y - height / 2),
+    z = line - Math.abs(p.z)
   const distance = Math.min(x, y, z)
-  if (distance === y) normal.set(0, p.y <= 14 ? 1 : -1, 0)
+  if (distance === y) normal.set(0, p.y <= height / 2 ? 1 : -1, 0)
   else if (distance === x) normal.set(-Math.sign(p.x), 0, 0)
   else normal.set(0, 0, -Math.sign(p.z))
   return { normal, distance }
@@ -113,20 +116,36 @@ function keepLongitudinalVelocity(car: Car) {
   car.vel.copy(forward).multiplyScalar(speed).addScaledVector(right, lateral)
 }
 
-// The bank eases from full floor grip to a speed-dependent wall ride.
-// Only momentum along the tyres counts. A head-on impact cannot pin a car
-// to the glass, and the inverted section needs more speed than a wall.
-function minimumRideSpeed(normalY: number) {
-  return 8 * smooth(clamp(1 - normalY / 0.7, 0, 1)) + 7 * Math.max(0, -normalY)
+// Estimate normal force per unit mass. Gravity presses tyres into the floor
+// and pulls them off an inverted surface. Track the changing normal along
+// the actual direction of travel to get v²/r in a bend. Travelling across
+// the bend (along its axis) does not supply that acceleration.
+const aero = gravity / (34 * 34)
+function wheelLoad(car: Car, normal: Vector3) {
+  const tangent = car.vel.clone().projectOnPlane(normal)
+  const speed = tangent.length()
+  if (speed < 1e-5) return gravity * normal.y
+  const probe = 0.12 / speed
+  const ahead = surface(car.pos.clone().addScaledVector(tangent, probe)).normal
+  const bend = Math.max(0, -ahead.sub(normal).dot(tangent) / probe)
+  return gravity * normal.y + aero * speed * speed + bend
 }
 
-function releaseIfSlow(car: Car) {
+function supported(car: Car, normal: Vector3) {
+  if (normal.y > 0.2) return true
+  // On steep walls require a little tyre load for traction. On a flat
+  // ceiling downforce alone must counter the full weight of the car.
+  return wheelLoad(car, normal) > 2.25 * (1 - normal.y * normal.y)
+}
+
+function releaseIfUnsupported(car: Car) {
   const up = Y.clone().applyQuaternion(car.q)
-  if (car.vel.length() >= minimumRideSpeed(up.y)) return
+  if (supported(car, up)) return
   car.grounded = false
-  // Ease the tyres off vertical glass. Otherwise a gravity vector exactly
-  // parallel to the wall could cause repeated contact on the next tick.
-  car.vel.addScaledVector(up, 1.65 * (1 - Math.abs(up.y)))
+  car.airJump = true
+  // A small separation avoids catching the same vertical face as we fall.
+  // Separation on the ceiling comes entirely from gravity.
+  car.vel.addScaledVector(up, 1.2 * (1 - Math.abs(up.y)))
 }
 
 function attach(car: Car, normal: Vector3, distance: number) {
@@ -138,6 +157,7 @@ function attach(car: Car, normal: Vector3, distance: number) {
   car.q.premultiply(transport).normalize()
   keepLongitudinalVelocity(car)
   car.grounded = true
+  car.airJump = false
   car.angular.set(0, 0, 0)
   car.flipTime = 0
 }
@@ -150,7 +170,8 @@ function drive(car: Car, input: Input, dt: number) {
   // Grip recovers at walking pace. A near-stationary collision should not
   // turn a tiny sideways impulse into a new heading under reverse or boost.
   const slip =
-    Math.atan2(sign * car.vel.dot(right), Math.abs(longitudinal)) * clamp(Math.abs(longitudinal) / 2.5, 0, 1)
+    Math.atan2(sign * car.vel.dot(right), Math.abs(longitudinal)) *
+    clamp(Math.abs(longitudinal) / 2.5, 0, 1)
   let speed = sign * car.vel.length()
   const pedal = input.boost ? 1 : input.throttle - input.brake
   if (pedal === 0 || speed * pedal < 0) {
@@ -176,28 +197,54 @@ function drive(car: Car, input: Input, dt: number) {
   const grip = input.slide ? 3.2 + 11 * (1 - pace) : 39 + 36 * (1 - pace) - 29 * skid
   const angle = clamp((slip + yaw) * Math.exp(-grip * dt), -0.95, 0.95)
   car.vel.set(Math.sin(angle), 0, -Math.cos(angle)).applyQuaternion(car.q).multiplyScalar(speed)
+  // When crossing a steep wall, gravity can exceed lateral tyre friction.
+  // Let the car drift downhill before contact gives way completely.
+  if (Math.abs(right.y) > 0.12) {
+    const load = Math.max(0, wheelLoad(car, Y.clone().applyQuaternion(car.q)))
+    const downhill = Math.max(0, gravity * Math.abs(right.y) - 1.6 * load)
+    car.vel.addScaledVector(right, -Math.sign(right.y) * downhill * dt).clampLength(0, maxSpeed)
+  }
+}
+
+export function canJump(car: Car) {
+  return !car.respawn && !car.jumpHeld && (car.grounded || car.airJump)
 }
 
 function jump(car: Car, input: Input) {
-  car.grounded = false
   const up = Y.clone().applyQuaternion(car.q)
-  const amount = Math.hypot(input.steer, input.pitch)
-  if (amount < 0.5) {
-    car.vel.addScaledVector(up, 9.6)
+  if (car.grounded) {
+    car.grounded = false
+    car.airJump = true
+    car.vel.addScaledVector(up, jumpLift)
+    return
+  }
+  car.airJump = false
+  if (Math.hypot(input.steer, input.pitch) < 0.5) {
+    // Keep an immediate double tap below twice the launch speed. A car
+    // already climbing faster on boost keeps all of its momentum.
+    car.vel.addScaledVector(up, clamp(doubleLift - car.vel.dot(up), 0, jumpLift))
     return
   }
   const direction = new Vector3(input.steer, 0, input.pitch).normalize()
   car.flipAxis.crossVectors(Y, direction)
-  // Reserve enough vertical speed for a boosted forward flip. Clamping the
-  // combined impulse alone robs a fast car of lift and drives its nose into
-  // the floor before it can finish the rotation.
+  car.angular.set(0, 0, 0)
   car.vel.addScaledVector(direction.applyQuaternion(car.q), 7)
-  const tangentLimit = Math.sqrt(maxSpeed ** 2 - flipLift ** 2)
-  car.vel.projectOnPlane(up).clampLength(0, tangentLimit).addScaledVector(up, flipLift)
-  car.flipTime = flipClearance + flipDuration
+
+  // An early dodge needs clearance for a 4.79 m body even at full boost.
+  // Once high enough, rotate immediately without replacing flight velocity.
+  const { distance, normal } = surface(car.pos)
+  const clearance = Math.max(0, distance - ride)
+  const lift = flipLift - 0.5 * clearance ** 2
+  const low = lift > 0 && up.dot(normal) > 0.5
+  if (low && car.vel.dot(normal) < lift) {
+    const tangentLimit = Math.sqrt(maxSpeed ** 2 - lift ** 2)
+    car.vel.projectOnPlane(normal).clampLength(0, tangentLimit).addScaledVector(normal, lift)
+  }
+  const delay = low ? Math.max(0, flipClearance - clearance / jumpLift) : 0
+  car.flipTime = delay + flipDuration
 }
 
-function fly(car: Car, input: Input, dt: number) {
+function fly(car: Car, input: Input, dt: number, launch: boolean) {
   if (car.flipTime > 0) {
     // Delay the rotation until the 4.79 m body clears its launch surface.
     const phase = (remaining: number) => smooth(clamp(1 - remaining / flipDuration, 0, 1))
@@ -205,7 +252,7 @@ function fly(car: Car, input: Input, dt: number) {
     car.flipTime = Math.max(0, car.flipTime - dt)
     const angle = 2 * Math.PI * (phase(car.flipTime) - before)
     car.q.multiply(new Quaternion().setFromAxisAngle(car.flipAxis, angle))
-  } else {
+  } else if (!launch) {
     const target = new Vector3(
       2.65 * input.pitch,
       input.airRoll ? 0 : -2.7 * input.steer,
@@ -217,7 +264,8 @@ function fly(car: Car, input: Input, dt: number) {
     car.q.premultiply(new Quaternion().setFromAxisAngle(Y, car.angular.y * dt))
     const local = new Vector3(car.angular.x, 0, car.angular.z)
     const speed = local.length()
-    if (speed > 1e-6) car.q.multiply(new Quaternion().setFromAxisAngle(local.divideScalar(speed), speed * dt))
+    if (speed > 1e-6)
+      car.q.multiply(new Quaternion().setFromAxisAngle(local.divideScalar(speed), speed * dt))
   }
   car.q.normalize()
   if (input.boost) car.vel.addScaledVector(nose.clone().applyQuaternion(car.q), thrust * dt)
@@ -241,7 +289,7 @@ function constrainCar(car: Car, dt: number) {
   // Below the grip threshold, resolve penetration without catching the
   // car on the wall as it falls. A landing on the floor always has grip.
   const approach = car.vel.dot(normal)
-  if (car.vel.lengthSq() - approach * approach + 1e-8 < minimumRideSpeed(normal.y) ** 2) {
+  if (!supported(car, normal) || (normal.y < 0.2 && approach > 0.01)) {
     car.pos.addScaledVector(normal, supportAlong(local) - distance)
     if (approach < 0) car.vel.addScaledVector(normal, -1.08 * approach)
     return
@@ -261,11 +309,11 @@ function constrainCar(car: Car, dt: number) {
 }
 
 function moveCar(car: Car, input: Input, dt: number) {
-  const launch = input.jump && !car.jumpHeld && car.grounded
+  const launch = input.jump && canJump(car)
   car.jumpHeld = input.jump
   if (launch) jump(car, input)
   if (car.grounded) drive(car, input, dt)
-  else fly(car, input, dt)
+  else fly(car, input, dt, launch)
   car.pos.addScaledVector(car.vel, dt)
   constrainCar(car, dt)
 }
@@ -419,6 +467,6 @@ export function step(cars: Car[], ball: Ball, inputs: Input[], dt: number): numb
   }
   const goal = moveBall(cars, ball, dt)
   // Include any loss of momentum from car and ball contacts in this tick.
-  for (const car of cars) if (car.grounded) releaseIfSlow(car)
+  for (const car of cars) if (car.grounded) releaseIfUnsupported(car)
   return goal
 }

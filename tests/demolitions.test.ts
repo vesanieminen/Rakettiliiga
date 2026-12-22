@@ -31,23 +31,23 @@ test('a direct hit removes the car until a safe respawn, with no phantom pads or
   a.controls.boost = false
   b.controls.jump = b.controls.boost = true
   b.charge = 0.25
-  b.car.pos.set(30, 0.83, -54)
+  b.car.pos.set(62, 0.83, -86)
   g.ball.pos.copy(b.car.pos).y = 1.8
   run(g, HZ)
   assert.equal(g.pickups, 0)
   assert.equal(g.ball.lastTouch, null)
   assert.equal(b.charge, 0.25)
   assert.equal(b.car.vel.length(), 0)
-  assert.deepEqual(b.car.pos.toArray(), [30, 0.83, -54])
-  a.car.pos.set(-18, 0.83, -40)
+  assert.deepEqual(b.car.pos.toArray(), [62, 0.83, -86])
+  a.car.pos.set(-18, 0.83, -60)
   a.car.vel.set(0, 0, 0)
-  g.ball.pos.set(18, 1.8, -40)
+  g.ball.pos.set(18, 1.8, -60)
   run(g, (RESPAWN_TIME - 1) * HZ - 1)
   assert(b.car.respawn > 0)
   run(g, 1)
   assert.notEqual(b.car, wreck)
   assert.equal(b.car.respawn, 0)
-  assert.equal(b.car.pos.z, -40)
+  assert.equal(b.car.pos.z, -60)
   assert(b.car.pos.distanceTo(a.car.pos) > 6 && b.car.pos.distanceTo(g.ball.pos) > 6)
   assert.equal(b.charge, 1)
   assert.equal(g.countdown, 0)
@@ -89,7 +89,7 @@ test('Free play supports demolitions, and a goal preserves the impact in replay'
   assert.equal(g.demolitions, 1)
   g.practiceAction(b, 'car')
   assert(b.car.respawn > 0)
-  g.ball.pos.set(0, 3, -65.7)
+  g.ball.pos.set(0, 3, -97.7)
   g.ball.vel.z = -36
   run(g, 1)
   assert.equal(g.goals, 1)

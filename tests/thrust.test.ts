@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { HZ, Session } from '../src/session.ts'
+import { line } from '../src/goal.ts'
 import { portPower, type JetState } from '../src/thrust.ts'
 
 const outlets = (j: JetState) => Array.from({ length: 10 }, (_, i) => portPower(j, i))
@@ -50,6 +51,40 @@ test('jump fires all lift jets, pitch and roll bias the correct pair and yaw use
   assert(ports[4] > ports[5] && ports[6] > ports[7])
   assert(ports[8] < 0.01 && ports[9] === 0)
 })
+test('both jumps pulse the lift jets once, a third press cannot fire them again', () => {
+  const { p, tick } = setup()
+  p.controls.jump = true
+  p.controls.steer = 1
+  tick(1)
+  assert.deepEqual(outlets(p.jets), [0, 0, 0, 0, 1, 1, 1, 1, 0, 0])
+  p.controls.steer = 0
+  tick(32)
+  assert.ok(p.jets.lift < 0.2)
+  p.controls.jump = true
+  tick(1)
+  assert.deepEqual(outlets(p.jets), [0, 0, 0, 0, 1, 1, 1, 1, 0, 0])
+  tick(32)
+  p.controls.jump = true
+  tick(1)
+  assert.ok(p.jets.lift < 0.2 && !p.car.grounded)
+})
+test('the Rocket uses opposite pairs of jets to start and stop a second-press side flip', () => {
+  const { p, tick } = setup()
+  p.controls.jump = true
+  tick(31)
+  p.controls.steer = 1
+  p.controls.jump = true
+  tick(1)
+  assert.ok(p.car.flipTime > 0)
+  p.controls.steer = 0
+  tick(15)
+  const start = outlets(p.jets)
+  assert.ok(start[4] > start[5] && start[6] > start[7])
+  tick(36)
+  const finish = outlets(p.jets)
+  assert.ok(finish[4] < finish[5] && finish[6] < finish[7])
+  assert.equal(finish[8] + finish[9], 0)
+})
 test('the replay retains actual thruster pulses even after the next kickoff resets them', () => {
   const { p, game, tick } = setup('match')
   game.join('other')
@@ -58,7 +93,7 @@ test('the replay retains actual thruster pulses even after the next kickoff rese
   tick(25)
   const sample = { ...p.jets }
   p.controls.boost = false
-  game.ball.pos.set(0, 3, -65.7)
+  game.ball.pos.set(0, 3, -(line + 1.7))
   game.ball.vel.set(0, 0, -36)
   tick(1)
   assert.equal(p.jets.rear, 0)

@@ -1,4 +1,4 @@
-# Rakettiliiga · v0.5.0
+# Rakettiliiga · v0.6.0
 
 [Play in your browser](https://vesanieminen.github.io/Rakettiliiga/) · [Offline HTML](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html) · [Controls](#controls) · [Game plan](docs/GAME_PLAN.md) · [Physics comparison](docs/GAME_PLAN.md#7-how-the-prototype-compares-with-rocket-league) · [Credits and licences](ASSETS.md)
 
@@ -22,7 +22,7 @@ Choose **Free play** for untimed practice with unlimited boost, alone or with fr
 
 Press Cross / A on a spare controller or Enter on an unused keyboard to join. Hold Create / View or Backspace for 0.8 seconds to leave. In bot matches, your team attacks the coral goal.
 
-**Kickoffs** put both drivers 24 m from the ball in 1v1. In 2v2, the teams mirror each other. Each pair starts 24 m back, with one car 7 m left of centre and one 7 m right. All four face the ball.
+**Kickoffs** put both drivers 36 m from the ball in 1v1. In 2v2, each pair starts 36 m back, with one car 10.5 m left of centre and one 10.5 m right. All four face the ball.
 
 **Boost lasts three seconds** from a full tank. In matches, look for a glowing lightning bolt near each corner and on either side of midfield. Drive over one to refill. Each pad takes eight seconds to light up again. Every kickoff restores all cars and pads.
 
@@ -39,7 +39,7 @@ Open **Arenas** from the main menu or pause screen. Use the D-pad, shoulder butt
 | **Louhos** | A granite quarry with towering cranes and a concrete court under the midday sun |
 | **Talvipuutarha** | A tropical garden under a rain-streaked glass roof |
 
-Court dimensions, grip, ball physics and the six boost pads stay the same in every arena. Drive through either goal at speed to loop up the back net and across its inside roof. Only the ball scores.
+Every pitch measures 192 × 144 m with a 36 m ceiling. Each goal is 32 m wide, 11 m high and 12 m deep. Boost into an empty goal to climb the back net, follow the inside roof and emerge above the crossbar. Only the ball scores.
 
 ![Satama, Revontuli, Louhos and Talvipuutarha in the arena selector](docs/arenas.jpg)
 
@@ -69,7 +69,7 @@ Try **Fireworks**, **Aurora**, **Supernova** or **Confetti**. A short brass and 
 | Throttle and brake / reverse | R2 and L2 | RT and LT | W and S |
 | Steer or yaw in flight | Left stick ← → | Left stick ← → | A / D |
 | Pitch nose down / up | Left stick ↑ ↓ | Left stick ↑ ↓ | W / S |
-| Jump or flip | Cross | A | Space |
+| Jump, then jump again or flip | Cross | A | Space |
 | Boost | Circle | B | Shift |
 | Powerslide while steering | Hold Square | Hold X | Hold X |
 | Roll instead of yaw in flight | Hold L2 or L1 | Hold LT or LB | Hold Q |
@@ -81,9 +81,11 @@ Try **Fireworks**, **Aurora**, **Supernova** or **Confetti**. A short brass and 
 
 **Cornering.** The tyres slip slightly in tight turns. Hold Square / X while steering at speed to swing the tail out. Watch for tyre smoke and listen for the squeal. Release to regain grip. Hold the brake after stopping to reverse at up to 90 km/h.
 
-**Flight.** In Free play, press D-pad up and Jump together with the stick centred. Pull back briefly, release the stick and hold boost. Steer to turn even with the nose raised, or hold L2 / LT / Q and steer to roll. Push the stick at least halfway *before* jumping for a directional flip.
+**Jump twice.** The first press launches you away from the driving surface. Release and press Jump again while **2nd jump** is visible. Centre the stick for extra lift or push it at least halfway in any direction for a flip. On the keyboard, press Space again for lift or hold a direction with WASD as you press Space to flip.
 
-**Wall rides.** Carry speed up the wall and across the ceiling. Slow down too much and the tyres lose grip. Jump while you still have grip to launch away from the surface.
+**Flight.** In Free play, press D-pad up and Jump together. Pull back briefly, release the stick and hold Circle / B to fly towards the lob. Steer to turn or hold L2 / LT / Q and steer to roll. The camera keeps the horizon level, even upside down.
+
+**Wall rides.** Ordinary throttle carries you up a wall and around the bend. Gravity pulls you off the flat ceiling. Hold boost to stay up. You can jump away while the tyres grip or use your remaining jump as you fall.
 
 ![Four local players in Free play](docs/four.png)
 
@@ -110,7 +112,7 @@ On Linux you can also set `CHROMIUM_BIN` to an installed Chromium executable. Th
 1. `npm test` exercises the 120 Hz physics and session code.
 2. `npm run build` type-checks and generates the static site in `dist/` and the standalone file `dist/Rakettiliiga.html`.
 3. `npm run playtest` serves the build under `/Rakettiliiga/`. Playwright checks gameplay, split screens, virtual controllers and keyboard input in Chromium.
-4. Review the screenshots and audio in `test-results/` and repeat the [controller drills](docs/GAME_PLAN.md#4-playtest-v050) on hardware to check input response, sound and four-player performance.
+4. Review the screenshots and audio in `test-results/` and repeat the [controller drills](docs/GAME_PLAN.md#4-playtest-v060) on hardware to check input response, sound and four-player performance.
 
 [GitHub Actions](.github/workflows/pages.yml) runs the checks on pull requests and pushes to main. It saves playtest captures as an artifact and publishes successful main builds to GitHub Pages.
 

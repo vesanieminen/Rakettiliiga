@@ -16,8 +16,8 @@ function players() {
 test('six pads mirror across both axes and sit clear of the banks', () => {
   assert.equal(PADS.length, 6)
   assert.equal(PADS.filter((p) => p.z === 0).length, 2)
-  for (const x of [-30, 30])
-    for (const z of [-54, 54]) {
+  for (const x of [-62, 62])
+    for (const z of [-86, 86]) {
       assert.ok(
         PADS.some((p) => p.x === x && p.z === z),
         'missing corner at ' + x + ', ' + z,
@@ -27,7 +27,7 @@ test('six pads mirror across both axes and sit clear of the banks', () => {
   for (const { x, z } of PADS) {
     assert.ok(PADS.some((p) => p.x === -x && p.z === z))
     assert.ok(PADS.some((p) => p.x === x && p.z === -z))
-    assert.ok(Math.abs(x) + 2.4 < 32.5 && Math.abs(z) + 2.4 < 56.5)
+    assert.ok(Math.abs(x) + 2.4 < 64.5 && Math.abs(z) + 2.4 < 88.5)
   }
 })
 
@@ -42,7 +42,7 @@ test('full, airborne, ceiling and out-of-range cars leave the pickup untouched',
   first.car.grounded = false
   fuel.update([first], dt)
   first.car.grounded = true
-  first.car.pos.y = 27.17
+  first.car.pos.y = 35.17
   fuel.update([first], dt)
   first.car.pos.set(x + 2.41, 0.83, z)
   fuel.update([first], dt)
