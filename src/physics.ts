@@ -23,8 +23,6 @@ export type Car = {
   angular: Vector3
   jumpHeld: boolean
   airJump: boolean
-  groundPitch: number
-  groundSteer: number
   team?: number
   respawn: number
   demolishedBy?: number
@@ -74,8 +72,6 @@ export function spawnCar(id: number): Car {
     angular: new Vector3(),
     jumpHeld: false,
     airJump: false,
-    groundPitch: 0,
-    groundSteer: 0,
     respawn: 0,
   }
 }
@@ -214,13 +210,6 @@ export function canJump(car: Car) {
   return !car.respawn && !car.jumpHeld && (car.grounded || car.airJump)
 }
 
-// A direction already held for driving isn't an aerial command. Recenter,
-// reverse or push another half stick to engage that axis, independently of
-// the other one. Never time out the guard while a pedal stays held.
-export function heldFromGround(ground: number, value: number) {
-  return ground * value > 0 && Math.abs(value) < Math.abs(ground) + 0.5
-}
-
 function jump(car: Car, input: Input) {
   const up = Y.clone().applyQuaternion(car.q)
   if (car.grounded) {
@@ -230,15 +219,13 @@ function jump(car: Car, input: Input) {
     return
   }
   car.airJump = false
-  const steer = car.groundSteer ? 0 : input.steer
-  const pitch = car.groundPitch ? 0 : input.pitch
-  if (Math.hypot(steer, pitch) < 0.5) {
+  if (Math.hypot(input.steer, input.pitch) < 0.5) {
     // Keep an immediate double tap below twice the launch speed. A car
     // already climbing faster on boost keeps all of its momentum.
     car.vel.addScaledVector(up, clamp(doubleLift - car.vel.dot(up), 0, jumpLift))
     return
   }
-  const direction = new Vector3(steer, 0, pitch).normalize()
+  const direction = new Vector3(input.steer, 0, input.pitch).normalize()
   car.flipAxis.crossVectors(Y, direction)
   car.angular.set(0, 0, 0)
   car.vel.addScaledVector(direction.applyQuaternion(car.q), 7)
@@ -266,8 +253,11 @@ function fly(car: Car, input: Input, dt: number, launch: boolean) {
     const angle = 2 * Math.PI * (phase(car.flipTime) - before)
     car.q.multiply(new Quaternion().setFromAxisAngle(car.flipAxis, angle))
   } else if (!launch) {
+    // Forward also drives on touch and keyboard. Ease the nose down while
+    // keeping pull-up responsive for flight. Flips use the full stick in jump().
+    const pitchRate = input.pitch < 0 ? 1.05 : 2.65
     const target = new Vector3(
-      car.groundPitch ? 0 : 2.65 * input.pitch,
+      pitchRate * input.pitch,
       input.airRoll ? 0 : -2.7 * input.steer,
       input.airRoll ? -4.5 * input.steer : 0,
     )
@@ -322,15 +312,6 @@ function constrainCar(car: Car, dt: number) {
 }
 
 function moveCar(car: Car, input: Input, dt: number) {
-  // Sample on every grounded tick so falling off a wall works like jumping.
-  // Steering still turns or rolls the car in flight, even when held at takeoff.
-  if (car.grounded) {
-    car.groundPitch = input.pitch
-    car.groundSteer = input.steer
-  } else {
-    if (!heldFromGround(car.groundPitch, input.pitch)) car.groundPitch = 0
-    if (!heldFromGround(car.groundSteer, input.steer)) car.groundSteer = 0
-  }
   const launch = input.jump && canJump(car)
   car.jumpHeld = input.jump
   if (launch) jump(car, input)

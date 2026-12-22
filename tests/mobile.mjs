@@ -134,8 +134,8 @@ async function mobile({ page, frames, capture, pad }) {
   await up()
   idle(await driver())
 
-  // The vertical stick doubles as an accelerator. Keep that finger down
-  // through both jumps without pitching into the floor or spending a flip.
+  // Keep the stick forward through both taps. The first jump pitches
+  // gently for 0.2 seconds, the second flips toward the attacking goal.
   await tap('reset')
   const jump = await point('jump', 2),
     boost = await point('boost', 3)
@@ -145,10 +145,26 @@ async function mobile({ page, frames, capture, pad }) {
   assert.ok((await driver(18)).speed > 5)
   await down(forward, jump)
   const takeoff = await driver(12)
-  assert.ok(takeoff.airJump && Math.abs(takeoff.rot[0]) < 0.001)
+  assert.ok(takeoff.airJump && !takeoff.flip && takeoff.rot[0] < -0.001 && takeoff.rot[0] > -0.13)
   await up(jump)
   await tick(2)
   await down(forward, jump)
+  const front = await driver()
+  assert.ok(front.flip > 0 && !front.airJump && front.velocity[2] < takeoff.velocity[2] - 4)
+  await up()
+  idle(await driver())
+
+  // The separate Drive pedal supplies throttle without commanding pitch.
+  await tap('reset')
+  const pedal = await point('drive')
+  await down(pedal)
+  assert.ok((await driver(18)).speed > 5)
+  await down(pedal, jump)
+  const rising = await driver(12)
+  assert.ok(rising.airJump && !rising.flip && Math.abs(rising.rot[0]) < 0.001)
+  await up(jump)
+  await tick(2)
+  await down(pedal, jump)
   const lift = await driver()
   assert.ok(!lift.flip && !lift.airJump && lift.velocity[1] > 12 && Math.abs(lift.rot[0]) < 0.001)
   await up()

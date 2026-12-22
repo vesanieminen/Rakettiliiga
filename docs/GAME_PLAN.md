@@ -1,10 +1,10 @@
 # Rakettiliiga | Game plan
 
-**v0.9.0 · Desktop and mobile browsers · One to four local players · Noncommercial**
+**v0.9.1 · Desktop and mobile browsers · One to four local players · Noncommercial**
 
 Choose one of four Finnish arenas and customise your car in the Garage. Lob the ball, jump level, pitch the nose up and boost into a volley. Watch the finish in slow motion.
 
-[Play now](https://vesanieminen.github.io/Rakettiliiga/) · [Offline HTML](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html) · [Controls](#2-controls-and-garage) · [Arenas and physics](#3-arenas-and-the-simulation) · [Playtest](#4-playtest-v090) · [Roadmap](#5-next-steps) · [Scale comparison](#7-how-the-prototype-compares-with-rocket-league)
+[Play now](https://vesanieminen.github.io/Rakettiliiga/) · [Offline HTML](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html) · [Controls](#2-controls-and-garage) · [Arenas and physics](#3-arenas-and-the-simulation) · [Playtest](#4-playtest-v091) · [Roadmap](#5-next-steps) · [Scale comparison](#7-how-the-prototype-compares-with-rocket-league)
 
 ![An airborne white Model Y lining up a volley over a dark teal court at sunset](satama-concept.png)
 
@@ -42,7 +42,7 @@ Only human players get a camera, ball indicator, speed and boost display. Two pl
 
 On a touch device, tap a mode to play. The [virtual controller](../src/touch.ts) appears during play in portrait and landscape when the browser sees no standard gamepad. It handles multiple fingers independently. The first connected gamepad takes over the touch driver’s seat. If the last controller disconnects, touch takes over the same car. Pausing, rotating or switching input releases held buttons.
 
-The left stick steers. Push up or down for analogue drive or reverse. The separate Drive and Brake buttons override the vertical pedal input. Steer while holding Slide for a powerslide. In the air the stick turns and pitches the car, and Brake becomes Roll. Tap Jump again for extra lift or a directional flip. Hold Boost to fly. Drag the field to look around or tap Cam for ball tracking.
+The left stick steers. Push up or down for analogue drive or reverse. The separate Drive and Brake buttons override the vertical pedal input. Steer while holding Slide for a powerslide. In the air the stick turns and pitches the car, and Brake becomes Roll. Tap Jump twice with the stick centred and Drive held for extra lift. Hold the stick fully forward through both taps for a forward flip. Hold Boost to fly. Drag the field to look around or tap Cam for ball tracking.
 
 In Free play, Lob sets up an aerial shot, Ball returns the ball to the centre, and Reset returns your car. Tap Skip during a goal replay.
 
@@ -75,11 +75,14 @@ Use a controller with a standard browser mapping. The keyboard can occupy one of
 | Leave | Hold Create | Hold View | Hold Backspace |
 | Skip goal replay | Cross or Square | A or X | Space, Enter or X |
 
-**Jump timing.** The first press always launches the car away from the driving surface, even at full steering. Release Jump and press it again before landing. A neutral stick or a direction held since takeoff gives extra lift in the direction the roof points. Holding forward through takeoff keeps the nose level. You can still steer in flight. To flip, move the stick at least halfway in a fresh direction after takeoff. To reuse a held direction, centre the stick first. Diagonals count. Holding W through both jumps gives extra lift. Release W and press it again with the second jump for a forward flip.
+**Jump timing.** The first press launches the car straight away from the driving surface. Release Jump and press it again before landing. The second press reads the current stick position, including any direction held through takeoff.
+
+- **Extra lift** pushes the car in the direction its roof points. Keep the stick centred or release the movement keys. You can hold R2 / RT or the touch Drive button throughout.
+- **Flip** by pointing the stick at least halfway in any direction, including diagonals. Hold forward through both jumps for a forward flip. On the keyboard, hold W and tap Space twice.
 
 The **2nd jump** indicator stays visible until you use that press or land. You also get one jump or flip if you fall off a wall or ceiling. Holding Jump never triggers another jump. The stick has a 15% dead zone on each axis.
 
-**Air steering.** Move the stick left or right to turn around the arena’s vertical axis, even when the car is tilted. Hold L2 / LT / Q to roll around the car’s nose instead. You can still pitch and boost while rolling. On the keyboard, S raises the nose in flight and brakes or reverses on the ground.
+**Air steering.** Pitch responds as soon as the car leaves the surface, even if you were already holding a direction. Push forward or hold W to gently lower the nose. Pull back or hold S to raise it. Move the stick left or right to turn around the arena’s vertical axis, even when the car is tilted. Hold L2 / LT / Q to roll around the car’s nose instead. You can still pitch and boost while rolling.
 
 **Camera.** The horizon stays level through flips, wall rides and inverted driving. Move the right stick horizontally to orbit the car through 360° and vertically to change elevation. Release it to ease back to chase or ball tracking. The camera adjusts near the glass and goalposts to keep the car in view.
 
@@ -116,7 +119,7 @@ Open **Arenas** from the main menu or pause screen. Preview the courts with the 
 
 All four courts use the same physics, including tyre grip on ice. Mint and coral lights mark the goals. A curved seam shows the ball’s spin, and a ring on the floor marks the spot below it.
 
-| Element | v0.9.0 | Gameplay |
+| Element | v0.9.1 | Gameplay |
 | --- | --- | --- |
 | Court | 192 × 144 m, 36 m ceiling | The floor, four walls and ceiling flow into one continuous driving surface through 7.5 m bends. |
 | Goals | 32 m wide, 11 m high, 12 m deep | Cars and the ball can enter either goal. The curved net connects the floor, sides, back and inside roof. |
@@ -140,14 +143,14 @@ Momentum carries the car through an upper bend. On the flat ceiling, staying att
 - **Drive.** On level ground, speed tops out at 28 m/s on forward throttle, 25 m/s in reverse and 36 m/s with boost. Boost also applies forward throttle. Gravity slows a climb and speeds up a descent.
 - **Turn.** At 28 m/s and full steering, the tyres slip about 2.6° from the direction the car faces. Steering builds from zero at rest to full response at 2.5 m/s, then eases as speed increases.
 - **Powerslide.** Hold Square / X while steering to swing the tail out. Starting at 28 m/s with full throttle and steering, the car slides at about 31° after a quarter second and 46° after half a second. [Smoke](../src/skid.ts) and [tyre squeal](../src/driveAudio.ts) build with sideways speed. Release the button and centre the stick to regain grip in about a quarter second.
-- **Jump.** The first press adds 9.6 m/s away from the surface. A second press without a fresh direction adds up to 9.6 m/s in the direction the roof points. It stops adding lift at 14.4 m/s and preserves faster climbs.
-- **Flip.** A second press with a fresh direction adds 7 m/s in the selected direction and starts a 0.6 s rotation. Close to the ground, the game adds clearance and delays rotation by up to 0.16 s to protect the nose. A collision can interrupt the flip.
+- **Jump.** The first press adds 9.6 m/s away from the surface. With less than 50% directional input, a second press adds up to 9.6 m/s in the direction the roof points. It stops adding lift at 14.4 m/s and preserves faster climbs.
+- **Flip.** With at least 50% directional input, the second press adds 7 m/s in the selected direction and starts a 0.6 s rotation. Close to the ground, the game adds clearance and delays rotation by up to 0.16 s to protect the nose. A collision can interrupt the flip.
 - **Fly.** Boost adds 32 m/s² along the nose against 18 m/s² of downward gravity. Release it to coast. Poor landings roll back onto the tyres.
 - **Contact.** An oriented rounded box follows the chassis for ball hits. A pair of lengthwise capsules handles two-car contact. The ball loses speed to drag, caps at 60 m/s and keeps 67% of incoming speed perpendicular to a fixed surface on hard rebounds. Very soft contacts settle. The goal check counts each complete crossing once.
 
 A single level jump rises 2.52 m and lasts 1.06 s. A neutral second press about 0.27 s after launch raises the peak to 7.60 m without boost. On the ground at 28 m/s, releasing the throttle stops the car in 1.28 s over 17.70 m. Full braking takes 0.44 s and 6.01 m.
 
-## 4. Playtest v0.9.0
+## 4. Playtest v0.9.1
 
 ### Quick browser loop
 
@@ -161,8 +164,9 @@ Use Node 24 and run `npm ci` once from the repository root. Start the game with 
 | Connect a controller during a touch match and then disconnect it | Check that the touch controls disappear and return, without losing the car, score or boost. |
 | Change boost volume and sound while paused | Compare each preview and reopen the game to check persistence. With boost set to Off, the motor, wind and scoring cues should remain audible. |
 | Press D-pad up and jump together with the stick centred, pull back for a quarter second, then hold Circle / B | The car starts at 11 m/s with a lob 20 m ahead. The ball rises and then descends through about 5.8 m after 1.1 s if untouched. Repeat to practise an aerial. |
-| Hold the touch stick forward or keep W down through both jumps, then repeat with a fresh forward input | The car stays level through both presses when the input is held. Releasing and reapplying forward in the air should give a forward flip on the second press. |
-| Jump once while steering, then release and press Jump again with the stick centred | The first press lifts the car without a flip. The second adds lift. Check that the **2nd jump** indicator clears and a third press has no effect until landing. |
+| Hold the gamepad or touch stick fully forward or keep W down through both jumps | The first press launches the car straight off the surface. The nose immediately begins to dip gently. The second press starts a forward flip without releasing forward. Repeat with back or S and check for the opposite pitch and flip. |
+| Jump twice while holding only R2 / RT or Drive. Repeat with W held for the first jump and released before the second | The second press adds lift in both cases. Check that the **2nd jump** indicator clears and a third press has no effect until landing. |
+| Jump while steering, then change direction before the second press | Try a quarter stick for extra lift and three quarters for a flip. The flip follows the direction at the second press. |
 | Try a directional second press in all eight directions | Check front and rear clearance, diagonal rotation and recovery after hitting a bank. |
 | Repeat a tight turn with and without Square / X | Compare slight tyre slip with a sustained powerslide. Look for smoke and listen for tyre scrub only during a slide. Release and check how quickly grip returns. |
 | Brake to a stop and keep holding the trigger | Check that reverse reaches 90 km/h in under a second from rest. Steer both ways in reverse. |

@@ -1,5 +1,5 @@
 import { MathUtils } from 'three'
-import { canJump, flipDuration, heldFromGround, type Car, type Input } from './physics'
+import { canJump, flipDuration, type Car, type Input } from './physics'
 
 // Car-local coordinates. Forward is -Z. These are visual actuator positions,
 // not extra forces. All cars obey the same flight and fuel rules.
@@ -31,8 +31,7 @@ export function advanceJets(j: JetState, car: Car, input: Input, dt: number) {
   j.rear = actuate(j.rear, +input.boost, input.boost ? 38 : 18)
   j.lift = launch ? 1 : actuate(j.lift, airborne && input.boost ? 0.29 : 0, airborne ? 6.4 : 30)
   if (launch) j.pitch = j.roll = j.yaw = 0
-  const pitch = heldFromGround(car.groundPitch, input.pitch) ? 0 : input.pitch
-  j.pitch = actuate(j.pitch, turn ? pitch : rollImpulse * car.flipAxis.x)
+  j.pitch = actuate(j.pitch, turn ? input.pitch : rollImpulse * car.flipAxis.x)
   j.roll = actuate(j.roll, turn && input.airRoll ? -input.steer : rollImpulse * car.flipAxis.z)
   j.yaw = actuate(j.yaw, turn && !input.airRoll ? -input.steer : 0)
   const target = input.boost || launch || airborne ? 1 : MathUtils.smoothstep(speed, 14, 30)

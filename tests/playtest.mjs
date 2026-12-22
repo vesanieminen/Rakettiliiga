@@ -180,20 +180,44 @@ await browserRun(
       assert(cam && Math.abs(cam.right[1]) < 1e-6 && cam.up[1] > 0, JSON.stringify(cam))
       assert(Math.max(...cam.carNDC.slice(0, 2).map(Math.abs)) < 1, JSON.stringify(cam))
     }
+    function gentleDip(p) {
+      // At 0.2 s, a straight jump with forward held should point just below
+      // the horizon. Quaternion x is sin(pitch / 2) with no yaw or roll.
+      assert(!p.attached && p.airJump && !p.flip)
+      assert(p.rot[0] < -0.001 && p.rot[0] > -0.13, 'Expected a gentle nose-down pitch: ' + p.rot)
+    }
     await press(13)
-    // Keep steering and accelerating through both presses. A diagonal held
-    // from the ground should yaw in flight without pitching or flipping.
-    const turn = [0.6, -0.8, 0, 0]
-    await pad(0, [0, 7], turn)
+    const forward = [0, -1, 0, 0]
+    await pad(0, [7], forward)
+    await tick(18)
+    await pad(0, [0, 7], forward)
+    const takeoff = (await tick(12)).players[0]
+    gentleDip(takeoff)
+    await pad(0, [7], forward)
+    await tick(2)
+    await pad(0, [0, 7], forward)
+    const padFlip = (await tick()).players[0]
+    assert(padFlip.flip > 0 && !padFlip.airJump && padFlip.velocity[2] < takeoff.velocity[2] - 4)
+
+    await press(13)
+    await pad(0, [0, 7], [0.6, -0.8, 0, 0])
+    const turn = (await tick(12)).players[0]
+    assert(turn.airJump && !turn.flip && turn.rot[0] < 0 && turn.rot[1] < -0.1)
+
+    // Holding only the trigger leaves the stick neutral for extra height.
+    await press(13)
+    await pad(0, [7])
+    await tick(12)
+    await pad(0, [0, 7])
     const first = (await frames()).players[0]
     assert(!first.attached && first.airJump && !first.flip && Math.abs(first.velocity[0]) < 0.001)
     const held = await frames(14)
     assert(held.players[0].airJump)
-    assert(Math.abs(held.players[0].rot[0]) < 0.001 && Math.abs(held.players[0].rot[1]) > 0.1)
+    assert(Math.abs(held.players[0].rot[0]) < 0.001)
     assert(await page.locator('.name i').isVisible())
-    await pad(0, [7], turn)
+    await pad(0, [7])
     await tick()
-    await pad(0, [0, 7], turn)
+    await pad(0, [0, 7])
     const extra = (await frames()).players[0]
     assert(!extra.airJump && !extra.flip && extra.velocity[1] > 12)
     assert(!(await page.locator('.name i').isVisible()))
@@ -216,7 +240,7 @@ await browserRun(
     const midway = await frames(20)
     level(midway)
     await capture('dodge')
-    console.log('PASS Double jump • held steering, extra lift, deliberate flip, no auto-repeat or third jump')
+    console.log('PASS Double jump • held forward flip, trigger-only lift, side flip and no third jump')
     await press(13)
     await pad(0, [1], [1, 0, 0, 0])
     await tick(5)
@@ -594,11 +618,12 @@ await browserRun(
     await page.keyboard.press('Space')
     const lift = (await tick()).players[0]
     assert(lift.airJump && !lift.flip && lift.velocity[1] > 9)
-    await tick(8)
+    const keyPitch = (await tick(11)).players[0]
+    gentleDip(keyPitch)
     await page.keyboard.press('Space')
-    const higher = (await tick()).players[0]
-    assert(!higher.flip && !higher.airJump && higher.velocity[1] > 11 && Math.abs(higher.rot[0]) < 0.001)
-    // Release and press W again in the air to request a forward flip.
+    const keyFlip = (await tick()).players[0]
+    assert(keyFlip.flip > 0 && !keyFlip.airJump && keyFlip.velocity[2] < keyPitch.velocity[2] - 4)
+    // Releasing and pressing W again in the air should work as well.
     await page.keyboard.press('r')
     await tick()
     await page.keyboard.press('Space')

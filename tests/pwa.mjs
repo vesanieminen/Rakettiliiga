@@ -3,6 +3,40 @@ import { existsSync, readdirSync } from 'node:fs'
 import { chromium } from 'playwright'
 import { preview } from 'vite'
 
+async function checkOfflineIcons(page, manifestURL, icons) {
+  const links = await page
+    .locator('link[rel$="icon"]')
+    .evaluateAll((nodes) => nodes.map(({ rel, sizes, href }) => [rel, sizes.value, href]))
+  for (const { purpose = 'any', sizes, src } of icons)
+    links.push([purpose, sizes, new URL(src, manifestURL).href])
+  const expected = { 'apple-touch-icon': [180, 167, 152], icon: [48], any: [192, 512], maskable: [512] }
+  const seen = new Set()
+  for (const [kind, sizes] of Object.entries(expected)) {
+    for (const size of sizes) {
+      const url = links.find(([role, dims]) => role === kind && dims === size + 'x' + size)?.[2]
+      assert(url?.startsWith(base + 'icons/') && !seen.has(url), 'Missing or shared ' + kind + ' ' + size)
+      seen.add(url)
+      const [response] = await Promise.all([
+        page.waitForResponse(url),
+        page.evaluate(async (src) => {
+          const image = await fetch(src)
+          const bitmap = await createImageBitmap(await image.blob())
+          bitmap.close()
+        }, url),
+      ])
+      assert(response.ok() && response.fromServiceWorker(), url)
+      const png = await response.body()
+      assert.equal(png.toString('hex', 0, 8), '89504e470d0a1a0a', url)
+      // The PNG header carries the native dimensions and colour type.
+      // Even truecolour RGB (type 2) can specify a transparent colour key.
+      assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20), png[25]], [size, size, 2], url)
+      for (let i = 8; i < png.length; i += png.readUInt32BE(i) + 12)
+        assert.notEqual(png.toString('ascii', i + 4, i + 8), 'tRNS', url)
+    }
+  }
+  console.log('PASS Offline icons • Apple touch, favicon, regular and maskable RGB PNGs')
+}
+
 const server = await preview({ base: '/Rakettiliiga/', preview: { host: '127.0.0.1', port: 4280 } })
 const base = server.resolvedUrls.local[0]
 let context
@@ -50,8 +84,6 @@ try {
   const app = JSON.parse(manifest.data)
   assert.equal(app.display, 'fullscreen')
   for (const key of ['start_url', 'scope']) assert.equal(new URL(app[key], manifest.url).href, base)
-  for (const size of ['192x192', '512x512']) assert(app.icons.some((icon) => icon.sizes === size))
-  assert(app.icons.some((icon) => icon.purpose?.includes('maskable')))
   assert.deepEqual((await cdp.send('Page.getInstallabilityErrors')).installabilityErrors, [])
   console.log('PASS Installability • Chromium, fullscreen manifest and Pages subpath')
 
@@ -113,6 +145,7 @@ try {
   assert.equal(connected, false)
   await page.waitForFunction(() => window.playtest && !document.getElementById('loading'))
   assert.deepEqual([...missing], [])
+  await checkOfflineIcons(page, manifest.url, app.icons)
   assert.equal(await page.locator('[data-do="install"]').count(), 0)
   await page.locator('[data-do="practice"]').click()
   await page.keyboard.down('Shift')

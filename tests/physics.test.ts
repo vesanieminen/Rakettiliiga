@@ -382,55 +382,74 @@ test('a first jump with full steering always launches perpendicular to the drivi
   }
 })
 
-test('held driving inputs keep both jumps level without disabling air steering', () => {
-  for (const [steer, pitch] of [
-    [0, -1],
-    [0, 1],
-    [1, 0],
-    [-0.65, -0.7],
-  ]) {
+test('held forward dips the nose gently on a single jump and lands facing forward', () => {
+  for (const boost of [false, true]) {
     const { car, tick } = solo()
-    const input = { steer, pitch, throttle: +(pitch <= 0), brake: +(pitch > 0) }
-    for (let i = 0; i < 45; i++) tick(input)
-    const heading = car.q.clone()
+    car.vel.z = -28
+    const input = { throttle: 1, pitch: -1, boost }
     tick({ ...input, jump: true })
-    for (let i = 1; i < 32; i++) tick(input)
-    near(nose.clone().applyQuaternion(car.q).y, 0)
-    if (steer) assert.ok(car.q.angleTo(heading) > 0.3)
-    tick({ ...input, jump: true })
-    assert.ok(!car.airJump && !car.flipTime && car.vel.y > 14)
-    for (let i = 0; i < 80; i++) tick(input)
-    near(up.clone().applyQuaternion(car.q).y, 1)
-    assert.ok(car.pos.y > 8)
+    near(car.q.angleTo(new Quaternion()), 0)
+    for (let i = 1; i < 30; i++) tick(input)
+    const dip = Math.asin(-nose.clone().applyQuaternion(car.q).y)
+    assert.ok(dip > 0.15 && dip < 0.26)
+    for (let i = 30; i < 180 && !car.grounded; i++) {
+      assert.ok(car.airJump && !car.flipTime)
+      assert.ok(up.clone().applyQuaternion(car.q).y > 0.5)
+      tick(input)
+    }
+    assert.ok(car.grounded && car.vel.z < -25)
+    near(car.q.angleTo(new Quaternion()), 0)
   }
 })
 
-test('a fresh aerial direction engages independently of the held driving axis', () => {
+test('airborne pitch responds in both directions without releasing throttle or centring', () => {
   const { car, tick } = solo()
-  tick({ pitch: -1, steer: 0.7, jump: true })
-  for (let i = 0; i < 12; i++) tick({ pitch: -0.94, steer: 0.63 })
-  // Flick straight across while still holding forward. No diagonal flip.
-  tick({ pitch: -1, steer: -1, jump: true })
-  assert.ok(car.flipTime > 0)
-  near(car.flipAxis.x, 0)
-  near(car.flipAxis.z, 1)
+  const push = { pitch: -1, throttle: 1 }
+  tick({ ...push, jump: true })
+  for (let i = 0; i < 20; i++) tick(push)
+  assert.ok(nose.clone().applyQuaternion(car.q).y < -0.1)
+  for (let i = 0; i < 20; i++) tick({ throttle: 1, pitch: 1 })
+  assert.ok(nose.clone().applyQuaternion(car.q).y > 0.1)
+  for (let i = 0; i < 48; i++) tick(push)
+  assert.ok(nose.clone().applyQuaternion(car.q).y < -0.05)
 })
 
-test('releasing, reversing or deliberately pushing further arms airborne pitch and flips', () => {
-  for (const [takeoff, next, flick] of [
-    [-1, 0, -1],
-    [-1, 1, 1],
-    [-0.3, -0.35, -0.95],
-  ]) {
-    const { car, tick } = solo()
-    tick({ pitch: takeoff, jump: true })
-    tick({ pitch: next })
-    for (let i = 0; i < 16; i++) tick({ pitch: flick })
-    assert.ok(nose.clone().applyQuaternion(car.q).y * flick > 0.15)
-    tick({ pitch: flick, jump: true })
-    assert.ok(car.flipTime > 0)
-    near(car.flipAxis.x, Math.sign(flick))
+test('held forward selects one full front flip, even at speed or late in the jump', () => {
+  for (const speed of [0, 28, 36]) {
+    for (const boost of [false, true]) {
+      for (const gap of [2, 24, 65, ...(boost ? [] : [98])]) {
+        const { car, tick } = solo()
+        const input = { throttle: 1, pitch: -1, boost }
+        car.vel.z = -speed
+        for (let i = 0; i < gap; i++) tick({ ...input, jump: i === 0 })
+        assert.ok(car.airJump && !car.flipTime)
+        const start = car.q.clone()
+        tick({ ...input, jump: true })
+        assert.ok(!car.airJump && car.flipTime > 0)
+        near(car.flipAxis.x, -1)
+        let inverted = false
+        for (let i = 0; i < 100 && car.flipTime > 0; i++) {
+          tick(input)
+          if (start.angleTo(car.q) > 3) inverted = true
+        }
+        assert.ok(inverted && !car.flipTime && !car.grounded)
+        near(start.angleTo(car.q), 0)
+        for (let i = 0; i < 240 && !car.grounded; i++) tick(input)
+        assert.ok(car.grounded && car.vel.z < 0)
+        near(car.q.angleTo(new Quaternion()), 0)
+      }
+    }
   }
+})
+
+test('the second press samples the entire current stick, including held diagonal input', () => {
+  const { car, tick } = solo()
+  tick({ pitch: -0.8, steer: 0.6, jump: true })
+  for (let i = 0; i < 12; i++) tick({ pitch: -0.8, steer: 0.6 })
+  tick({ pitch: -0.8, steer: -0.6, jump: true })
+  assert.ok(car.flipTime > 0)
+  near(car.flipAxis.x, -0.8)
+  near(car.flipAxis.z, 0.6)
 })
 
 test('a held pedal stays separate from pitch after losing wheel grip on a wall', () => {
@@ -438,7 +457,7 @@ test('a held pedal stays separate from pitch after losing wheel grip on a wall',
   car.pos.set(71.17, 18, 0)
   car.q.setFromUnitVectors(up, surface(car.pos).normal)
   const heading = car.q.clone()
-  const drive = { throttle: 1, pitch: -1 }
+  const drive = { throttle: 1 }
   for (let i = 0; i < 12; i++) tick(drive)
   assert.ok(!car.grounded && car.airJump)
   near(car.q.angleTo(heading), 0)

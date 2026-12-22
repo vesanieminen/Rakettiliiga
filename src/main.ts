@@ -350,13 +350,13 @@ function setScreen(s: Screen) {
       title = 'Controls'
       content =
         (touchCapable()
-          ? '<p><b>Touch controls</b> · Drag the left stick to steer. Push up to drive or pull down to reverse. Hold Slide while steering to drift. In the air, use the stick to pitch and turn, or hold Roll to spin. Drag the field to look around. Tap Cam to track the ball.</p><p>Keep the stick forward through both taps of Jump for extra lift. To flip forward, centre the stick after takeoff and push forward again as you tap Jump. Hold Boost to fly. In Free play, Lob sets up a shot, Ball centres the ball and Reset returns your car.</p>'
+          ? '<p><b>Touch controls</b> · Drag the left stick to steer. Push up to drive or pull down to reverse. Hold Slide while steering to drift. In the air, use the stick to pitch and turn, or hold Roll to spin. Drag the field to look around. Tap Cam to track the ball.</p><p>Hold the stick forward and tap Jump twice to flip forward. For extra height, keep the stick centred and use Drive to accelerate. Hold Boost to fly. In Free play, Lob sets up a shot, Ball centres the ball and Reset returns your car.</p>'
           : '') +
         '<div class="guide">' +
         guide
           .map((row, i) => row.map((t) => (i ? '<span>' + t + '</span>' : '<b>' + t + '</b>')).join(''))
           .join('') +
-        '</div><p>Jump once to lift off. Keep driving or steering and tap Jump again for extra lift. To flip, move the stick or press a fresh direction in the air as you jump again. Pull back and boost to fly. Carry speed up walls and keep boosting across the ceiling. Release boost to drop.</p><p>Hold Square / X to swing the tail out. In the air, steer to turn or hold L2 / LT and steer to roll. Hit a rival nose-first when your speed turns gold (119 km/h) to demolish them for 2.5 seconds. Teammates are safe. Join during play with a spare controller. Drive over a gold bolt in any corner or on either side of midfield to refill boost. Pads recharge after 8 seconds. Free play has unlimited boost and no opponents.</p>' +
+        '</div><p>Jump once to lift off. Use the left stick to angle the nose up or down. Tap Jump again with the stick centred for extra height or hold a direction to flip that way. Hold forward or W through both jumps for a front flip. Pull back and boost to fly. Carry speed up walls and keep boosting across the ceiling. Release boost to drop.</p><p>Hold Square / X to swing the tail out. In the air, steer to turn or hold L2 / LT and steer to roll. Hit a rival nose-first when your speed turns gold (119 km/h) to demolish them for 2.5 seconds. Teammates are safe. Join during play with a spare controller. Drive over a gold bolt in any corner or on either side of midfield to refill boost. Pads recharge after 8 seconds. Free play has unlimited boost and no opponents.</p>' +
         action('back', 'Back', 'back')
     }
     if (s === 'credits') {
@@ -400,7 +400,7 @@ function setScreen(s: Screen) {
       '<section class="shade"><div class="panel ' +
       (s === 'controls' ? 'help' : s === 'audio' ? 'sound-panel' : s === 'install' ? 'install-panel' : '') +
       '">' +
-      (s === 'install' && canInstall() ? '<img src="./icons/icon-192.png" alt="">' : '') +
+      (s === 'install' && canInstall() ? '<img src="./icons/volley-192.png" alt="">' : '') +
       '<div class="kicker">' +
       kicker +
       '</div><h2>' +

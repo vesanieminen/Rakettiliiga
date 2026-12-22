@@ -68,6 +68,10 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ~~~
 
+## App icon
+
+The white crossover and football illustration in `docs/icon.png` was generated for Rakettiliiga with OpenAI image generation. The app uses separate crops for the browser, Apple Home Screen and maskable Android icons.
+
 ## Rendering software
 
 Three.js and the bundled Meshoptimizer decoder use the MIT licence.
