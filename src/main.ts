@@ -1,0 +1,547 @@
+import './style.css'
+import { Garage } from './garage'
+import { FINISHES } from './vehicle'
+import { World } from './world'
+import { poll, type Device } from './input'
+import { Session, HZ, PAINT, TEAM, neutral, type Mode } from './session'
+import { splitRects } from './positions'
+import { engine, soundOn, toggle, tone, unlock } from './audio'
+
+const ui = document.querySelector<HTMLElement>('#ui')!
+const loading = document.getElementById('loading')!
+const toast = document.getElementById('toast')!
+const testing = navigator.webdriver && new URLSearchParams(location.search).has('playtest')
+const icons = {
+  garage: '<path d="M3 19V9l9-5 9 5v10M6 17v-6h12v6M6 14h12M6 17h12"/>',
+  play: '<path d="M6 4l13 8-13 8z" fill="currentColor"/>',
+  arrow: '<path d="M4 12h15m-7-7 7 7-7 7"/>',
+  match:
+    '<path d="M5 3l15 15M3 4l1 4 12 11 3-3L7 4zM14 20l6-6m-2 4 3 3M5 16l-2 4 4-1 4-4M14 8l4-4 3-1-1 4-4 4M3 14l7 7"/>',
+  players:
+    '<circle cx="9" cy="8" r="3.3"/><path d="M2 20v-1a7 5 0 0 1 14 0v1m0-15a3.3 3.3 0 0 1 0 6.5m2 3a5 5 0 0 1 4 5"/>',
+  gamepad:
+    '<path d="M6 6h12c2 0 3 2 4 8s-2 7-6 2H8c-4 5-7 4-6-2s2-8 4-8Z"/><path d="M6 11h4m-2-2v4m7-1v.15m3-2.2v.1"/>',
+  sound: '<path d="M3 9h4l5-4v14l-5-4H3zm13-1a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>',
+  muted: '<path d="M3 9h4l5-4v14l-5-4H3zm13 1 5 5m0-5-5 5"/>',
+  fullscreen: '<path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/>',
+  pause: '<path d="M8 6v12m8-12v12" stroke-width="4"/>',
+  back: '<path d="M20 12H5m7-7-7 7 7 7"/>',
+}
+type Icon = keyof typeof icons
+const svg = (name: Icon) => '<svg viewBox="0 0 24 24" aria-hidden="true">' + icons[name] + '</svg>'
+const action = (id: string, label: string, icon?: Icon) =>
+  '<button data-do="' +
+  id +
+  '" class="action">' +
+  (icon ? svg(icon) : '') +
+  label +
+  svg('arrow') +
+  '</button>'
+const tool = (id: string, title: string, name: Icon, show = false) =>
+  '<button class="tool ' +
+  (show ? 'text' : '') +
+  '" title="' +
+  title +
+  '" aria-label="' +
+  title +
+  '" data-do="' +
+  id +
+  '">' +
+  svg(name) +
+  (show ? title : '') +
+  '</button>'
+const guide = [
+  ['Action', 'PS / Xbox', 'Keyboard'],
+  ['Drive · reverse', 'R2 · L2 / RT · LT', 'W · S'],
+  ['Steer · pitch in air', 'Left stick', 'A D · W S'],
+  ['Jump · flip', 'Cross / A', 'Space'],
+  ['Boost', 'Circle / B', 'Shift'],
+  ['Slide · roll', 'L1 / LB', 'Q'],
+  ['Orbit camera', 'Right stick', 'Arrows'],
+  ['Ball camera', 'Triangle / Y', 'E'],
+  ['Lob · reset car', 'D-pad up · down', 'T · R'],
+  ['Reset ball', 'D-pad left', 'F'],
+  ['Join · pause', 'Cross / A · Menu', 'Enter · Esc'],
+  ['Leave (hold)', 'Create / View', 'Backspace'],
+]
+let world: World, game: Session | undefined
+let garage: Garage | undefined
+type Screen = 'garage' | 'home' | 'pause' | 'controls' | 'credits' | 'game' | 'result'
+let screen: Screen = 'home',
+  returnTo: Screen = 'home'
+let focus = 0,
+  owner = '',
+  buttons: HTMLButtonElement[] = []
+let devices: Device[] = []
+let accumulator = 0,
+  quality = 1,
+  avg = 16
+let lastTime = 0,
+  toastLeft = 0,
+  hint = 0
+function notice(msg: string) {
+  toast.textContent = msg
+  toastLeft = 1.8
+}
+function select(idx: number) {
+  if (!buttons.length) return
+  focus = (idx + buttons.length) % buttons.length
+  buttons.forEach((b, i) => b.classList.toggle('selected', i === focus))
+  buttons[focus].scrollIntoView?.({ block: 'nearest' })
+}
+function hud() {
+  if (!game) return
+  const n = game.drivers.length,
+    rects = splitRects(n, innerWidth, innerHeight)
+  ui.innerHTML =
+    '<section class="game ' +
+    (n > 1 ? 'split' : '') +
+    '">' +
+    game.drivers
+      .map((p, i) => {
+        const r = rects[i],
+          name = 'P' + (p.car.id + 1),
+          match = game!.mode === 'match'
+        const tags = game!.drivers
+          .filter((d) => d !== p)
+          .map(
+            (d) =>
+              '<div class="tag" hidden style="--label:' +
+              PAINT[match ? d.team : d.car.id] +
+              '">P' +
+              (d.car.id + 1) +
+              '</div>',
+          )
+          .join('')
+        return (
+          '<div class="cell" style="left:' +
+          r.left +
+          'px;top:' +
+          r.top +
+          'px;width:' +
+          r.w +
+          'px;height:' +
+          r.h +
+          'px;--paint:' +
+          PAINT[match ? p.team : p.car.id] +
+          '"><div class="name">' +
+          name +
+          ' <span></span></div><div class="speed"><b></b><span>KM/H</span><i></i></div><div class="arrow"></div>' +
+          tags +
+          '</div>'
+        )
+      })
+      .join('') +
+    '<div class="timebar"></div><div class="banner"></div><div class="status"></div><button class="pause" aria-label="Pause" data-do="pause">' +
+    svg('pause') +
+    '</button></section>'
+}
+function setScreen(s: Screen) {
+  screen = s
+  if (s !== 'game') engine()
+  if (s === 'garage' && garage) {
+    ui.innerHTML = garage.markup()
+    buttons = []
+    return
+  }
+  if (s === 'game') {
+    hud()
+    buttons = []
+    return
+  }
+  if (s === 'home') {
+    game = undefined
+    owner = ''
+    quality = 1
+    hint = 0
+    toast.textContent = ''
+    ui.innerHTML = `<section class="home">
+      <div class="location"><span class="flag"></span>SATAMA &nbsp; / &nbsp; FINLAND</div>
+      <div class="home-menu">
+        <h1 aria-label="Rakettiliiga">RAKETTI<span>LIIGA<svg viewBox="0 0 96 40"><path d="M0 39 16 1h16L16 39zm23 0L39 1h16L39 39zm23 0L62 1h15L61 39Z"/><circle cx="85" cy="11" r="10"/></svg></span></h1>
+        <div class="home-actions">${action('practice', 'Free play', 'play')}${action('match', 'Local match', 'match')}${action('garage', 'Garage', 'garage')}</div>
+        <small>${svg('players')}1–4 players &nbsp;·&nbsp; Local split screen</small>
+      </div>
+      <nav class="tools">${tool('controls', 'Controls', 'gamepad', true)}${tool('audio', soundOn() ? 'Mute sound' : 'Enable sound', soundOn() ? 'sound' : 'muted')}${tool('fullscreen', 'Fullscreen', 'fullscreen')}</nav>
+      <div class="under"><button class="link" data-do="credits">Credits</button></div>
+      <div class="badge"><div><strong>Tesla Model Y Performance</strong><small>Juniper &nbsp; / &nbsp; 2026</small></div></div>
+    </section>`
+  } else {
+    let title = '',
+      content = '',
+      kicker = 'Rakettiliiga'
+    if (s === 'controls') {
+      title = 'Controls'
+      content =
+        '<div class="guide">' +
+        guide
+          .map((row, i) => row.map((t) => (i ? '<span>' + t + '</span>' : '<b>' + t + '</b>')).join(''))
+          .join('') +
+        '</div><p>Centre the stick and jump, then pull back and boost to fly. Push the stick first for a flip. Drive up any wall to ride the ceiling. Jump to detach.</p><p>Join during play with a new controller. Free play has unlimited boost and no opponents. Practice resets and lobs affect the shared ball.</p>' +
+        action('back', 'Back', 'back')
+    }
+    if (s === 'credits') {
+      title = 'Credits'
+      content =
+        '<p>Satama · A noncommercial car-soccer prototype.</p><p><a target="_blank" rel="noopener" href="https://sketchfab.com/3d-models/2026-tesla-model-y-performance-8a0bc252f9da4015a02a7bd99efd4847">2026 Tesla Model Y Performance</a> by BloxBloger, <a target="_blank" rel="noopener" href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>. Adapted via <a target="_blank" rel="noopener" href="https://github.com/vesanieminen/showroom/blob/main/ASSETS.md">Showroom</a>. Simplified meshes, separate wheel pivots, custom paint, lights and boost effects.</p><p>Built with Three.js. Barlow typefaces by Jeremy Tribby. Independent project, unaffiliated with Tesla. <a target="_blank" rel="noopener" href="./notices.txt">Asset licences</a></p>' +
+        action('back', 'Back', 'back')
+    }
+    if (s === 'pause' && game) {
+      const p = game.drivers.find((p) => p.device === owner) || game.drivers[0]
+      title = 'Paused'
+      kicker = 'P' + (p.car.id + 1) + ' · ' + (game.mode === 'practice' ? 'Free play' : 'Local match')
+      content =
+        action('resume', 'Resume', 'play') +
+        action('garage', 'Garage', 'garage') +
+        action('controls', 'Controls', 'gamepad') +
+        action('audio', soundOn() ? 'Mute sound' : 'Enable sound', soundOn() ? 'sound' : 'muted') +
+        action('restart', 'Restart session') +
+        action('leave', 'Leave as P' + (p.car.id + 1)) +
+        action('home', 'End session')
+    }
+    if (s === 'result' && game) {
+      kicker = 'Full time · ' + game.scores.join(' – ')
+      title = TEAM[game.scores[0] > game.scores[1] ? 0 : 1] + ' wins'
+      content = action('restart', 'Rematch', 'match') + action('home', 'Main menu', 'back')
+    }
+    ui.innerHTML =
+      '<section class="shade"><div class="panel ' +
+      (s === 'controls' ? 'help' : '') +
+      '"><div class="kicker">' +
+      kicker +
+      '</div><h2>' +
+      title +
+      '</h2>' +
+      content +
+      '</div></section>'
+  }
+  buttons = Array.from(ui.querySelectorAll('button'))
+  select(0)
+  if (s === 'controls') ui.querySelector('.panel')!.scrollTop = 0
+}
+function start(mode: Mode, ids: string[]) {
+  game = new Session(mode)
+  for (const id of ids) game.join(id)
+  accumulator = 0
+  hint = 6
+  toast.textContent = ''
+  setScreen('game')
+}
+function leave(id: string) {
+  if (!game) return
+  const p = game.drivers.find((p) => p.device === id)
+  if (!p) return
+  game.leave(id)
+  notice('P' + (p.car.id + 1) + ' left')
+  if (!game.drivers.length) {
+    garage = undefined
+    setScreen('home')
+  } else if (screen === 'game') hud()
+  else if (owner === id) {
+    owner = game.drivers[0].device
+    garage = undefined
+    setScreen('game')
+  }
+}
+function command(which: string, id = '') {
+  unlock()
+  tone(500, 770, 0.12, 0.08)
+  if (which === 'garage') {
+    returnTo = screen
+    toast.textContent = ''
+    garage = new Garage(game?.drivers.find((p) => p.device === owner)?.car.id ?? 0)
+    setScreen('garage')
+  }
+  if (garage && which.startsWith('seat')) {
+    garage.seat = Number(which.slice(-1))
+    setScreen('garage')
+  }
+  if (garage && which.startsWith('paint')) {
+    garage.draft[garage.seat] = Number(which.slice(-1))
+    setScreen('garage')
+  }
+  if (which === 'apply' || which === 'cancel') {
+    if (which === 'apply') garage?.apply()
+    garage = undefined
+    setScreen(returnTo)
+  }
+  if (which === 'practice' || which === 'match')
+    start(which, [id || devices.find((d) => d.id !== 'keys')?.id || 'keys'])
+  if (which === 'pause' && game) {
+    owner = id || game.drivers[0].device
+    for (const p of game.drivers) p.controls = neutral()
+    setScreen('pause')
+  }
+  if (which === 'controls' || which === 'credits') {
+    returnTo = screen
+    setScreen(which)
+  }
+  if (which === 'fullscreen') {
+    if (document.fullscreenElement) void document.exitFullscreen()
+    else
+      document.documentElement
+        .requestFullscreen?.()
+        .catch(() => notice('Use your browser’s fullscreen command'))
+  }
+  if (which === 'audio') {
+    toggle()
+    const old = focus
+    setScreen(screen)
+    select(old)
+  }
+  if (which === 'resume') setScreen('game')
+  if (which === 'leave') {
+    leave(owner)
+    if (game) setScreen('game')
+  }
+  if (which === 'back') setScreen(returnTo)
+  if (which === 'home') setScreen('home')
+  if (which === 'restart' && game)
+    start(
+      game.mode,
+      game.drivers.map((p) => p.device),
+    )
+}
+ui.addEventListener('pointermove', (e) => {
+  if (garage && e.buttons === 1) garage.angle += e.movementX * 0.013
+})
+ui.addEventListener('click', (e) => {
+  const target = (e.target as HTMLElement).closest<HTMLElement>('[data-do]')
+  if (target) command(target.dataset.do!)
+})
+ui.addEventListener('pointerover', (e) => {
+  const target = (e.target as HTMLElement).closest('button')
+  if (target && buttons.includes(target)) select(buttons.indexOf(target))
+})
+window.addEventListener('keydown', () => unlock(), { once: true })
+window.addEventListener('resize', () => {
+  if (screen === 'game') hud()
+})
+window.addEventListener('blur', () => {
+  if (screen === 'game') command('pause')
+})
+function readDevices(dt: number) {
+  devices = poll(dt)
+  if (game) {
+    for (const p of [...game.drivers]) {
+      if (!devices.some((d) => d.id === p.device) || devices.find((d) => d.id === p.device)?.exit)
+        leave(p.device)
+    }
+  }
+  for (const d of devices) {
+    if (screen === 'garage' && garage) {
+      if (d.launch || (d.input.jump && d.id === 'keys')) {
+        command('apply')
+        return
+      }
+      if (d.back || d.menu) {
+        command('cancel')
+        return
+      }
+      if (d.nav) command('seat' + ((garage.seat + 4 + d.nav) % 4))
+      if (d.side) command('paint' + ((garage.finish + FINISHES.length + d.side) % FINISHES.length))
+      if (d.id !== 'keys') garage.angle += d.x * dt * 3
+      continue
+    }
+    if (screen !== 'game' || !game) {
+      if (d.nav && (screen === 'controls' || screen === 'credits'))
+        ui.querySelector('.panel')!.scrollBy(0, d.nav * 135)
+      else if (d.nav) {
+        select(focus + d.nav)
+        tone(400, 495, 0.05, 0.04)
+      }
+      if (d.launch || (d.input.jump && d.id === 'keys')) {
+        const button = buttons[focus]
+        if (button) command(button.dataset.do!, d.id)
+        return
+      }
+      if (d.back || d.menu) {
+        if (screen === 'controls' || screen === 'credits') command('back')
+        else if (screen === 'pause') command('resume')
+        else if (d.menu && screen === 'home') command('practice', d.id)
+        return
+      }
+      continue
+    }
+    const p = game.drivers.find((p) => p.device === d.id)
+    if (!p) {
+      if (d.launch || (d.menu && d.id !== 'keys')) {
+        const joined = game.join(d.id)
+        if (joined) {
+          hud()
+          notice('P' + (joined.car.id + 1) + ' joined')
+          tone(330, 690, 0.18)
+        } else notice('Four players already connected')
+      } else if (d.menu && d.id === 'keys') command('pause')
+      continue
+    }
+    if (d.menu) {
+      command('pause', d.id)
+      return
+    }
+    if (d.tracker) p.tracking = !p.tracking
+    if (d.car || d.ball || d.lob) game.practiceAction(p, d.car ? 'car' : d.ball ? 'ball' : 'lob')
+    if (d.input.jump && p.car.grounded && !game.countdown) tone(185, 550, 0.14)
+    d.input.jump ||= p.controls.jump
+    p.controls = d.input
+    p.orbitX = d.x
+    p.orbitY = d.y
+  }
+}
+function set(el: Element, s: string) {
+  if (el.textContent !== s) el.textContent = s
+}
+function updateHUD(g: Session, views: ReturnType<World['draw']>) {
+  const time = Math.ceil(g.clock)
+  set(
+    ui.querySelector('.banner')!,
+    g.remaining
+      ? g.message
+      : g.countdown > 0
+        ? String(Math.ceil(g.countdown))
+        : g.overtime
+          ? 'Overtime'
+          : '',
+  )
+  const board = ui.querySelector('.timebar')!
+  if (g.mode === 'match') {
+    const label =
+      '<b>' +
+      g.scores[0] +
+      '</b>' +
+      Math.floor(time / 60) +
+      ':' +
+      String(time % 60).padStart(2, '0') +
+      '<b>' +
+      g.scores[1] +
+      '</b>'
+    if (board.innerHTML !== label) board.innerHTML = label
+  }
+  const stat = ui.querySelector('.status')!
+  const keyboard = g.drivers[0].device === 'keys'
+  const tips = g.waiting
+    ? 'Waiting for a rival · Cross / A to join'
+    : g.drivers.length >= 4
+      ? ''
+      : hint > 0 && g.mode === 'practice'
+        ? keyboard
+          ? 'WASD drive · Space jump · Shift boost · T lob · Esc help'
+          : 'RT drive · Cross / A jump · Circle / B boost · ↑ lob'
+        : 'Cross / A to join' + (!g.drivers.some((p) => p.device === 'keys') ? ' · Enter for keyboard' : '')
+  set(stat, tips)
+  ui.querySelectorAll<HTMLElement>('.cell').forEach((el, i) => {
+    const p = g.drivers[i]
+    set(
+      el.querySelector('.name span')!,
+      (g.mode === 'practice' ? 'FREE PLAY' : TEAM[p.team].toUpperCase()) +
+        (p.tracking ? ' · BALL CAM' : ''),
+    )
+    const speed = el.querySelector<HTMLElement>('.speed')!
+    set(speed.querySelector('b')!, String(Math.round(p.car.vel.length() * 3.6)))
+    set(speed.querySelector('i')!, g.mode === 'practice' ? '∞' : String(Math.round(p.charge * 100)))
+    speed.style.setProperty('--charge', String(p.charge))
+    el.querySelectorAll<HTMLElement>('.tag').forEach((tag, j) => {
+      const loc = views[i].tags[j]
+      tag.hidden = !loc
+      if (loc) {
+        tag.style.left = loc.x + '%'
+        tag.style.top = loc.y + '%'
+      }
+    })
+    const angle = views[i].arrow,
+      arrow = el.querySelector<HTMLElement>('.arrow')!
+    set(arrow, angle == null ? '' : '➤')
+    if (angle != null) {
+      arrow.style.left = 50 + 42 * Math.cos(angle) + '%'
+      arrow.style.top = 50 + 37 * Math.sin(angle) + '%'
+      arrow.style.transform = 'translate(-50%,-50%) rotate(' + angle + 'rad)'
+    }
+  })
+}
+function update(dt: number) {
+  if (toastLeft > 0) {
+    toastLeft -= dt
+    if (toastLeft <= 0) toast.textContent = ''
+  }
+  readDevices(dt)
+  if (game && screen === 'game') {
+    const prevGoals = game.goals,
+      prevHits = game.hits
+    hint -= dt
+    accumulator += dt
+    while (accumulator + 1e-10 >= 1 / HZ) {
+      game.tick(1 / HZ)
+      accumulator -= 1 / HZ
+    }
+    if (prevHits !== game.hits) tone(160, 44, 0.16, 0.22)
+    if (prevGoals !== game.goals) tone(330, 1100, 0.55, 0.16)
+    if (game.ended) setScreen('result')
+    else engine(game)
+  }
+}
+function paint(dt: number) {
+  const views = world.draw(garage ? undefined : game, dt, quality, garage)
+  if (game && screen === 'game') updateHUD(game, views)
+}
+function frame(time: number) {
+  const ms = lastTime ? time - lastTime : 16.67
+  lastTime = time
+  avg = avg * 0.955 + ms * 0.045
+  const dt = Math.min(0.1, ms * 0.001)
+  if (game && !testing) {
+    if (avg > 27 && quality > 0.56) {
+      quality = Math.max(0.56, quality - 0.12)
+      avg = 18
+    }
+    if (avg < 17.5 && quality < 1) {
+      quality = Math.min(1, quality + 0.08)
+      avg = 21
+    }
+  }
+  update(dt)
+  paint(dt)
+  requestAnimationFrame(frame)
+}
+async function boot() {
+  world = new World(document.querySelector('canvas')!)
+  await Promise.all([world.load(), document.fonts.ready])
+  setScreen('home')
+  paint(0.016)
+  loading.remove()
+  if (testing) {
+    Object.assign(window, {
+      playtest: {
+        frames: (n = 1, draw = true) => {
+          for (let i = 0; i < n; i++) update(1 / 60)
+          if (draw) paint(Math.min(n / 60, 0.1))
+        },
+        draw: () => paint(0.016),
+        state: () => ({
+          screen,
+          garage: garage?.draft,
+          mode: game?.mode,
+          scores: game?.scores,
+          goals: game?.goals,
+          hits: game?.hits,
+          clock: game?.clock,
+          ball: game?.ball.pos.toArray(),
+          players:
+            game?.drivers.map((p) => ({
+              id: p.car.id,
+              pos: p.car.pos.toArray(),
+              rot: p.car.q.toArray(),
+              attached: p.car.grounded,
+              speed: p.car.vel.length(),
+              tracking: p.tracking,
+              charge: p.charge,
+            })) || [],
+        }),
+      },
+    })
+  } else requestAnimationFrame(frame)
+}
+boot().catch((err) => {
+  console.error(err)
+  loading.querySelector('p')!.textContent =
+    'Could not open Satama. Check WebGL 2 and reload. ' + String(err)
+})
