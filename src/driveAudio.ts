@@ -1,3 +1,14 @@
+export const boostGains = [0, 0.23, 0.42, 0.7] as const
+
+// Each band specifies its base frequency, extra Hz at full speed and gain.
+// The same nodes follow a new preset without restarting the current voice.
+const sounds = [
+  // Air has no whistle. The pressure swell comes entirely from moving air.
+  { jet: [310, 170, 0.58], hiss: [1700, 850, 0.17], turbine: [355, 410, 0], exhaust: [740, 250, 0.28] },
+  { jet: [118, 82, 0.94], hiss: [1120, 1160, 0.17], turbine: [355, 410, 0.046], exhaust: [460, 190, 0.34] },
+  { jet: [151, 110, 0.67], hiss: [1280, 840, 0.11], turbine: [232, 205, 0.059], exhaust: [460, 205, 0.29] },
+] as const
+
 // One shared stereo noise source feeds the wind, road and jet filters.
 // Each driver has an independently tuned electric motor and boost envelope.
 export function makeAir(ctx: BaseAudioContext) {
@@ -22,28 +33,40 @@ type Drive = {
   skid?: number
 }
 
-export function driveVoice(ctx: BaseAudioContext, noise: AudioNode, output: AudioNode) {
+export function driveVoice(
+  ctx: BaseAudioContext,
+  noise: AudioNode,
+  output: AudioNode,
+  boostVolume?: AudioNode,
+  boostSound: () => number = () => 1,
+) {
   const pan = ctx.createStereoPanner()
   const level = ctx.createGain()
   pan.connect(level).connect(output)
-  function channel(source: AudioNode) {
+  // Share the volume setting across cars, but keep each driver's stereo pan.
+  // The ignition and release pass through the same gain as the steady plume.
+  const thrusters = ctx.createGain()
+  thrusters.gain.value = boostVolume ? 0 : boostGains[1]
+  boostVolume?.connect(thrusters.gain)
+  thrusters.connect(pan)
+  function channel(source: AudioNode, destination: AudioNode) {
     const gain = ctx.createGain()
     gain.gain.value = 0
-    source.connect(gain).connect(pan)
+    source.connect(gain).connect(destination)
     return gain.gain
   }
-  function sine() {
+  function sine(destination: AudioNode = pan) {
     const osc = ctx.createOscillator()
-    const gain = channel(osc)
+    const gain = channel(osc, destination)
     osc.start()
     return { gain, pitch: osc.frequency }
   }
-  function band(q: number) {
+  function band(q: number, destination: AudioNode = pan) {
     const filter = ctx.createBiquadFilter()
     filter.type = 'bandpass'
     filter.Q.value = q
     noise.connect(filter)
-    return { gain: channel(filter), pitch: filter.frequency }
+    return { gain: channel(filter, destination), pitch: filter.frequency }
   }
   const rotor = sine(),
     coil = sine(),
@@ -52,10 +75,18 @@ export function driveVoice(ctx: BaseAudioContext, noise: AudioNode, output: Audi
     road = band(1.1),
     scrub = band(3.2),
     squeal = band(17)
-  const jet = band(1.1),
-    hiss = band(1.9),
-    turbine = sine(),
-    exhaust = band(1.45)
+  const plume = ctx.createGain()
+  plume.connect(thrusters)
+  const jet = band(1.1, plume),
+    hiss = band(1.9, plume),
+    turbine = sine(plume),
+    exhaust = band(1.45, plume)
+  const pulse = ctx.createOscillator(),
+    pulseDepth = ctx.createGain()
+  pulse.frequency.value = 7
+  pulseDepth.gain.value = 0
+  pulse.connect(pulseDepth).connect(plume.gain)
+  pulse.start()
   // Modulate the plume with a slow pressure wave so a held boost is not static.
   const ripple = ctx.createOscillator(),
     depth = ctx.createGain()
@@ -67,12 +98,20 @@ export function driveVoice(ctx: BaseAudioContext, noise: AudioNode, output: Audi
   let boosting = false
   let active = false
   let lastIgnition = -1
-  function flare(t: number) {
-    // A downward pressure pulse and an upward electric sweep cross at ignition.
-    for (const [from, to, volume, duration] of [
-      [175, 47, 0.23, 0.27],
-      [230, 1070, 0.055, 0.34],
-    ]) {
+  function flare(t: number, sound: number) {
+    if (sound === 0) return
+    // A short descending chirp for Pulse, crossed sweeps for Electric.
+    const notes =
+      sound === 2
+        ? [
+            [360, 84, 0.19, 0.22],
+            [1120, 390, 0.06, 0.26],
+          ]
+        : [
+            [175, 47, 0.23, 0.27],
+            [230, 1070, 0.055, 0.34],
+          ]
+    for (const [from, to, volume, duration] of notes) {
       const o = ctx.createOscillator(),
         envelope = ctx.createGain()
       o.frequency.setValueAtTime(from, t)
@@ -80,7 +119,7 @@ export function driveVoice(ctx: BaseAudioContext, noise: AudioNode, output: Audi
       envelope.gain.setValueAtTime(0, t)
       envelope.gain.linearRampToValueAtTime(volume, t + 0.012)
       envelope.gain.exponentialRampToValueAtTime(0.0001, t + duration)
-      o.connect(envelope).connect(pan)
+      o.connect(envelope).connect(thrusters)
       o.start(t)
       o.stop(t + duration + 0.01)
     }
@@ -89,6 +128,8 @@ export function driveVoice(ctx: BaseAudioContext, noise: AudioNode, output: Audi
     if (!drive && !active) return
     active = !!drive
     const boost = !!drive?.boost
+    const sound = boostSound()
+    const preset = sounds[sound]
     const v = Math.min(1, (drive?.speed ?? 0) / 36)
     const power = boost ? 1 : (drive?.power ?? 0)
     const regen = drive?.braking ?? 0
@@ -118,18 +159,26 @@ export function driveVoice(ctx: BaseAudioContext, noise: AudioNode, output: Audi
     smooth(scrub.gain, 0.33 * skid, 0.028)
     smooth(squeal.gain, 0.48 * skid * skid, 0.032)
     if (boost && !boosting && t - lastIgnition > 0.16) {
-      flare(t)
+      flare(t, sound)
       lastIgnition = t
     }
-    // A low rushing plume, a narrow hot edge, and a whistle which spins down on release.
-    smooth(jet.pitch, boost ? 118 + 82 * v : 100, 0.1)
-    smooth(hiss.pitch, boost ? 1120 + 1160 * v : 560, 0.09)
-    smooth(turbine.pitch, boost ? 355 + 410 * v : 122, boost ? 0.135 : 0.11)
-    smooth(jet.gain, boost ? 0.94 : 0, boost ? 0.034 : 0.135)
-    smooth(hiss.gain, boost ? 0.17 : 0, boost ? 0.066 : 0.135)
-    smooth(turbine.gain, boost ? 0.046 : 0, boost ? 0.08 : 0.127)
-    smooth(exhaust.pitch, boost ? 460 + 190 * v : 170, boost ? 0.19 : 0.14)
-    smooth(exhaust.gain, boost ? 0.34 : 0, boost ? 0.105 : 0.185)
+    smooth(pulse.frequency, 7 + 2 * v)
+    smooth(pulseDepth.gain, sound === 2 ? 0.6 : 0, 0.025)
+    function tune(
+      layer: typeof jet,
+      [base, rise, gain]: readonly number[],
+      idle: number,
+      glide: number,
+      attack: number,
+      release: number,
+    ) {
+      smooth(layer.pitch, boost ? base + rise * v : idle, glide)
+      smooth(layer.gain, boost ? gain : 0, boost ? attack : release)
+    }
+    tune(jet, preset.jet, 100, 0.1, 0.034, 0.135)
+    tune(hiss, preset.hiss, 560, 0.09, 0.066, 0.135)
+    tune(turbine, preset.turbine, 122, boost ? 0.135 : 0.11, 0.08, 0.127)
+    tune(exhaust, preset.exhaust, 170, boost ? 0.19 : 0.14, 0.105, 0.185)
     boosting = boost
   }
 }

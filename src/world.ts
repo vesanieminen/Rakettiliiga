@@ -475,7 +475,7 @@ export class World {
       cam.setViewOffset(
         w,
         h,
-        -w * (narrow ? 0.02 : 0.18),
+        -w * (narrow ? 0.02 : garage ? clamp(150 / w, 0.18, 0.26) : 0.18),
         -h * (narrow ? (garage ? -0.21 : -0.013) : 0.066),
         w,
         h,

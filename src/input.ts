@@ -59,6 +59,17 @@ window.addEventListener('blur', () => {
   taps.clear()
 })
 
+export function gamepads() {
+  try {
+    return Array.from(navigator.getGamepads?.() || []).filter(
+      (pad): pad is Gamepad => !!pad && pad.connected && pad.mapping === 'standard',
+    )
+  } catch {
+    // Embedded browsers can disable Gamepad access via Permissions Policy.
+    return []
+  }
+}
+
 export function poll(dt: number) {
   const next = new Map<string, boolean[]>()
   function parse(id: string, v: number[], a: number[]): Device {
@@ -104,16 +115,14 @@ export function poll(dt: number) {
     }
   }
   const devices: Device[] = []
-  for (const pad of navigator.getGamepads?.() || []) {
-    if (pad && pad.connected && pad.mapping === 'standard') {
-      devices.push(
-        parse(
-          'pad' + pad.index,
-          pad.buttons.map((b) => (b.pressed && b.value === 0 ? 1 : b.value)),
-          Array.from(pad.axes),
-        ),
-      )
-    }
+  for (const pad of gamepads()) {
+    devices.push(
+      parse(
+        'pad' + pad.index,
+        pad.buttons.map((b) => (b.pressed && b.value === 0 ? 1 : b.value)),
+        Array.from(pad.axes),
+      ),
+    )
   }
   const k = (s: string) => Number(keys.has(s) || taps.has(s))
   const kb = parse(

@@ -1,11 +1,13 @@
 import './style.css'
+import './mobile.css'
+import { TouchPad } from './touch'
 import { noticesUrl } from './assets'
 import { Garage, modelIds, effectIds } from './garage'
 import { Highlight } from './replay'
 import { FINISHES, VEHICLES } from './vehicle'
 import { Venues } from './venue'
 import { World } from './world'
-import { poll, type Device } from './input'
+import { poll, gamepads, type Device } from './input'
 import { Session, HZ, PAINT, TEAM, neutral, modeNames, type Mode } from './session'
 import { splitRects } from './positions'
 import { atRammingSpeed, canJump, skidLevel } from './physics'
@@ -15,6 +17,12 @@ import {
   previewGas,
   engine,
   soundOn,
+  boostLevel,
+  setBoostLevel,
+  boostLevels,
+  boostSounds,
+  boostSound,
+  setBoostSound,
   toggle,
   tone,
   unlock,
@@ -27,6 +35,14 @@ const loading = document.getElementById('loading')!
 const toast = document.getElementById('toast')!
 const testing = navigator.webdriver && new URLSearchParams(location.search).has('playtest')
 const venues = new Venues()
+const touch = new TouchPad()
+const coarsePointer = matchMedia('(any-pointer: coarse)')
+const touchCapable = () => navigator.maxTouchPoints > 0 || coarsePointer.matches
+function preferredDevice() {
+  const pad = gamepads()[0]
+  return pad ? 'pad' + pad.index : touchCapable() ? 'touch' : 'keys'
+}
+let audioPreview = 0
 const icons = {
   arenas: '<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zm6-3v15m6-12v15"/>',
   solo: '<rect x="4" y="7" width="16" height="13" rx="4"/><path d="M12 7V3M10 3h4M9 12v1m6-1v1m-6 3h6M2 12v3m20-3v3"/>',
@@ -68,6 +84,12 @@ const tool = (id: string, title: string, name: Icon, show = false) =>
   svg(name) +
   (show ? title : '') +
   '</button>'
+function choices(id: string, title: string, options: readonly string[], active: number) {
+  return `<div class="sound-title" id="${id}-label">${title}</div>
+    <div class="sound-levels" role="group" aria-labelledby="${id}-label">
+      ${options.map((name, i) => `<button data-do="${id}${i}" aria-pressed="${i === active}">${name}</button>`).join('')}
+    </div>`
+}
 const guide = [
   ['Action', 'PS / Xbox', 'Keyboard'],
   ['Drive · reverse', 'R2 · L2 / RT · LT', 'W · S'],
@@ -88,7 +110,7 @@ let world: World, game: Session | undefined
 let garage: Garage | undefined
 let highlight: Highlight | undefined
 type Screen =
-  'arenas' | 'matches' | 'garage' | 'home' | 'pause' | 'controls' | 'credits' | 'game' | 'result'
+  'arenas' | 'matches' | 'garage' | 'home' | 'pause' | 'controls' | 'audio' | 'credits' | 'game' | 'result'
 let screen: Screen = 'home',
   returnTo: Screen = 'home'
 let focus = 0,
@@ -121,7 +143,9 @@ function resumePlay() {
   }
 }
 function hud() {
+  touch.clear()
   if (!game) return
+  const touchDriver = game.humans.find((p) => p.device === 'touch')
   if (highlight) {
     const { side, speed, scorer } = highlight.clip
     const team = side < 0 ? 0 : 1
@@ -132,7 +156,7 @@ function hud() {
       <div class="goal-title"><strong>${match ? TEAM[team] + ' scores' : 'Goal!'}</strong>${match ? '<span>' + game.scores.join(' – ') + '</span>' : ''}</div>
       <div class="replay-title"><i></i>Instant replay</div>
       <div class="reel-stats">${who ? '<strong>' + who + (own ? ' · Own goal' : '') + '</strong>' : ''}${Math.round(speed * 3.6)} km/h</div>
-      <button data-do="skip"><b>A</b> / <b>X</b> Skip</button>
+      <button data-do="skip">${touchDriver ? '' : '<b>A</b> / <b>X</b> '}Skip</button>
       <div class="reel-line"></div>
     </section>`
     return
@@ -178,13 +202,21 @@ function hud() {
         )
       })
       .join('') +
-    '<div class="timebar"></div><div class="banner"></div><div class="status"></div><button class="unlock" data-do="unlock" hidden>Click for sound</button><button class="pause" aria-label="Pause" data-do="pause">' +
+    '<div class="timebar"></div><div class="banner"></div><div class="status"></div><button class="unlock" data-do="unlock" hidden>Enable sound</button><button class="pause" aria-label="Pause" data-do="pause">' +
     svg('pause') +
     '</button></section>'
+  if (touchDriver) {
+    const field = ui.querySelector<HTMLElement>('.game')!
+    field.classList.add('touch-game')
+    field.classList.toggle('practice', game.mode === 'practice')
+    touch.mount(field, game.mode === 'practice')
+  }
 }
 function setScreen(s: Screen) {
   screen = s
   if (s !== 'game') {
+    touch.clear()
+    audioPreview = 0
     engine()
     endMusic()
   }
@@ -211,13 +243,13 @@ function setScreen(s: Screen) {
     hint = 0
     toast.textContent = ''
     ui.innerHTML = `<section class="home">
-      <div class="location"><span class="flag"></span>${venues.name.toUpperCase()} &nbsp; / &nbsp; FINLAND</div>
+      <div class="location"><span class="flag"></span>${venues.name.toUpperCase()}<span class="country">&nbsp; / &nbsp; FINLAND</span></div>
       <div class="home-menu">
         <h1 aria-label="Rakettiliiga">RAKETTI<span>LIIGA<svg viewBox="0 0 96 40"><path d="M0 39 16 1h16L16 39zm23 0L39 1h16L39 39zm23 0L62 1h15L61 39Z"/><circle cx="85" cy="11" r="10"/></svg></span></h1>
         <div class="home-actions">${action('practice', 'Free play', 'play')}${action('matches', 'Play match', 'match')}${action('garage', 'Garage', 'garage')}${action('arenas', 'Arenas', 'arenas')}</div>
         <small>${svg('players')}1–4 players &nbsp;·&nbsp; Local split screen</small>
       </div>
-      <nav class="tools">${tool('controls', 'Controls', 'gamepad', true)}${tool('audio', soundOn() ? 'Mute sound' : 'Enable sound', soundOn() ? 'sound' : 'muted')}${tool('fullscreen', 'Fullscreen', 'fullscreen')}</nav>
+      <nav class="tools">${tool('controls', 'Controls', 'gamepad', true)}${tool('audio', 'Sound settings', soundOn() ? 'sound' : 'muted')}${tool('fullscreen', 'Fullscreen', 'fullscreen')}</nav>
       <div class="under"><button class="link" data-do="credits">Credits</button></div>
       <div class="badge"><div><strong>${VEHICLES[modelIds[0]].name}</strong><small>${VEHICLES[modelIds[0]].subtitle}</small></div></div>
     </section>`
@@ -236,9 +268,25 @@ function setScreen(s: Screen) {
         option('match', 'match', 'Play against friends on this screen.', '2–4P') +
         action('home', 'Back', 'back')
     }
+    if (s === 'audio') {
+      title = 'Sound'
+      kicker = 'Settings'
+      content =
+        `<button data-do="master" class="action master-sound" aria-pressed="${soundOn()}">
+          ${svg(soundOn() ? 'sound' : 'muted')}Game audio <strong>${soundOn() ? 'On' : 'Off'}</strong>
+        </button>
+        <div class="sound-options">
+          ${choices('volume', 'Turbo boost volume', boostLevels, boostLevel())}
+          ${choices('timbre', 'Boost sound', boostSounds, boostSound())}
+          <button data-do="testSound" class="listen" ${soundOn() && boostLevel() ? '' : 'disabled'}>${svg('play')} Preview boost</button>
+        </div>` + action('back', 'Back', 'back')
+    }
     if (s === 'controls') {
       title = 'Controls'
       content =
+        (touchCapable()
+          ? '<p><b>Touch controls</b> · Drag the left stick to steer. Push up to drive or pull down to reverse. Hold Slide while steering to drift. In the air, use the stick to pitch and turn, or hold Roll to spin. Drag the field to look around. Tap Cam to track the ball.</p><p>Tap Jump, then tap it again with the stick centred to rise higher or point the stick to flip. Hold Boost to fly. In Free play, Lob sets up a shot, Ball centres the ball and Reset returns your car.</p>'
+          : '') +
         '<div class="guide">' +
         guide
           .map((row, i) => row.map((t) => (i ? '<span>' + t + '</span>' : '<b>' + t + '</b>')).join(''))
@@ -263,7 +311,7 @@ function setScreen(s: Screen) {
         action('garage', 'Garage', 'garage') +
         action('arenas', 'Arenas', 'arenas') +
         action('controls', 'Controls', 'gamepad') +
-        action('audio', soundOn() ? 'Mute sound' : 'Enable sound', soundOn() ? 'sound' : 'muted') +
+        action('audio', 'Sound settings', soundOn() ? 'sound' : 'muted') +
         action('restart', 'Restart session') +
         action('leave', 'Leave as P' + (p.car.id + 1)) +
         action('home', 'End session')
@@ -284,7 +332,7 @@ function setScreen(s: Screen) {
     }
     ui.innerHTML =
       '<section class="shade"><div class="panel ' +
-      (s === 'controls' ? 'help' : '') +
+      (s === 'controls' ? 'help' : s === 'audio' ? 'sound-panel' : '') +
       '"><div class="kicker">' +
       kicker +
       '</div><h2>' +
@@ -293,9 +341,9 @@ function setScreen(s: Screen) {
       content +
       '</div></section>'
   }
-  buttons = Array.from(ui.querySelectorAll('button'))
-  select(0)
-  if (s === 'controls') ui.querySelector('.panel')!.scrollTop = 0
+  buttons = Array.from(ui.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'))
+  select(s === 'audio' ? boostLevel() + 1 : 0)
+  if (s === 'controls' || s === 'credits') ui.querySelector('.panel')!.scrollTop = 0
 }
 function start(mode: Mode, ids: string[]) {
   highlight = undefined
@@ -324,7 +372,7 @@ function leave(id: string) {
 }
 function command(which: string, id = '') {
   unlock()
-  tone(500, 770, 0.12, 0.08)
+  if (screen !== 'audio') tone(500, 770, 0.12, 0.08)
   if (which === 'arenas') {
     returnTo = screen
     venues.preview = venues.active
@@ -360,13 +408,13 @@ function command(which: string, id = '') {
   }
   if (which === 'matches') setScreen('matches')
   if (which === 'practice' || which === 'match' || which === 'solo' || which === 'coop')
-    start(which, [id || devices.find((d) => d.id !== 'keys')?.id || 'keys'])
+    start(which, [id || preferredDevice()])
   if (which === 'pause' && game) {
     owner = id || game.drivers[0].device
     for (const p of game.drivers) p.controls = neutral()
     setScreen('pause')
   }
-  if (which === 'controls' || which === 'credits') {
+  if (which === 'controls' || which === 'credits' || which === 'audio') {
     returnTo = screen
     setScreen(which)
   }
@@ -377,11 +425,20 @@ function command(which: string, id = '') {
         .requestFullscreen?.()
         .catch(() => notice('Use your browser’s fullscreen command'))
   }
-  if (which === 'audio') {
+  if (screen === 'audio' && which === 'master') {
     toggle()
-    const old = focus
-    setScreen(screen)
-    select(old)
+    setScreen('audio')
+    select(0)
+  }
+  if (screen === 'audio' && /^(volume|timbre|testSound)/.test(which)) {
+    if (which !== 'testSound') {
+      const index = Number(which.slice(6))
+      if (which.startsWith('timbre')) setBoostSound(index)
+      else setBoostLevel(index)
+      setScreen('audio')
+      select(buttons.findIndex((button) => button.dataset.do === which))
+    }
+    if (boostLevel() && soundOn()) audioPreview = 0.95
   }
   if (which === 'resume') setScreen('game')
   if (which === 'leave') {
@@ -398,6 +455,7 @@ function command(which: string, id = '') {
 }
 ui.addEventListener('pointermove', (e) => {
   if (garage && e.buttons === 1) garage.angle += e.movementX * 0.013
+  if (e.pointerType === 'touch') return
   // Replacing a menu fires pointerover even for a parked mouse. Only real
   // pointer motion should take selection away from the controller.
   if (!e.movementX && !e.movementY) return
@@ -409,15 +467,39 @@ ui.addEventListener('click', (e) => {
   if (target) command(target.dataset.do!)
 })
 window.addEventListener('keydown', unlock)
+window.addEventListener('touchend', unlock, { passive: true })
 window.addEventListener('pointerdown', unlock)
 window.addEventListener('resize', () => {
   if (screen === 'game') hud()
 })
-window.addEventListener('blur', () => {
+function pauseIfPlaying() {
   if (screen === 'game') command('pause')
+}
+window.addEventListener('blur', pauseIfPlaying)
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) pauseIfPlaying()
 })
 function readDevices(dt: number) {
   devices = poll(dt)
+  const pad = devices.find((d) => d.id.startsWith('pad'))
+  if (game && touchCapable()) {
+    // Keep the car and score when the browser exposes a controller or the
+    // last controller disconnects. Extra pads still join with Cross / A.
+    const to = pad?.id ?? 'touch'
+    const humans = game.humans
+    const from = humans.find((p) => (pad ? p.device === 'touch' : p.device.startsWith('pad')))
+    if (from && !humans.some((p) => p.device === to)) {
+      if (owner === from.device) owner = to
+      from.device = to
+      from.controls = neutral()
+      from.orbitX = from.orbitY = 0
+      if (screen === 'game') hud()
+    }
+    if (!pad) {
+      const driver = humans.find((p) => p.device === 'touch')
+      if (driver) devices.unshift(touch.read(driver.car.grounded))
+    }
+  }
   if (game) {
     for (const p of [...game.humans]) {
       if (!devices.some((d) => d.id === p.device) || devices.find((d) => d.id === p.device)?.exit)
@@ -456,10 +538,25 @@ function readDevices(dt: number) {
       continue
     }
     if (screen !== 'game' || !game) {
+      if (screen === 'audio' && d.side && buttons[focus]?.closest('.sound-levels')) {
+        const adjacent = buttons[focus + d.side]
+        if (adjacent?.parentElement === buttons[focus].parentElement) command(adjacent.dataset.do!)
+        return
+      }
       if (d.nav && (screen === 'controls' || screen === 'credits'))
         ui.querySelector('.panel')!.scrollBy(0, d.nav * 135)
       else if (d.nav) {
-        select(focus + d.nav)
+        // Treat each segmented setting as a single D-pad row.
+        let next = focus + d.nav
+        if (screen === 'audio') {
+          const row = buttons[focus]?.closest('.sound-levels')
+          if (row) while (buttons[next]?.parentElement === row) next += d.nav
+          const current = buttons[next]
+            ?.closest('.sound-levels')
+            ?.querySelector<HTMLButtonElement>('[aria-pressed=true]')
+          if (current) next = buttons.indexOf(current)
+        }
+        select(next)
         tone(400, 495, 0.05, 0.04)
       }
       if (d.launch || (d.input.jump && d.id === 'keys')) {
@@ -469,7 +566,7 @@ function readDevices(dt: number) {
       }
       if (d.back || d.menu) {
         if (screen === 'matches') command('home')
-        else if (screen === 'controls' || screen === 'credits') command('back')
+        else if (screen === 'controls' || screen === 'credits' || screen === 'audio') command('back')
         else if (screen === 'pause') command('resume')
         else if (d.menu && screen === 'home') command('practice', d.id)
         return
@@ -564,6 +661,14 @@ function updateHUD(g: Session, views: ReturnType<World['draw']>) {
           : 'RT drive · Cross / A jump · Circle / B boost · ↑ lob'
         : join
   }
+  const finger = humans.find((p) => p.device === 'touch')
+  if (finger) {
+    touch.update(!finger.car.grounded, finger.tracking, finger.car.airJump)
+    if (g.waiting) tips = 'Waiting for player 2 · Connect a keyboard or two controllers'
+    else if (hint > 0 && g.mode === 'practice') tips = 'Drag to look around'
+    else if (hint > 0 && g.againstBots) tips = 'Attack the coral goal'
+    else tips = ''
+  }
   set(stat, tips)
   ui.querySelectorAll<HTMLElement>('.cell').forEach((el, i) => {
     const p = humans[i]
@@ -615,6 +720,11 @@ function update(dt: number) {
     if (toastLeft <= 0) toast.textContent = ''
   }
   readDevices(dt)
+  if (audioPreview > 0) {
+    audioPreview = Math.max(0, audioPreview - dt)
+    if (audioPreview) previewGas(0, 1, 0)
+    else engine()
+  }
   if (garage) {
     garage.previewAge += dt
     garage.jetAge += dt
@@ -739,6 +849,8 @@ async function boot() {
           players:
             game?.drivers.map((p) => ({
               id: p.car.id,
+              device: p.device,
+              controls: p.controls,
               bot: p.bot,
               team: p.team,
               velocity: p.car.vel.toArray(),

@@ -1,4 +1,4 @@
-# Rakettiliiga · v0.6.0
+# Rakettiliiga · v0.7.0
 
 [Play in your browser](https://vesanieminen.github.io/Rakettiliiga/) · [Offline HTML](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html) · [Controls](#controls) · [Game plan](docs/GAME_PLAN.md) · [Physics comparison](docs/GAME_PLAN.md#7-how-the-prototype-compares-with-rocket-league) · [Credits and licences](ASSETS.md)
 
@@ -9,6 +9,10 @@ A local car-soccer game for one to four players. Pick one of nine Teslas and tak
 Share the **Play in your browser** link for a preview of the main menu. To play offline, right-click **Offline HTML**, choose **Save link as**, then open `Rakettiliiga.html` in a desktop browser with WebGL 2. The file includes the game and its assets.
 
 ## First drive
+
+On a phone or tablet, open the [game](https://vesanieminen.github.io/Rakettiliiga/) in a WebGL 2 browser and tap **Free play** or **Play match → Solo vs bot**. The touch controller appears automatically when no supported gamepad is connected. Both orientations work. Landscape gives you a wider view.
+
+![On-screen controls in a solo match](docs/mobile.png)
 
 Press a button to wake your controller. Use the D-pad to navigate and Cross / A to select. The keyboard can occupy one seat. Click inside the game if the browser blocks audio.
 
@@ -62,7 +66,25 @@ Try **Fireworks**, **Aurora**, **Supernova** or **Confetti**. A short brass and 
 
 ![Selecting a Tesla, finish and goal explosion in the Garage](docs/garage.png)
 
+## Sound
+
+Open the speaker on the home screen or **Pause → Sound settings**. Choose **Off**, **Low** (default), **Medium** or **High** for turbo boost. Try a soft rush of **Air**, the **Electric** turbine (default) or a rhythmic **Pulse**. Use **Preview boost** to hear the current choice. The browser remembers both settings. The **Game audio** switch mutes everything.
+
 ## Controls
+
+**Touch** occupies one seat. The first gamepad the browser recognises takes over that car. Touch returns when the last controller disconnects. Your score, boost and position stay the same.
+
+| Gesture | Action |
+| --- | --- |
+| Move the left stick sideways | Steer on the ground or turn in flight |
+| Push the stick up or down | Drive or reverse on the ground. Pitch the nose down or up in flight. |
+| Hold Drive or Brake | Use a pedal independently of the stick. Keep braking to reverse. |
+| Tap Jump twice | Centre the stick for extra lift or point it for a flip on the second tap. |
+| Hold Boost, Slide or Roll | Accelerate in the direction the car faces, powerslide, or roll in the air. Brake becomes Roll during flight. |
+| Drag the field or tap Cam | Orbit while dragging or toggle ball tracking |
+| Tap Lob, Ball or Reset in Free play | Set up an aerial shot, centre the ball or reset your car |
+
+**Gamepad and keyboard**
 
 | Action | PlayStation | Xbox | Keyboard |
 | --- | --- | --- | --- |
@@ -111,8 +133,8 @@ On Linux you can also set `CHROMIUM_BIN` to an installed Chromium executable. Th
 
 1. `npm test` exercises the 120 Hz physics and session code.
 2. `npm run build` type-checks and generates the static site in `dist/` and the standalone file `dist/Rakettiliiga.html`.
-3. `npm run playtest` serves the build under `/Rakettiliiga/`. Playwright checks gameplay, split screens, virtual controllers and keyboard input in Chromium.
-4. Review the screenshots and audio in `test-results/` and repeat the [controller drills](docs/GAME_PLAN.md#4-playtest-v060) on hardware to check input response, sound and four-player performance.
+3. `npm run playtest` serves the build under `/Rakettiliiga/`. Playwright checks gameplay, split screens, virtual gamepads, keyboard input, touch gestures and controller handoff in Chromium.
+4. Review the screenshots and audio in `test-results/` and repeat the [controller drills](docs/GAME_PLAN.md#4-playtest-v070) on hardware to check input response, sound and four-player performance.
 
 [GitHub Actions](.github/workflows/pages.yml) runs the checks on pull requests and pushes to main. It saves playtest captures as an artifact and publishes successful main builds to GitHub Pages.
 

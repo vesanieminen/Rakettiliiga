@@ -7,7 +7,7 @@ export async function testSound(page) {
   const file = 'src/driveAudio.ts'
   const { code: source } = await transformWithOxc(readFileSync(file, 'utf8'), file)
   const rate = 44100
-  const { rms, peak, pcm } = await page.evaluate(
+  const { rms, peak, pcm, comparison, timbres } = await page.evaluate(
     async ({ source, rate }) => {
       const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }))
       const { makeAir, driveVoice } = await import(url)
@@ -49,27 +49,73 @@ export async function testSound(page) {
         const block = channel.slice(Math.round(a * rate), Math.round(b * rate))
         return Math.sqrt(block.reduce((s, n) => s + n * n, 0) / block.length)
       })
-      const samples = new Int16Array(channel.length * 2)
-      let peak = 0
-      for (let c = 0; c < 2; c++) {
-        const data = audio.getChannelData(c)
-        for (let i = 0; i < data.length; i++) {
-          peak = Math.max(peak, Math.abs(data[i]))
-          samples[2 * i + c] = Math.round(data[i] * 32767)
+      function encode(buffer) {
+        const samples = new Int16Array(buffer.length * 2)
+        let peak = 0
+        for (let c = 0; c < 2; c++) {
+          const data = buffer.getChannelData(c)
+          for (let i = 0; i < data.length; i++) {
+            peak = Math.max(peak, Math.abs(data[i]))
+            samples[2 * i + c] = Math.round(data[i] * 32767)
+          }
         }
+        const bytes = new Uint8Array(samples.buffer)
+        let pcm = ''
+        for (let i = 0; i < bytes.length; i += 0x6000)
+          pcm += btoa(String.fromCharCode(...bytes.subarray(i, i + 0x6000)))
+        return { peak, pcm }
       }
-      const bytes = new Uint8Array(samples.buffer)
-      let pcm = ''
-      for (let i = 0; i < bytes.length; i += 0x6000)
-        pcm += btoa(String.fromCharCode(...bytes.subarray(i, i + 0x6000)))
-      return { rms, peak, pcm }
+
+      // Reuse a single stationary voice as in the Garage. At zero speed the
+      // motor and tyres are silent, so this captures just the three presets.
+      const interval = 2.5
+      const demo = new OfflineAudioContext(2, 3 * interval * rate, rate)
+      let selected = 0
+      const gas = driveVoice(demo, makeAir(demo), demo.destination, undefined, () => selected)
+      const idle = { speed: 0, power: 0, braking: 0, attached: false, boost: false }
+      for (selected = 0; selected < 3; selected++) {
+        const t = selected * interval
+        gas(idle, 0, 1, t)
+        gas({ ...idle, boost: true }, 0, 1, t + 0.12)
+        gas(idle, 0, 1, t + 1.84)
+        gas(undefined, 0, 1, t + 2.25)
+      }
+      const result = await demo.startRendering()
+      const timbres = [0, 1, 2].map((i) => {
+        const start = (i * interval + 0.76) * rate
+        const block = result.getChannelData(0).slice(Math.round(start), Math.round(start) + rate)
+        const energy = block.reduce((sum, v) => sum + v * v, 0)
+        // Measure the Electric whistle and the 7 Hz Pulse amplitude envelope.
+        function component(hz, power) {
+          let real = 0,
+            imaginary = 0
+          for (let n = 0; n < block.length; n++) {
+            const phase = (n * 2 * Math.PI * hz) / rate
+            const sample = power ? block[n] ** 2 : block[n]
+            real += sample * Math.cos(phase)
+            imaginary += sample * Math.sin(phase)
+          }
+          return Math.hypot(real, imaginary) / (power ? energy : Math.sqrt(energy * rate))
+        }
+        return { rms: Math.sqrt(energy / rate), tone: component(355, false), pulse: component(7, true) }
+      })
+      return { rms, ...encode(audio), comparison: encode(result), timbres }
     },
     { source, rate },
   )
   console.log('Audio levels', { rms, peak })
-  assert(rms[0] === 0 && rms[1] > 0.005 && rms[2] > rms[1] * 1.7 && rms[3] < 0.0001 && peak < 0.98)
+  assert(rms[0] === 0 && rms[1] > 0.005 && rms[2] > 0.01 && rms[3] < 0.0001 && peak < 0.98)
   writeWave('drive', rate, pcm)
   console.log('PASS Audio • silent idle, EV acceleration, thruster and release')
+  const [air, electric, pulse] = timbres
+  const amplitudes = timbres.map((sound) => sound.rms)
+  console.log('Boost sound levels • Air, Electric, Pulse', amplitudes)
+  assert(comparison.peak < 0.17 && Math.min(...amplitudes) > 0.01)
+  assert(Math.max(...amplitudes) < Math.min(...amplitudes) * 1.25)
+  assert(air.tone < 0.13 && electric.tone > 0.2 && pulse.tone < 0.13)
+  assert(air.pulse < 0.2 && electric.pulse < 0.2 && pulse.pulse > 0.3)
+  writeWave('boost-sounds', rate, comparison.pcm)
+  await testBoostMix(page, source, rate)
   const cues = 'src/stadiumAudio.ts'
   const { code } = await transformWithOxc(readFileSync(cues, 'utf8'), cues)
   const sounds = await page.evaluate(
@@ -113,6 +159,72 @@ export async function testSound(page) {
     writeWave(cue, rate, pcm)
   }
   console.log('PASS Audio • goal fanfare, demolition impact, no clipping or stuck sound')
+}
+
+// Render the same noise and motor phases in parallel. Subtract a drive-only
+// reference to measure the actual boost, including its ignition and decay.
+async function testBoostMix(page, source, rate) {
+  const { levels, engine, mutedError } = await page.evaluate(
+    async ({ source, rate }) => {
+      const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }))
+      const { boostGains, driveVoice, makeAir } = await import(url)
+      URL.revokeObjectURL(url)
+      const mixes = [...boostGains, 1, null]
+      const ctx = new OfflineAudioContext(mixes.length, rate * 3, rate)
+      const noise = makeAir(ctx)
+      const tracks = ctx.createChannelMerger(mixes.length)
+      tracks.connect(ctx.destination)
+      for (const [i, gain] of mixes.entries()) {
+        const output = ctx.createChannelSplitter(2)
+        output.connect(tracks, 0, i)
+        const volume = ctx.createConstantSource()
+        volume.offset.value = gain ?? 1
+        volume.start()
+        const voice = driveVoice(ctx, noise, output, volume)
+        const boost = gain !== null
+        const garage = { speed: 0, power: 0, braking: 0, attached: false, boost }
+        const moving = { speed: 28, power: 1, braking: 0, attached: true, skid: 0.65, boost }
+        voice(garage, 0.2, 0.72, 0)
+        voice({ ...garage, boost: false }, 0, 1, 0.6)
+        voice({ ...moving, boost: false }, 0, 1, 1.1)
+        voice(moving, 0, 1, 1.65)
+        voice({ ...moving, boost: false }, 0, 1, 2.4)
+      }
+      const audio = await ctx.startRendering()
+      const baseline = audio.getChannelData(mixes.length - 1)
+      function rms(channel, start, end, subtract = true) {
+        const samples = audio.getChannelData(channel)
+        let energy = 0
+        for (let n = Math.round(start * rate); n < Math.round(end * rate); n++)
+          energy += (samples[n] - (subtract ? baseline[n] : 0)) ** 2
+        return Math.sqrt(energy / ((end - start) * rate))
+      }
+      const windows = [
+        [0, 0.08],
+        [0.35, 0.59],
+        [0.61, 0.82],
+        [1.65, 1.73],
+        [2, 2.39],
+        [2.41, 2.7],
+      ]
+      const levels = windows.map(([start, end]) => {
+        const full = rms(boostGains.length, start, end)
+        return boostGains.map((_, i) => rms(i, start, end) / full)
+      })
+      return { levels, engine: rms(0, 1.9, 2.4, false), mutedError: rms(0, 0, 3) }
+    },
+    { source, rate },
+  )
+  assert(engine > 0.01 && mutedError < 0.00001, 'Off must leave the entire driving mix intact')
+  for (const row of levels) {
+    assert.equal(row.length, 4)
+    for (const [i, target] of [0, 0.23, 0.42, 0.7].entries())
+      assert(Math.abs(row[i] - target) < 0.0001, `Boost gain ${row[i]} should be ${target}`)
+  }
+  console.log(
+    'PASS Audio • Garage and driving boost gains',
+    levels[0].map((gain) => gain.toFixed(2)),
+  )
 }
 
 function writeWave(name, rate, pcm) {

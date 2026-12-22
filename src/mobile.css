@@ -1,0 +1,403 @@
+/* The sound panel shares the home and pause menus' controller focus. */
+.panel.sound-panel {
+  max-width: 440px;
+}
+.master-sound strong {
+  margin-left: auto;
+  font-size: 0.83em;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.sound-title {
+  margin: clamp(14px, 3vh, 30px) 0 11px;
+  font-size: 17px;
+  font-weight: 700;
+}
+.sound-levels {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 5px;
+}
+.sound-levels button,
+.listen {
+  min-height: 46px;
+  font-weight: 700;
+  font-size: clamp(13px, 3vw, 16px);
+  border-radius: 8px;
+}
+.sound-levels button {
+  background: #061c29;
+  border: 1px solid #fff4;
+}
+.sound-levels button[aria-pressed='true'] {
+  background: var(--mint);
+  color: var(--night);
+}
+.sound-levels button.selected,
+.sound-levels button:hover,
+.listen.selected {
+  outline: 1.5px solid white;
+  outline-offset: 2px;
+}
+.listen {
+  margin: 8px auto 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  color: var(--mint);
+}
+.listen svg {
+  width: 1em;
+}
+.listen:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+@media (max-height: 450px) {
+  .panel.sound-panel {
+    padding: 14px 18px;
+  }
+  .sound-panel .kicker {
+    display: none;
+  }
+  .sound-panel h2 {
+    margin-bottom: 6px;
+    font-size: 32px;
+  }
+  .panel.sound-panel button {
+    min-height: 40px;
+  }
+  .sound-title {
+    margin: 10px 0 7px;
+    font-size: 15px;
+  }
+  .listen {
+    margin: 5px auto 0;
+  }
+}
+
+@media (max-height: 450px) and (min-width: 510px) {
+  .panel.sound-panel {
+    max-width: 650px;
+    display: grid;
+    grid-template-columns: minmax(160px, 0.68fr) minmax(248px, 1fr);
+    gap: 10px clamp(15px, 3vw, 26px);
+    align-items: center;
+  }
+  .sound-panel h2 {
+    align-self: end;
+    margin: 0;
+  }
+  .sound-panel .action {
+    padding-inline: 10px;
+    gap: 8px;
+    font-size: 15px;
+    margin-top: 0;
+  }
+  .sound-panel .action:last-child {
+    align-self: start;
+  }
+  .sound-panel .sound-options {
+    grid-row: 1/4;
+    grid-column: 2;
+  }
+  .sound-options .sound-title:first-child {
+    margin-top: 0;
+  }
+  .sound-levels button {
+    font-size: 14px;
+  }
+}
+/* Reserve the centre of the field for the car. All distances are in CSS
+   pixels, independent of resolution scaling on slower phones. */
+.game.touch-game {
+  --edge-x: clamp(12px, 3vw, 42px);
+  --left: max(var(--edge-x), calc(env(safe-area-inset-left) + 8px));
+  --right: max(var(--edge-x), calc(env(safe-area-inset-right) + 8px));
+  --base: max(clamp(16px, 5vh, 48px), calc(env(safe-area-inset-bottom) + 7px));
+  --head: max(10px, calc(env(safe-area-inset-top) + 6px));
+  --key: clamp(46px, min(7.7vw, 15vh), 80px);
+  --joy: clamp(106px, min(18vw, 34vh), 176px);
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+#touch-pad,
+[data-touch='look'] {
+  position: absolute;
+  inset: 0;
+}
+#touch-pad {
+  pointer-events: none;
+  background: linear-gradient(to top, #0013206b, transparent min(160px, 35vh));
+}
+#touch-pad [data-touch] {
+  touch-action: none;
+  pointer-events: auto;
+}
+#touch-pad button,
+[data-touch='stick'] {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  background: radial-gradient(ellipse at 50% 5%, #1d47569e, #041929d9);
+  border: 1.5px solid #cfeffc8c;
+  box-shadow:
+    inset 0 1px 3px #defbff28,
+    0 2px 6px #04182730;
+  color: #f5fcff;
+  text-shadow: 0 1px 2px #002030;
+}
+#touch-pad button > *,
+[data-touch='stick'] > * {
+  pointer-events: none;
+}
+#touch-pad button {
+  font-weight: 700;
+  font-size: clamp(9px, calc(var(--key) * 0.172), 13px);
+  line-height: 1;
+  text-transform: uppercase;
+  letter-spacing: 0.035em;
+}
+#touch-pad button.down,
+#touch-pad button[aria-pressed='true'] {
+  background: var(--mint);
+  color: var(--night);
+  text-shadow: none;
+  border-color: #effffe;
+}
+#touch-pad button.down {
+  transform: scale(0.94);
+}
+[data-touch='stick'] {
+  position: absolute;
+  left: var(--left);
+  bottom: var(--base);
+  width: var(--joy);
+  height: var(--joy);
+  border-radius: 50%;
+}
+[data-touch='stick'] svg {
+  color: #defbffbe;
+  width: 100%;
+  height: 100%;
+  stroke-width: 2;
+}
+[data-touch='stick'] i {
+  position: absolute;
+  width: 43%;
+  height: 43%;
+  border-radius: 50%;
+  border: 1.5px solid #baf9eb;
+  background: radial-gradient(circle at 50% 10%, #baffea91, #75dacf75);
+  box-shadow:
+    inset 0 2px 6px #cdfdf750,
+    0 3px 8px #08172775;
+  transition: transform 0.1s ease-out;
+}
+[data-touch='stick'].down i {
+  background: var(--mint);
+  transition: none;
+}
+.touch-pedals {
+  position: absolute;
+  right: var(--right);
+  bottom: var(--base);
+  display: grid;
+  grid-template-columns: repeat(3, var(--key));
+  grid-template-rows: repeat(2, var(--key));
+  gap: calc(var(--key) * 0.13);
+}
+.touch-pedals button {
+  width: var(--key);
+  height: var(--key);
+  border-radius: 50%;
+}
+.touch-pedals svg {
+  width: calc(var(--key) * 0.42);
+  height: calc(var(--key) * 0.42);
+  margin-bottom: 2px;
+}
+.touch-pedals [data-touch='slide'] {
+  grid-row: 1/3;
+  align-self: center;
+}
+#touch-pad [data-touch='drive'] {
+  background: #0b5b54dd;
+  color: #b0ffe3;
+  border-color: var(--mint);
+}
+#touch-pad [data-touch='drive'].down {
+  background: var(--mint);
+  color: var(--night);
+}
+#touch-pad [data-touch='boost'] {
+  color: #ffdf91;
+  border-color: #ffd571;
+  background: #624224ca;
+}
+#touch-pad [data-touch='boost'].down {
+  background: #ffdf91;
+  color: #482701;
+}
+#touch-pad.extra-jump [data-touch='jump']:not(.down) {
+  color: #b0ffe3;
+  border-color: var(--mint);
+  box-shadow: 0 0 10px #81fdd06b;
+}
+.touch-tools {
+  position: absolute;
+  display: flex;
+  top: var(--head);
+  left: 50%;
+  transform: translateX(-50%);
+  gap: 6px;
+}
+#touch-pad .touch-tools button {
+  width: clamp(44px, 6.6vw, 64px);
+  height: 44px;
+  border-radius: 10px;
+  font-size: 10px;
+  gap: 3px;
+  border: 1px solid #cfeffc54;
+  background: #061e30c9;
+}
+#touch-pad .touch-tools svg {
+  width: 18px;
+  height: 18px;
+}
+#touch-pad .touch-tools button.down,
+#touch-pad .touch-tools button[aria-pressed='true'] {
+  background: var(--mint);
+  color: var(--night);
+}
+.touch-game:not(.practice) .touch-tools {
+  left: var(--left);
+  top: calc(var(--head) + 38px);
+  transform: none;
+}
+.touch-game .pause,
+.touch-game .unlock {
+  z-index: 2;
+}
+.touch-game .pause {
+  top: var(--head);
+  right: var(--right);
+  width: 44px;
+  height: 44px;
+}
+.touch-game .unlock {
+  top: calc(var(--head) + 50px);
+  right: var(--right);
+}
+.touch-game .timebar {
+  top: var(--head);
+}
+.touch-game:not(.split) .cell .name {
+  left: var(--left);
+  top: var(--head);
+  font-size: 11px;
+  min-height: 30px;
+}
+.touch-game:not(.split) .cell .speed {
+  top: var(--head);
+  right: calc(var(--right) + 52px);
+  bottom: auto;
+  height: 44px;
+  font-size: 12px;
+}
+.touch-game .status {
+  left: 50%;
+  bottom: var(--base);
+  transform: translateX(-50%);
+  font-size: 12px;
+  text-align: center;
+  justify-content: center;
+  max-width: 38vw;
+  padding: 6px 10px;
+}
+.touch-game .banner {
+  top: max(18%, calc(var(--head) + 52px));
+}
+@media (max-width: 780px) {
+  .touch-game:not(.split) .cell .speed {
+    font-size: 10px;
+    padding: 0.5em 0.7em;
+  }
+  .touch-game:not(.split) .speed span {
+    display: none;
+  }
+  .touch-game .status {
+    max-width: 29vw;
+  }
+  .touch-game:not(.split) .cell .name {
+    font-size: 10px;
+    letter-spacing: 0.03em;
+  }
+}
+@media (max-width: 640px) {
+  .touch-game:not(.split) .cell .name span {
+    display: none;
+  }
+  .touch-game:not(.split) .speed label {
+    font-size: 0;
+  }
+  .touch-game:not(.split) .boost label svg {
+    width: 15px;
+    height: 15px;
+  }
+  .touch-game:not(.split) .boost {
+    width: 5.2em;
+  }
+  .touch-game .timebar {
+    font-size: 12px;
+    gap: 8px;
+    height: 32px;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  .game.touch-game {
+    --joy: clamp(100px, 32vw, 166px);
+    --key: clamp(46px, 14.7vw, 76px);
+    --base: max(7vh, calc(env(safe-area-inset-bottom) + 12px));
+  }
+  .touch-game .status {
+    max-width: 95vw;
+    bottom: calc(var(--base) + var(--joy) + 12px);
+  }
+  .touch-game .timebar {
+    top: calc(var(--head) + 54px);
+  }
+  .touch-game .banner {
+    top: max(21%, calc(var(--head) + 102px));
+  }
+  .touch-game .touch-tools,
+  .touch-game:not(.practice) .touch-tools {
+    top: calc(var(--head) + 54px);
+  }
+  .touch-game .unlock {
+    top: calc(var(--head) + 105px);
+  }
+  .touch-game:not(.split) .cell .name span {
+    display: inline;
+  }
+  .touch-game:not(.split) .cell .name {
+    flex-wrap: wrap;
+    max-width: 34vw;
+  }
+}
+@media (max-width: 540px) and (orientation: landscape) {
+  .touch-game .touch-tools {
+    top: calc(var(--head) + 45px);
+  }
+  .touch-game .status {
+    display: none;
+  }
+  .touch-game .timebar {
+    left: 42%;
+  }
+}

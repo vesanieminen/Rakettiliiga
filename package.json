@@ -1,14 +1,14 @@
 {
   "name": "rakettiliiga",
   "private": true,
-  "version": "0.6.0",
+  "version": "0.7.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 3000",
     "build": "tsc --noEmit && vite build && node scripts/offline.mjs",
     "preview": "vite preview --host 0.0.0.0 --port 3000",
     "test": "tsx --test tests/*.test.ts",
-    "playtest": "node tests/playtest.mjs",
+    "playtest": "node tests/playtest.mjs && node tests/mobile.mjs",
     "check": "npm test && npm run build && npm run playtest"
   },
   "dependencies": {

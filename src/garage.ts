@@ -80,11 +80,11 @@ export class Garage {
       <div class="paint-panel">
         <h2>Garage</h2>
         <div class="seats">${this.draft.map((f, i) => '<button aria-pressed="' + (i === this.seat) + '" data-do="seat' + i + '"><i style="background:' + FINISHES[f].hex + '"></i>P' + (i + 1) + '</button>').join('')}</div>
-        <div class="kicker">Car &nbsp; ${this.model + 1} / ${VEHICLES.length}<small>L1 · R1 &nbsp; / &nbsp; Q · E</small></div>
+        <div class="kicker">Car &nbsp; ${this.model + 1} / ${VEHICLES.length}<small class="shortcut">L1 · R1 &nbsp; / &nbsp; Q · E</small></div>
         <div class="picker">${arrow('modelPrev', 'Previous car')}<strong class="vehicle-name">${car.name}</strong>${arrow('modelNext', 'Next car', true)}</div>
         <div class="kicker">Body colour <small>${FINISHES[this.finish].name}</small></div>
         <div class="swatches">${FINISHES.map((f, i) => '<button data-do="paint' + i + '" title="' + f.name + '" aria-label="' + f.name + '" aria-pressed="' + (i === this.finish) + '" style="--finish:' + f.hex + '"></button>').join('')}</div>
-        <div class="kicker">Goal explosion <small>L2 · R2 &nbsp; / &nbsp; A · D</small></div>
+        <div class="kicker">Goal explosion <small class="shortcut">L2 · R2 &nbsp; / &nbsp; A · D</small></div>
         <div class="picker" style="--burst:${fx.color}">${arrow('effectPrev', 'Previous goal explosion')}<strong class="fx-name">${fx.name}</strong><button class="preview" title="Preview explosion (Square / X)" data-do="preview"><svg viewBox="0 0 24 24"><path d="M7 4L20 12 7 20Z" fill="currentColor"/></svg>Preview</button>${arrow('effectNext', 'Next goal explosion', true)}</div>
         <div class="save"><button class="action selected" data-do="apply">Apply</button><button class="discard" data-do="cancel">Cancel</button></div>
       </div>

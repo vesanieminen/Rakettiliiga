@@ -2,7 +2,14 @@ import { chromium } from 'playwright'
 import { pathToFileURL } from 'node:url'
 import { existsSync, mkdirSync } from 'node:fs'
 import { preview } from 'vite'
-export async function browserRun(test, auto = false, width = 1280, height = 720, standalone = false) {
+export async function browserRun(
+  test,
+  auto = false,
+  width = 1280,
+  height = 720,
+  standalone = false,
+  mobile = false,
+) {
   mkdirSync('test-results', { recursive: true })
   const server = await preview({ base: '/Rakettiliiga/', preview: { host: '127.0.0.1', port: 4278 } })
   let browser
@@ -12,7 +19,7 @@ export async function browserRun(test, auto = false, width = 1280, height = 720,
         process.env.CHROMIUM_BIN || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
       args: ['--enable-unsafe-swiftshader'],
     })
-    const page = await browser.newPage({ viewport: { width, height } })
+    const page = await browser.newPage({ viewport: { width, height }, hasTouch: mobile, isMobile: mobile })
     const errors = []
     page.on('pageerror', (err) => {
       errors.push(err.message)

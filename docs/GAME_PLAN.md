@@ -1,10 +1,10 @@
 # Rakettiliiga | Game plan
 
-**v0.6.0 · Desktop browser · One to four local players · Noncommercial**
+**v0.7.0 · Desktop and mobile browsers · One to four local players · Noncommercial**
 
 Choose one of four Finnish arenas and customise your car in the Garage. Lob the ball, jump level, pitch the nose up and boost into a volley. Watch the finish in slow motion.
 
-[Play now](https://vesanieminen.github.io/Rakettiliiga/) · [Offline HTML](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html) · [Controls](#2-controls-and-garage) · [Arenas and physics](#3-arenas-and-the-simulation) · [Playtest](#4-playtest-v060) · [Roadmap](#5-next-steps) · [Scale comparison](#7-how-the-prototype-compares-with-rocket-league)
+[Play now](https://vesanieminen.github.io/Rakettiliiga/) · [Offline HTML](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html) · [Controls](#2-controls-and-garage) · [Arenas and physics](#3-arenas-and-the-simulation) · [Playtest](#4-playtest-v070) · [Roadmap](#5-next-steps) · [Scale comparison](#7-how-the-prototype-compares-with-rocket-league)
 
 ![An airborne white Model Y lining up a volley over a dark teal court at sunset](satama-concept.png)
 
@@ -14,7 +14,7 @@ Choose one of four Finnish arenas and customise your car in the Garage. Lob the 
 
 **Free play** starts immediately with one to four local players, one shared ball and unlimited boost. There is no clock or opposing bot. After a goal, the ball returns to midfield. Reset your own car independently, reset the shared ball, or launch a repeatable lob for a teammate.
 
-**Play match** offers three ways to compete on one computer.
+**Play match** offers three ways to compete on one screen.
 
 | Mode | Players | Kickoff and changes during play |
 | --- | --- | --- |
@@ -32,11 +32,28 @@ Mint attacks the coral goal and Coral attacks the mint goal. Humans play Mint in
 
 **Goal replays.** An original [brass and drum fanfare](../src/stadiumAudio.ts) starts with the goal. After 1.2 seconds, a shared camera replays up to three seconds at 0.8× speed and shows the last touch and ball speed. The [recorder](../src/replay.ts) captures the ball, cars, jets, skids, demolitions and pad timers at 120 Hz. The match clock and fuel use pause during playback.
 
-Press Cross / A on another controller or Enter on an unused keyboard to join. Hold Create / View or Backspace for 0.8 seconds or choose **Leave** from pause. Disconnecting frees a seat. When the last person leaves, the main menu returns.
+Press Cross / A on another controller or Enter on an unused keyboard to join. Hold Create / View or Backspace for 0.8 seconds or choose **Leave** from pause. Disconnecting frees a seat unless the touch controller takes over. When the last person leaves, the main menu returns.
 
 Only human players get a camera, ball indicator, speed and boost display. Two players share stacked views, switching to side by side on very wide screens. With three players, one wide view sits above two smaller views. Four players use a two-by-two grid.
 
 ## 2. Controls and Garage
+
+### Touch controls
+
+On a touch device, tap a mode to play. The [virtual controller](../src/touch.ts) appears during play in portrait and landscape when the browser sees no standard gamepad. It handles multiple fingers independently. The first connected gamepad takes over the touch driver’s seat. If the last controller disconnects, touch takes over the same car. Pausing, rotating or switching input releases held buttons.
+
+The left stick steers. Push up or down for analogue drive or reverse. The separate Drive and Brake buttons override the vertical pedal input. Steer while holding Slide for a powerslide. In the air the stick turns and pitches the car, and Brake becomes Roll. Tap Jump again for extra lift or a directional flip. Hold Boost to fly. Drag the field to look around or tap Cam for ball tracking.
+
+In Free play, Lob sets up an aerial shot, Ball returns the ball to the centre, and Reset returns your car. Tap Skip during a goal replay.
+
+### Sound
+
+Open the speaker on the main menu or choose **Sound settings** from pause. Move up or down between rows and left or right to try each option. The boost choices apply immediately to all drivers and the Garage. The browser remembers your preferences when storage is available.
+
+- **Volume** sets the gain on ignition, the sustained jet and the release. Off, Low, Medium and High use 0%, 23%, 42% and 70% of the former gain respectively. Low is the default. The other driving sounds and goal music keep their own levels.
+- **Sound** selects Air, Electric or Pulse. Electric is the original turbine sound at the new volume. Air uses filtered noise and Pulse adds rhythmic modulation. Select **Preview boost** to listen again.
+
+### Gamepad and keyboard
 
 Use a controller with a standard browser mapping. The keyboard can occupy one of the four player slots.
 
@@ -97,7 +114,7 @@ Open **Arenas** from the main menu or pause screen. Preview the courts with the 
 
 All four courts use the same physics, including tyre grip on ice. Mint and coral lights mark the goals. A curved seam shows the ball’s spin, and a ring on the floor marks the spot below it.
 
-| Element | v0.6.0 | Gameplay |
+| Element | v0.7.0 | Gameplay |
 | --- | --- | --- |
 | Court | 192 × 144 m, 36 m ceiling | The floor, four walls and ceiling flow into one continuous driving surface through 7.5 m bends. |
 | Goals | 32 m wide, 11 m high, 12 m deep | Cars and the ball can enter either goal. The curved net connects the floor, sides, back and inside roof. |
@@ -128,7 +145,7 @@ Momentum carries the car through an upper bend. On the flat ceiling, staying att
 
 A single level jump rises 2.52 m and lasts 1.06 s. A neutral second press about 0.27 s after launch raises the peak to 7.60 m without boost. On the ground at 28 m/s, releasing the throttle stops the car in 1.28 s over 17.70 m. Full braking takes 0.44 s and 6.01 m.
 
-## 4. Playtest v0.6.0
+## 4. Playtest v0.7.0
 
 ### Quick browser loop
 
@@ -136,6 +153,9 @@ Use Node 24 and run `npm ci` once from the repository root. Start the game with 
 
 | Try | What to watch for |
 | --- | --- |
+| On a phone, steer with one thumb and use Boost and Jump with the other | Check both orientations. Try a double jump, a flip, an air roll and a powerslide. Pause while holding Drive and check that it releases. |
+| Connect a controller during a touch match and then disconnect it | Check that the touch controls disappear and return, without losing the car, score or boost. |
+| Change boost volume and sound while paused | Compare each preview and reopen the game to check persistence. With boost set to Off, the motor, wind and scoring cues should remain audible. |
 | Press D-pad up and jump together with the stick centred, pull back for a quarter second, then hold Circle / B | The car starts at 11 m/s with a lob 20 m ahead. The ball rises and then descends through about 5.8 m after 1.1 s if untouched. Repeat to practise an aerial. |
 | Jump once while steering, then release and press Jump again with the stick centred | The first press lifts the car without a flip. The second adds lift. Check that the **2nd jump** indicator clears and a third press has no effect until landing. |
 | Try a directional second press in all eight directions | Check front and rear clearance, diagonal rotation and recovery after hitting a bank. |
@@ -160,7 +180,7 @@ Use Node 24 and run `npm ci` once from the repository root. Start the game with 
 
 Run `npm run check` to execute simulation tests, check TypeScript, build with Vite and run the Playwright browser checks. The browser runner uses Chromium. Set `CHROMIUM_BIN` to point to a local installation or run `npx playwright install chromium` if needed. Inspect the PNG captures under `test-results/` for clipping, camera framing and split-screen readability. For a quicker iteration, run `npm test` for physics and session checks, or `npm run playtest` against an existing build.
 
-The browser checks use virtual gamepads and exercise the build under the `/Rakettiliiga/` path. Confirm input latency, audio activation and frame rate on physical hardware. Aim for 60 fps at 1080p and record the hardware, player count and resolution when diagnosing slowdowns.
+The browser checks use virtual gamepads and [multi-touch input](../tests/mobile.mjs) and exercise the build under the `/Rakettiliiga/` path. Confirm input latency, audio activation and frame rate on physical hardware. Aim for 60 fps at 1080p and record the hardware, player count and resolution when diagnosing slowdowns.
 
 ## 5. Next steps
 

@@ -1,9 +1,46 @@
 import { stadiumCue } from './stadiumAudio'
 import { skidLevel } from './physics'
 import type { Session } from './session'
-import { driveVoice, makeAir } from './driveAudio'
-let ctx: AudioContext | undefined, master: GainNode, air: AudioBufferSourceNode
+import { boostGains, driveVoice, makeAir } from './driveAudio'
+let ctx: AudioContext | undefined,
+  master: GainNode,
+  air: AudioBufferSourceNode,
+  boostVolume: ConstantSourceNode
 const voices: ReturnType<typeof driveVoice>[] = []
+export const boostLevels = ['Off', 'Low', 'Medium', 'High'] as const
+export const boostSounds = ['Air', 'Electric', 'Pulse'] as const
+function preference(key: string, choices: readonly string[], fallback: number) {
+  let selected = fallback
+  try {
+    const saved = localStorage.getItem(key)
+    const index = choices.findIndex((_, i) => String(i) === saved)
+    if (index >= 0) selected = index
+  } catch {
+    // Storage may be unavailable in private windows or standalone files.
+  }
+  return {
+    get: () => selected,
+    set(index: number) {
+      if (!Number.isInteger(index) || index < 0 || index >= choices.length) return
+      selected = index
+      try {
+        localStorage.setItem(key, String(index))
+      } catch {
+        // Keep the new setting for this session.
+      }
+    },
+  }
+}
+const volume = preference('rakettiliiga.boost-volume.v1', boostLevels, 1)
+const timbre = preference('rakettiliiga.boost-sound.v1', boostSounds, 1)
+export const boostLevel = volume.get
+export const boostSound = timbre.get
+export const setBoostSound = timbre.set
+export function setBoostLevel(index: number) {
+  volume.set(index)
+  if (ctx) boostVolume.offset.setTargetAtTime(boostGains[boostLevel()], ctx.currentTime, 0.012)
+}
+
 let enabled = true
 export const soundOn = () => enabled
 export const audioLocked = () => enabled && ctx?.state === 'suspended'
@@ -12,6 +49,9 @@ export function unlock() {
   if (!ctx) {
     ctx = new AudioContext()
     air = makeAir(ctx)
+    boostVolume = ctx.createConstantSource()
+    boostVolume.offset.value = boostGains[boostLevel()]
+    boostVolume.start()
     master = ctx.createGain()
     const limiter = ctx.createDynamicsCompressor()
     limiter.threshold.value = -10
@@ -55,7 +95,7 @@ export function engine(game?: Session) {
       continue
     }
     const p = drivers[slot]
-    voices[id] ??= driveVoice(ctx, air, master)
+    voices[id] ??= driveVoice(ctx, air, master, boostVolume, boostSound)
     voices[id](
       {
         speed: p.car.vel.length(),
@@ -114,7 +154,7 @@ export function previewGas(lift: number, rear: number, yaw: number) {
     voices[0]?.()
     return
   }
-  voices[0] ??= driveVoice(ctx, air, master)
+  voices[0] ??= driveVoice(ctx, air, master, boostVolume, boostSound)
   voices[0]({ speed: 0, boost: true, power: 0, attached: false, braking: 0 }, 0.4 * yaw, level)
 }
 
