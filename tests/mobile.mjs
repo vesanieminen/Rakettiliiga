@@ -4,6 +4,66 @@ import { browserRun } from './browser.mjs'
 const width = 844,
   height = 390
 
+async function mobileDisplay(page, menu, capture) {
+  const full = page.locator('[data-do="fullscreen"]')
+  await menu('fullscreen')
+  await page.waitForFunction(() => !!document.fullscreenElement, null, { timeout: 5000 })
+  await page.locator('[aria-label="Exit fullscreen"]').waitFor({ timeout: 5000 })
+  await menu('fullscreen')
+  await page.waitForFunction(() => !document.fullscreenElement, null, { timeout: 5000 })
+  await page.locator('[aria-label="Fullscreen"]').waitFor({ timeout: 5000 })
+
+  // Cover iPhone-style API absence, rejected requests and an already-installed launch.
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'userAgent', { value: 'iPhone', configurable: true })
+    const root = document.documentElement
+    Object.defineProperty(root, 'requestFullscreen', {
+      value: undefined,
+      configurable: true,
+      writable: true,
+    })
+    Object.defineProperty(root, 'webkitRequestFullscreen', { value: undefined, configurable: true })
+  })
+  await menu('fullscreen')
+  assert.match(await page.locator('.install-copy').textContent(), /Add to Home Screen/)
+  await capture('mobile-install')
+  await menu('back')
+  await page.evaluate(() => {
+    document.documentElement.requestFullscreen = () => Promise.reject(new Error('blocked'))
+  })
+  await menu('fullscreen')
+  await page.locator('.install-panel').waitFor({ timeout: 5000 })
+  await menu('back')
+  await page.evaluate(() => {
+    const event = new Event('beforeinstallprompt', { cancelable: true })
+    window.promptCount = 0
+    event.prompt = async () => ++window.promptCount
+    event.userChoice = Promise.resolve({ outcome: 'dismissed' })
+    window.dispatchEvent(event)
+  })
+  await menu('install')
+  assert.equal(await page.evaluate(() => window.promptCount), 0)
+  await menu('promptInstall')
+  assert.equal(await page.evaluate(() => window.promptCount), 1)
+  assert.equal(await page.locator('[data-do="promptInstall"]').count(), 0)
+  await page.evaluate(() => {
+    document.documentElement.requestFullscreen = undefined
+    Object.defineProperty(navigator, 'standalone', { value: true, configurable: true })
+  })
+  await menu('back')
+  assert.equal(await page.locator('[data-do="install"]').count(), 0)
+  assert.equal(await full.count(), 0)
+  await page.evaluate(() => {
+    delete navigator.standalone
+    delete navigator.userAgent
+    delete document.documentElement.requestFullscreen
+    delete document.documentElement.webkitRequestFullscreen
+  })
+  console.log(
+    'PASS Mobile • fullscreen toggle, unsupported and denied requests, Home Screen and install prompt',
+  )
+}
+
 async function mobile({ page, frames, capture, pad }) {
   const cdp = await page.context().newCDPSession(page)
   const controls = page.locator('#touch-pad')
@@ -41,6 +101,7 @@ async function mobile({ page, frames, capture, pad }) {
   }
 
   assert.equal(await controls.isVisible(), false)
+  await mobileDisplay(page, menu, capture)
   await menu('practice')
   const practice = await frames(1)
   assert.equal(practice.mode, 'practice')
@@ -129,6 +190,11 @@ async function mobile({ page, frames, capture, pad }) {
   assert.equal(paused.screen, 'pause')
   assert.ok(!(await controls.isVisible()))
   assert.deepEqual((await tick(24)).players[0].pos, paused.players[0].pos)
+  await menu('fullscreen')
+  await page.locator('[aria-label="Exit fullscreen"]').waitFor({ timeout: 5000 })
+  await menu('fullscreen')
+  await page.locator('[aria-label="Fullscreen"]').waitFor({ timeout: 5000 })
+  assert.equal((await tick()).screen, 'pause')
   await menu('audio')
   await menu('volume2')
   await menu('timbre0')

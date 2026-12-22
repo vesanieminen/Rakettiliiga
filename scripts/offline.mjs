@@ -33,6 +33,8 @@ const js = read(script[1]).replace(/<\/script/gi, '<\\/script')
 
 // Use replacement functions so dollar signs in the JS are copied verbatim.
 const html = page
+  .replace(/<link\b[^>]*rel="manifest"[^>]*>/, '')
+  .replace(/href="(\.\/icons\/[^"]+\.png)"/g, (_, url) => `href="${dataUri(url, 'image/png')}"`)
   .replace(sheet[0], () => `<style>${css}</style>`)
   .replace(
     script[0],

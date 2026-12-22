@@ -1,10 +1,10 @@
 # Rakettiliiga | Game plan
 
-**v0.7.0 · Desktop and mobile browsers · One to four local players · Noncommercial**
+**v0.8.0 · Desktop and mobile browsers · One to four local players · Noncommercial**
 
 Choose one of four Finnish arenas and customise your car in the Garage. Lob the ball, jump level, pitch the nose up and boost into a volley. Watch the finish in slow motion.
 
-[Play now](https://vesanieminen.github.io/Rakettiliiga/) · [Offline HTML](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html) · [Controls](#2-controls-and-garage) · [Arenas and physics](#3-arenas-and-the-simulation) · [Playtest](#4-playtest-v070) · [Roadmap](#5-next-steps) · [Scale comparison](#7-how-the-prototype-compares-with-rocket-league)
+[Play now](https://vesanieminen.github.io/Rakettiliiga/) · [Offline HTML](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html) · [Controls](#2-controls-and-garage) · [Arenas and physics](#3-arenas-and-the-simulation) · [Playtest](#4-playtest-v080) · [Roadmap](#5-next-steps) · [Scale comparison](#7-how-the-prototype-compares-with-rocket-league)
 
 ![An airborne white Model Y lining up a volley over a dark teal court at sunset](satama-concept.png)
 
@@ -114,7 +114,7 @@ Open **Arenas** from the main menu or pause screen. Preview the courts with the 
 
 All four courts use the same physics, including tyre grip on ice. Mint and coral lights mark the goals. A curved seam shows the ball’s spin, and a ring on the floor marks the spot below it.
 
-| Element | v0.7.0 | Gameplay |
+| Element | v0.8.0 | Gameplay |
 | --- | --- | --- |
 | Court | 192 × 144 m, 36 m ceiling | The floor, four walls and ceiling flow into one continuous driving surface through 7.5 m bends. |
 | Goals | 32 m wide, 11 m high, 12 m deep | Cars and the ball can enter either goal. The curved net connects the floor, sides, back and inside roof. |
@@ -145,7 +145,7 @@ Momentum carries the car through an upper bend. On the flat ceiling, staying att
 
 A single level jump rises 2.52 m and lasts 1.06 s. A neutral second press about 0.27 s after launch raises the peak to 7.60 m without boost. On the ground at 28 m/s, releasing the throttle stops the car in 1.28 s over 17.70 m. Full braking takes 0.44 s and 6.01 m.
 
-## 4. Playtest v0.7.0
+## 4. Playtest v0.8.0
 
 ### Quick browser loop
 
@@ -153,6 +153,8 @@ Use Node 24 and run `npm ci` once from the repository root. Start the game with 
 
 | Try | What to watch for |
 | --- | --- |
+| On the [published site](https://vesanieminen.github.io/Rakettiliiga/), enter and exit fullscreen from the menu and while paused | Check that the selected session survives. On browsers without fullscreen support, follow the [installation steps](../README.md#fullscreen-and-home-screen-play). |
+| Open the installed app online, close it and relaunch offline | Check the icon, camera and touch controls in both orientations. Play a match, switch apps and return. Listen for motor and boost audio when you resume. |
 | On a phone, steer with one thumb and use Boost and Jump with the other | Check both orientations. Try a double jump, a flip, an air roll and a powerslide. Pause while holding Drive and check that it releases. |
 | Connect a controller during a touch match and then disconnect it | Check that the touch controls disappear and return, without losing the car, score or boost. |
 | Change boost volume and sound while paused | Compare each preview and reopen the game to check persistence. With boost set to Off, the motor, wind and scoring cues should remain audible. |
@@ -180,7 +182,7 @@ Use Node 24 and run `npm ci` once from the repository root. Start the game with 
 
 Run `npm run check` to execute simulation tests, check TypeScript, build with Vite and run the Playwright browser checks. The browser runner uses Chromium. Set `CHROMIUM_BIN` to point to a local installation or run `npx playwright install chromium` if needed. Inspect the PNG captures under `test-results/` for clipping, camera framing and split-screen readability. For a quicker iteration, run `npm test` for physics and session checks, or `npm run playtest` against an existing build.
 
-The browser checks use virtual gamepads and [multi-touch input](../tests/mobile.mjs) and exercise the build under the `/Rakettiliiga/` path. Confirm input latency, audio activation and frame rate on physical hardware. Aim for 60 fps at 1080p and record the hardware, player count and resolution when diagnosing slowdowns.
+The browser checks use virtual gamepads and [multi-touch input](../tests/mobile.mjs) and exercise the build under the `/Rakettiliiga/` path. The [install and offline tests](../tests/pwa.mjs) check Chromium installability, cache isolation, all nine cars, audio recovery and scoring with networking disabled. Confirm input latency, audio activation and frame rate on physical hardware. Aim for 60 fps at 1080p and record the hardware, player count and resolution when diagnosing slowdowns.
 
 ## 5. Next steps
 
@@ -192,7 +194,7 @@ Review bot positioning and passing lanes before adding difficulty settings. Onli
 
 The [project](https://github.com/vesanieminen/Rakettiliiga) uses TypeScript, Three.js, the Gamepad API and WebGL 2. A single renderer draws each view into a separate rectangle and adjusts resolution as frame times change. Web Audio synthesizes the motor, boost thrusters, tyre scrub, impacts and goal music.
 
-`npm run build` creates the site in `dist/` and a standalone `dist/Rakettiliiga.html`. GitHub Actions publishes both. Share the [game link](https://vesanieminen.github.io/Rakettiliiga/) for a preview of the [main menu](../public/social/main-menu.png). For offline play, right-click [Rakettiliiga.html](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html), choose **Save link as** and open the saved file in a WebGL 2 browser.
+`npm run build` creates the site in `dist/` and a standalone `dist/Rakettiliiga.html`. The site includes a manifest and a service worker scoped to the game. It caches the full set of game files together and switches releases after the previous game windows close. The single HTML file embeds its assets and runs independently. GitHub Actions publishes both. Share the [game link](https://vesanieminen.github.io/Rakettiliiga/) for a preview of the [main menu](../public/social/main-menu.png). For offline play, right-click [Rakettiliiga.html](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html), choose **Save link as** and open the saved file in a WebGL 2 browser.
 
 [BloxBloger’s 2026 Tesla Model Y Performance](https://sketchfab.com/3d-models/2026-tesla-model-y-performance-8a0bc252f9da4015a02a7bd99efd4847) is licensed under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). The game uses an adapted copy of the [Showroom GLB](https://github.com/vesanieminen/showroom/blob/ce9c1e592cd92ff33707f83f1667e4ba9a0064ec/public/models/model-y.glb). Preserve the author, source, licence and modifications in the [asset notices](../ASSETS.md) and in-game credits. Commercial use requires permission or a replacement asset.
 

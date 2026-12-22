@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <title>Rakettiliiga</title>
+  <defs>
+    <radialGradient id="pitch" cx=".1" cy=".1" r="1.08">
+      <stop stop-color="#104952"/>
+      <stop offset=".62" stop-color="#082732"/>
+      <stop offset="1" stop-color="#051523"/>
+    </radialGradient>
+    <linearGradient id="boost" x1="0" x2=".65" y1="1" y2=".23">
+      <stop stop-color="#12c3ad"/>
+      <stop offset="1" stop-color="#83ffd0"/>
+    </linearGradient>
+    <linearGradient id="shell" x1=".7" x2=".7" y1=".1" y2="1">
+      <stop stop-color="#fffff6"/>
+      <stop offset=".54" stop-color="#fff5df"/>
+      <stop offset="1" stop-color="#a1eedb"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#pitch)" d="M0 0h512v512H0z"/>
+  <g transform="translate(295 211) rotate(-37)">
+    <path fill="url(#boost)" d="
+      M-207-108h106a148 148 0 0 0-38 57h-36z
+      M-248-32h103a148 148 0 0 0 0 64h-111l68-20h-34z
+      M-232 51h93a148 148 0 0 0 38 57h-99z"/>
+    <circle r="132" fill="#092736"/>
+    <path fill="url(#shell)" d="
+      M-127.66-33.57C-91.19 25-49.79 4.64 4-15
+      C56.85-34.29 103.36-40.92 131.74-8.32A132 132 0 0 0-127.66-33.57Z
+      M119.73 55.57C85.89 28.28 59.2 42.25 2 64
+      C-44.3 81.61-86.36 87.31-116.11 62.79A132 132 0 0 0 119.73 55.57Z"/>
+    <path fill="#ffbe47" d="
+      M-129.92-23.33C-98.62 27.85-55.63 22.14 4-1
+      C64.14-24.34 99.3-26.73 131.91 4.85A132 132 0 0 1 131.44 12.11
+      C84.03-5.83 63.46 14.58 5 35C-51.71 54.8-99.5 63.26-131.09-15.46Z"/>
+  </g>
+</svg>

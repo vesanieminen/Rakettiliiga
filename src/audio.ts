@@ -43,11 +43,31 @@ export function setBoostLevel(index: number) {
 
 let enabled = true
 export const soundOn = () => enabled
-export const audioLocked = () => enabled && ctx?.state === 'suspended'
+export const audioLocked = () => enabled && !!ctx && ctx.state !== 'running'
+
+// iOS can route Web Audio through the ringer, including in Home Screen apps.
+// Request the media volume channel while game sound is enabled.
+function playback(active: boolean) {
+  try {
+    const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession
+    const type = active ? 'playback' : 'auto'
+    if (session && session.type !== type) session.type = type
+  } catch {
+    // Older browsers can expose a read-only or restricted audio session.
+  }
+}
+
 export function unlock() {
-  if (!enabled || !window.AudioContext) return
-  if (!ctx) {
-    ctx = new AudioContext()
+  if (!enabled || document.hidden || !window.AudioContext) return
+  if (!ctx || ctx.state === 'closed') {
+    playback(true)
+    try {
+      ctx = new AudioContext()
+    } catch {
+      return
+    }
+    voices.length = 0
+    stopMusic = undefined
     air = makeAir(ctx)
     boostVolume = ctx.createConstantSource()
     boostVolume.offset.value = boostGains[boostLevel()]
@@ -61,10 +81,26 @@ export function unlock() {
     limiter.release.value = 0.13
     master.connect(limiter).connect(ctx.destination)
   }
-  if (ctx.state === 'suspended') void ctx.resume().catch(() => {})
+  // WebKit can also report "interrupted" after a phone call or app switch.
+  if (ctx.state !== 'running') void ctx.resume().catch(() => {})
 }
+
+export function suspendAudio() {
+  if (ctx?.state === 'running') void ctx.suspend().catch(() => {})
+}
+
+export function restoreAudio() {
+  // Don't create an audio context on page load. If autoplay is blocked,
+  // the next touch or the Enable sound button retries inside a gesture.
+  if (ctx && enabled && !document.hidden) {
+    playback(true)
+    unlock()
+  }
+}
+
 export function toggle() {
   enabled = !enabled
+  playback(enabled)
   if (enabled) unlock()
   if (ctx) master.gain.setTargetAtTime(enabled ? 1 : 0, ctx.currentTime, 0.01)
 }
@@ -83,7 +119,8 @@ export function tone(hz: number, end: number, secs: number, gain = 0.14) {
   osc.stop(t + secs + 0.03)
 }
 export function engine(game?: Session) {
-  if (!ctx || ctx.state !== 'running') return
+  // Stop existing voices on pause even if the device has interrupted audio.
+  if (!ctx || ctx.state === 'closed' || (game && ctx.state !== 'running')) return
   // Only the local cars feed the cockpit audio. AI boost must not sound like your own.
   const drivers = enabled && game && !game.countdown ? game.humans.filter((p) => !p.car.respawn) : []
   const mix = 1 / Math.sqrt(Math.max(1, drivers.length))

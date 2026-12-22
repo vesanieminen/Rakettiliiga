@@ -1,0 +1,50 @@
+.home .install-link {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.install-link svg {
+  color: var(--mint);
+}
+.panel:has(.pause-tools) {
+  position: relative;
+}
+.pause-tools {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+}
+.panel.install-panel {
+  max-width: 470px;
+}
+.install-panel img {
+  float: right;
+  width: 68px;
+  height: 68px;
+  margin-left: 12px;
+  border-radius: 22%;
+}
+.install-copy {
+  clear: both;
+  margin: 8px 0 14px;
+  font-size: 17px;
+  line-height: 1.48;
+  color: #d3e2e7;
+}
+.install-copy b {
+  color: #fff;
+}
+@media (max-height: 440px), (max-width: 400px) {
+  .install-panel img {
+    width: 46px;
+    height: 46px;
+  }
+  .install-copy {
+    font-size: 15px;
+    margin-bottom: 6px;
+  }
+  .pause-tools {
+    top: 6px;
+    right: 10px;
+  }
+}

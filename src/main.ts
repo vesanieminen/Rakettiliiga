@@ -1,5 +1,17 @@
 import './style.css'
 import './mobile.css'
+import './display.css'
+import {
+  canInstall,
+  hasPrompt,
+  inFullscreen,
+  installGuide,
+  registerGame,
+  requestInstall,
+  showFullscreen,
+  toggleFullscreen,
+  watchDisplay,
+} from './display'
 import { TouchPad } from './touch'
 import { noticesUrl } from './assets'
 import { Garage, modelIds, effectIds } from './garage'
@@ -27,6 +39,8 @@ import {
   tone,
   unlock,
   audioLocked,
+  restoreAudio,
+  suspendAudio,
   explosion,
 } from './audio'
 
@@ -58,6 +72,8 @@ const icons = {
   sound: '<path d="M3 9h4l5-4v14l-5-4H3zm13-1a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>',
   muted: '<path d="M3 9h4l5-4v14l-5-4H3zm13 1 5 5m0-5-5 5"/>',
   fullscreen: '<path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/>',
+  restore: '<path d="M4 9h5V4m6 0v5h5m0 6h-5v5m-6 0v-5H4"/>',
+  install: '<path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>',
   pause: '<path d="M8 6v12m8-12v12" stroke-width="4"/>',
   back: '<path d="M20 12H5m7-7-7 7 7 7"/>',
 }
@@ -110,7 +126,17 @@ let world: World, game: Session | undefined
 let garage: Garage | undefined
 let highlight: Highlight | undefined
 type Screen =
-  'arenas' | 'matches' | 'garage' | 'home' | 'pause' | 'controls' | 'audio' | 'credits' | 'game' | 'result'
+  | 'arenas'
+  | 'matches'
+  | 'garage'
+  | 'home'
+  | 'pause'
+  | 'controls'
+  | 'audio'
+  | 'credits'
+  | 'install'
+  | 'game'
+  | 'result'
 let screen: Screen = 'home',
   returnTo: Screen = 'home'
 let focus = 0,
@@ -212,6 +238,32 @@ function hud() {
     touch.mount(field, game.mode === 'practice')
   }
 }
+function fullscreenTool() {
+  if (!showFullscreen()) return ''
+  return inFullscreen()
+    ? tool('fullscreen', 'Exit fullscreen', 'restore')
+    : tool('fullscreen', 'Fullscreen', 'fullscreen')
+}
+
+function fullscreenFailed() {
+  if (screen !== 'home' && screen !== 'pause') return
+  if (inFullscreen()) return notice('Use your browser’s exit fullscreen control')
+  returnTo = screen
+  setScreen('install')
+}
+
+function refreshDisplay() {
+  if (!buttons.length || (screen !== 'home' && screen !== 'pause' && screen !== 'install')) return
+  const selected = buttons[focus]?.dataset.do
+  if (screen === 'install' && !canInstall()) {
+    setScreen(returnTo)
+    return
+  }
+  setScreen(screen)
+  const index = buttons.findIndex((b) => b.dataset.do === selected)
+  if (index >= 0) select(index)
+}
+
 function setScreen(s: Screen) {
   screen = s
   if (s !== 'game') {
@@ -249,8 +301,10 @@ function setScreen(s: Screen) {
         <div class="home-actions">${action('practice', 'Free play', 'play')}${action('matches', 'Play match', 'match')}${action('garage', 'Garage', 'garage')}${action('arenas', 'Arenas', 'arenas')}</div>
         <small>${svg('players')}1–4 players &nbsp;·&nbsp; Local split screen</small>
       </div>
-      <nav class="tools">${tool('controls', 'Controls', 'gamepad', true)}${tool('audio', 'Sound settings', soundOn() ? 'sound' : 'muted')}${tool('fullscreen', 'Fullscreen', 'fullscreen')}</nav>
-      <div class="under"><button class="link" data-do="credits">Credits</button></div>
+      <nav class="tools">${tool('controls', 'Controls', 'gamepad', true)}${tool('audio', 'Sound settings', soundOn() ? 'sound' : 'muted')}${fullscreenTool()}</nav>
+      <div class="under"><button class="link" data-do="credits">Credits</button>
+        ${canInstall() ? `<button class="link install-link" data-do="install">${svg('install')}Install app</button>` : ''}
+      </div>
       <div class="badge"><div><strong>${VEHICLES[modelIds[0]].name}</strong><small>${VEHICLES[modelIds[0]].subtitle}</small></div></div>
     </section>`
   } else {
@@ -267,6 +321,14 @@ function setScreen(s: Screen) {
         option('coop', 'players', 'Team up locally against two bots.', '2v2') +
         option('match', 'match', 'Play against friends on this screen.', '2–4P') +
         action('home', 'Back', 'back')
+    }
+    if (s === 'install') {
+      kicker = 'Rakettiliiga'
+      title = canInstall() ? 'Play as an app' : 'Fullscreen'
+      content =
+        `<div class="install-copy">${installGuide()}</div>` +
+        (hasPrompt() ? action('promptInstall', 'Install app', 'install') : '') +
+        action('back', 'Back', 'back')
     }
     if (s === 'audio') {
       title = 'Sound'
@@ -314,7 +376,8 @@ function setScreen(s: Screen) {
         action('audio', 'Sound settings', soundOn() ? 'sound' : 'muted') +
         action('restart', 'Restart session') +
         action('leave', 'Leave as P' + (p.car.id + 1)) +
-        action('home', 'End session')
+        action('home', 'End session') +
+        `<div class="pause-tools">${fullscreenTool()}</div>`
     }
     if (s === 'result' && game) {
       kicker = 'Full time · ' + game.scores.join(' – ')
@@ -332,8 +395,10 @@ function setScreen(s: Screen) {
     }
     ui.innerHTML =
       '<section class="shade"><div class="panel ' +
-      (s === 'controls' ? 'help' : s === 'audio' ? 'sound-panel' : '') +
-      '"><div class="kicker">' +
+      (s === 'controls' ? 'help' : s === 'audio' ? 'sound-panel' : s === 'install' ? 'install-panel' : '') +
+      '">' +
+      (s === 'install' && canInstall() ? '<img src="./icons/icon-192.png" alt="">' : '') +
+      '<div class="kicker">' +
       kicker +
       '</div><h2>' +
       title +
@@ -372,7 +437,7 @@ function leave(id: string) {
 }
 function command(which: string, id = '') {
   unlock()
-  if (screen !== 'audio') tone(500, 770, 0.12, 0.08)
+  if (!document.hidden && screen !== 'audio') tone(500, 770, 0.12, 0.08)
   if (which === 'arenas') {
     returnTo = screen
     venues.preview = venues.active
@@ -414,16 +479,20 @@ function command(which: string, id = '') {
     for (const p of game.drivers) p.controls = neutral()
     setScreen('pause')
   }
-  if (which === 'controls' || which === 'credits' || which === 'audio') {
+  if (which === 'controls' || which === 'credits' || which === 'audio' || which === 'install') {
     returnTo = screen
     setScreen(which)
   }
   if (which === 'fullscreen') {
-    if (document.fullscreenElement) void document.exitFullscreen()
-    else
-      document.documentElement
-        .requestFullscreen?.()
-        .catch(() => notice('Use your browser’s fullscreen command'))
+    void toggleFullscreen().then((ok) => {
+      if (!ok) fullscreenFailed()
+    })
+  }
+  if (which === 'promptInstall') {
+    void requestInstall().then((accepted) => {
+      if (screen !== 'install') return
+      setScreen(accepted ? returnTo : 'install')
+    })
   }
   if (screen === 'audio' && which === 'master') {
     toggle()
@@ -466,6 +535,7 @@ ui.addEventListener('click', (e) => {
   const target = (e.target as HTMLElement).closest<HTMLElement>('[data-do]')
   if (target) command(target.dataset.do!)
 })
+watchDisplay(refreshDisplay, fullscreenFailed)
 window.addEventListener('keydown', unlock)
 window.addEventListener('touchend', unlock, { passive: true })
 window.addEventListener('pointerdown', unlock)
@@ -476,8 +546,14 @@ function pauseIfPlaying() {
   if (screen === 'game') command('pause')
 }
 window.addEventListener('blur', pauseIfPlaying)
+window.addEventListener('focus', restoreAudio)
+window.addEventListener('pageshow', restoreAudio)
+window.addEventListener('pagehide', suspendAudio)
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) pauseIfPlaying()
+  if (document.hidden) {
+    pauseIfPlaying()
+    suspendAudio()
+  } else restoreAudio()
 })
 function readDevices(dt: number) {
   devices = poll(dt)
@@ -566,7 +642,13 @@ function readDevices(dt: number) {
       }
       if (d.back || d.menu) {
         if (screen === 'matches') command('home')
-        else if (screen === 'controls' || screen === 'credits' || screen === 'audio') command('back')
+        else if (
+          screen === 'controls' ||
+          screen === 'credits' ||
+          screen === 'audio' ||
+          screen === 'install'
+        )
+          command('back')
         else if (screen === 'pause') command('resume')
         else if (d.menu && screen === 'home') command('practice', d.id)
         return
@@ -812,6 +894,7 @@ async function boot() {
   setScreen('home')
   paint(0.016)
   loading.remove()
+  void registerGame()
   if (testing) {
     Object.assign(window, {
       playtest: {
