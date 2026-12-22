@@ -1,6 +1,8 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { makeRocket } from './rocket'
+import type { JetState } from './thrust'
 import { vehicleUrl } from './assets'
 
 let loading: Promise<void> | undefined
@@ -12,8 +14,9 @@ export const VEHICLES = [
   { name: 'Tesla Model X', subtitle: 'Falcon Wing / SUV', file: 'modelx' },
   { name: 'Tesla Cybertruck', subtitle: 'Electric pickup', file: 'cybertruck' },
   { name: 'Tesla Roadster', subtitle: 'Concept / 2020', file: 'roadster' },
-  { name: 'Tesla Cybercab', subtitle: 'Original concept study', file: 'cybercab' },
+  { name: 'Tesla Cybercab', subtitle: 'Two-seat robotaxi', file: 'cybercab' },
   { name: 'Tesla Semi', subtitle: 'Electric tractor', file: 'semi' },
+  { name: 'Tesla Roadster Rocket', subtitle: 'New Roadster / 2026', file: 'newroadster' },
 ] as const
 
 // Showroom swatch values. Solar Gold is the fourth player's extra team colour.
@@ -195,6 +198,7 @@ export function createVehicle(index: number) {
   tail.emissiveIntensity = 2.2
   const materials: Record<string, THREE.Material> = {
     trim,
+    canopy: surface(0.78, 0.12),
     glass,
     wheel: wheels,
     drl: headlights,
@@ -218,7 +222,9 @@ export function createVehicle(index: number) {
     const lod = new THREE.LOD()
     lod.addLevel(near, 0)
     lod.addLevel(model.getObjectByName('far')!, 22)
-    return { lod, panels, hubs }
+    const rocket = VEHICLES[modelIndex].file === 'newroadster' ? makeRocket() : undefined
+    if (rocket) lod.add(rocket.root)
+    return { lod, panels, hubs, rocket }
   }
 
   const cache: ReturnType<typeof prepare>[] = []
@@ -246,13 +252,15 @@ export function createVehicle(index: number) {
     root,
     setFinish,
     setModel,
-    update(dt: number, speed: number, steer: number, boost: boolean, brake: boolean) {
+    update(dt: number, speed: number, steer: number, boost: boolean, brake: boolean, jets?: JetState) {
       spin = (spin - (speed * dt) / 0.3685) % (2 * Math.PI)
       yaw = THREE.MathUtils.damp(yaw, (-steer * 0.45) / (1 + Math.abs(speed) * 0.028), 19, dt)
-      for (const hub of active.hubs) hub.rotation.set(spin, hub.name.startsWith('Front') ? yaw : 0, 0, 'YXZ')
+      for (const hub of active.hubs)
+        hub.rotation.set(spin, hub.name.startsWith('Front') ? yaw : 0, 0, 'YXZ')
       bar.emissiveIntensity = brake ? 0.94 : 0.075
       tail.emissiveIntensity = brake ? 4.5 : 2.2
-      updateBoost(dt, boost)
+      if (active.rocket) active.rocket.update(jets)
+      updateBoost(active.rocket ? 1 : dt, boost && !active.rocket)
     },
   }
 }

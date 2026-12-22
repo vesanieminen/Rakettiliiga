@@ -356,7 +356,7 @@ test('boost lasts three seconds and stays empty until a pad is collected', () =>
   assert.equal(mint.charge, 0)
   game.position(mint)
   mint.charge = 0
-  mint.car.pos.set(18, 0.83, 43)
+  mint.car.pos.set(30, 0.83, 56.45)
   mint.controls.throttle = 1
   advance(game, HZ / 2)
   assert.equal(mint.charge, 1)

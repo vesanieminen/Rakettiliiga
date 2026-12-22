@@ -1,10 +1,10 @@
 # Rakettiliiga | Game plan
 
-**v0.3 · Desktop browser · One to four local players · Noncommercial**
+**v0.4.0 · Desktop browser · One to four local players · Noncommercial**
 
-Pick a car, paint and goal effect in the Garage. At Satama, a waterfront court at sunset, lob the ball, jump level, pitch the nose up and boost into a volley. Watch the finish in slow motion.
+Choose one of four Finnish arenas and customise your car in the Garage. Lob the ball, jump level, pitch the nose up and boost into a volley. Watch the finish in slow motion.
 
-[Play now](https://vesanieminen.github.io/Rakettiliiga/) · [Offline HTML](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html) · [Controls](#2-controls-and-garage) · [Arena and physics](#3-satama-and-the-simulation) · [Playtest](#4-playtest-v03) · [Roadmap](#5-after-the-first-playtest) · [Scale comparison](#7-how-the-prototype-compares-with-rocket-league)
+[Play now](https://vesanieminen.github.io/Rakettiliiga/) · [Offline HTML](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html) · [Controls](#2-controls-and-garage) · [Arenas and physics](#3-arenas-and-the-simulation) · [Playtest](#4-playtest-v040) · [Roadmap](#5-next-steps) · [Scale comparison](#7-how-the-prototype-compares-with-rocket-league)
 
 ![An airborne white Model Y lining up a volley over a dark teal court at sunset](satama-concept.png)
 
@@ -66,17 +66,29 @@ Open the Garage from the main menu or pause screen. Rotate the car with the righ
 | Change car | L1 / R1 | LB / RB | Q / E |
 | Change goal effect | L2 / R2 | LT / RT | A / D |
 | Preview effect | Square | X | X |
+| Test Roadster Rocket thrusters | Triangle | Y | T |
 | Apply / cancel | Cross / Circle | A / B | Enter / Esc |
 
-The [fleet](../ASSETS.md) includes the Tesla Model Y Performance, Model 3, Model S, Model X, Cybertruck, Roadster, Cybercab and Semi. All eight use the same handling and collision shape. Each offers the six Showroom finishes plus Solar Gold.
+The [fleet](../ASSETS.md) includes the Tesla Model Y Performance, Model 3, Model S, Model X, Cybertruck, Roadster, Cybercab, Semi and Roadster Rocket. All nine use the same handling, collision shape and boost capacity. Each offers the six Showroom finishes plus Solar Gold.
+
+The **2026 Roadster Rocket** and **Cybercab** use original meshes built for the game. The Rocket has its own Garage slot alongside the 2020 Roadster concept. Select **Test thrusters** to see it lift off, spin its fans and deploy the rear wing. During play, four rear jets fire on boost. Four jets underneath respond to jumps, pitch and roll. Two front outlets fire individually to show yaw. These [animations](../src/thrust.ts) follow the controls and give the Rocket no extra thrust.
 
 **Fireworks** sends golden sparks and smaller bursts over the goal. **Aurora** unfurls green, blue and violet curtains. **Supernova** wraps a bright core in spinning rings. **Confetti** showers the goal with foil and ribbons.
 
-## 3. Satama and the simulation
+## 3. Arenas and the simulation
 
-Curved timber ribs and recessed lights line the court. The glass enclosure keeps the sunset, sailboats and distant islands in view. A curved seam shows the ball’s spin, and a ring on the floor marks the spot below it.
+Open **Arenas** from the main menu or pause screen. Preview the courts with the D-pad, L1 / R1, LB / RB or the arrow keys. Press Cross / A / Enter to select a court or Circle / B / Esc to cancel. The browser remembers the selection when local storage is available. Switching courts from pause preserves the ball, cars, score and match clock.
 
-| Element | v0.3 | Gameplay |
+| Arena | Setting | Court markings |
+| --- | --- | --- |
+| Satama | Sailboats and islands beyond the timber arches of Helsinki harbour at sunset | Deep teal court with bright lines |
+| Revontuli | Snowy pines and lit cabins beside a frozen lake in Lapland | A snowflake at midfield and aurora reflections on ice |
+| Louhos | Terraced granite, cranes and floodlights in the midday sun | Concrete slabs, yellow chevrons and hazard stripes |
+| Talvipuutarha | Rain on the glass vault above a tropical garden | Botanical patterns and brass details |
+
+All four courts use the same physics, including tyre grip on ice. Mint and coral lights mark the goals. A curved seam shows the ball’s spin, and a ring on the floor marks the spot below it.
+
+| Element | v0.4.0 | Gameplay |
 | --- | --- | --- |
 | Court | 128 × 80 m, 28 m ceiling | The floor, four walls and ceiling flow into one continuous driving surface through 7.5 m bends. |
 | Goals | 24 m wide, 8 m high, 8 m deep | The ball can roll through either opening. Cars follow the glass over it. |
@@ -87,7 +99,9 @@ The [Showroom preset](https://github.com/vesanieminen/showroom/blob/ce9c1e592cd9
 
 ### Boost pads
 
-Matches and warm-ups use six [shared pads](../src/fuel.ts), two at midfield and two near each end. A full tank gives three seconds of continuous boost. Drive within 2.4 m of an active pad on the floor to refill. A full car leaves the pad available. If two eligible cars arrive together, the closer one gets it. The lightning bolt disappears and the ring fills over eight seconds. Kickoff restores all pads and tanks. Free play always has unlimited boost.
+Matches and warm-ups use six [shared pads](../src/fuel.ts). From the centre of the court, the two rows sit at **x = ±30 m**, each with pads at **z = −54, 0 and +54 m**. This places four pads near the corners and two at midfield. Each pickup area fits on the flat floor before the banks.
+
+A full tank gives three seconds of continuous boost. Drive within 2.4 m of an active pad on the floor to refill. A full car leaves the pad available. If two eligible cars arrive together, the closer one gets it. The lightning bolt disappears and the ring fills over eight seconds. Kickoff restores all pads and tanks. Free play always has unlimited boost.
 
 ### Driving and flight
 
@@ -101,7 +115,7 @@ The [physics module](../src/physics.ts) runs at 120 fixed steps per second. It c
 
 The fixed-step simulation gives a level jump about 2.52 m of rise and 1.06 s aloft. From 28 m/s on level ground, releasing the throttle stops the car in 1.28 s over 17.70 m. Full braking takes 0.44 s and 6.01 m.
 
-## 4. Playtest v0.3
+## 4. Playtest v0.4.0
 
 ### Quick browser loop
 
@@ -119,6 +133,8 @@ Use Node 24 and run `npm ci` once from the repository root. Start a live build w
 | Start Co-op vs bots and Local versus | Verify the wait for a teammate or rival. Check countdowns, overtime and rematch. Try a controller disconnect. |
 | Empty a tank and drive through a lightning bolt | Check that only one car gets a refill, the pad returns after eight seconds and the next kickoff restores every pad. |
 | Change cars, paint and effects for two players | Preview each effect. Check apply, cancel and saved choices after reopening the Garage. |
+| Select the Roadster Rocket and press Triangle / Y / T | Watch the lift, fans, rear jets and wing. In Free play, try yaw and roll separately to see different jets fire. |
+| Preview all four arenas, cancel, then switch from pause | Verify that cancelling restores the previous court and applying a change preserves the rally. Check ball visibility and the six pad positions in each setting. |
 | Score twice | Watch the first replay through and skip the second. Verify the last touch, ball path and single point per goal. |
 
 ### Automated checks
@@ -127,15 +143,9 @@ Run `npm run check` to execute simulation tests, check TypeScript, build with Vi
 
 The browser checks use virtual gamepads and exercise the build under the `/Rakettiliiga/` path. Confirm input latency, audio activation and frame rate on physical hardware. Aim for 60 fps at 1080p and record the hardware, player count and resolution when diagnosing slowdowns.
 
-## 5. After the first playtest
+## 5. Next steps
 
-First review the controller feel, aerial timing, visibility and four-player performance at Satama. Keep the physics consistent while comparing new visual settings. These three additional arena ideas are provisional.
-
-| Proposed arena | Setting | Visual test |
-| --- | --- | --- |
-| Revontuli | Frozen lake in Lapland beneath the aurora | Keep the ivory ball legible against snow and moving light. |
-| Louhos | Terraced granite quarry at midday | Preserve readable shadows and clear lines in strong sunlight. |
-| Talvipuutarha | Glass-roofed botanical garden during a rainstorm | Keep reflections and foliage clear of the shooting lane. |
+Compare four-player frame rates and ball visibility in the same aerial drill across all four arenas. Check whether drivers can reach the corner pads and turn back towards goal before the opposing team shoots.
 
 Review bot positioning and passing lanes before adding difficulty settings. Online matches remain a possible extension and would need networking services beyond the static site.
 
@@ -161,9 +171,9 @@ The [project](https://github.com/vesanieminen/Rakettiliiga) uses TypeScript, Thr
 
 ### Arena and ball
 
-All dimensions are in metres. The two middle columns show hypothetical sizes using a single multiplier throughout each column. Each starts from the same standard field. The last column shows the dimensions in the playable arena.
+All dimensions are in metres. The two middle columns show hypothetical sizes using a single multiplier throughout each column. Each starts from the same standard field. The last column shows the dimensions shared by all four playable arenas.
 
-| Measurement | Rocket League | By car length | By car width | Satama |
+| Measurement | Rocket League | By car length | By car width | Rakettiliiga |
 | --- | ---: | ---: | ---: | ---: |
 | Pitch length, excluding goals | 102.40 | 407.0 | 226.8 | 128 |
 | Pitch width | 81.92 | 325.6 | 181.4 | 80 |
@@ -175,13 +185,13 @@ All dimensions are in metres. The two middle columns show hypothetical sizes usi
 
 [RLBot’s field measurements](https://wiki.rlbot.org/v5/botmaking/useful-game-values/#basic-dimensions) give half-width and half-length to the walls, and the distance from goal centre to each post. The table doubles these distances. [RocketSim](https://github.com/ZealanL/RocketSim/blob/c2baacb8f4b441dd8505e63c2aeb5a1679b60b02/src/RLConst.h#L12-L16) agrees on the 20.48 m ceiling. [RLGym](https://github.com/RLGym/rlgym/blob/2fc8d435663454b7fe45d2556777efd65cba8c2d/rlgym/rocket_league/common_values.py#L1-L18) lists 20.44 m. The [ball radius is 0.9125 m](https://github.com/RLGym/rlgym/blob/2fc8d435663454b7fe45d2556777efd65cba8c2d/rlgym/rocket_league/common_values.py#L65-L66), while its centre rests 0.9315 m above the floor.
 
-The Satama ball spans **1.88 car widths** versus **2.10** for the reference. The bigger difference is the target. Our goal spans **6.67 ball diameters** across and **2.22** high versus **9.78** across and **3.52** high. Expect less margin near the posts and crossbar. A single defender also occupies more of the opening.
+The Rakettiliiga ball spans **1.88 car widths** versus **2.10** for the reference. The bigger difference is the target. Our goal spans **6.67 ball diameters** across and **2.22** high versus **9.78** across and **3.52** high. Expect less margin near the posts and crossbar. A single defender also occupies more of the opening.
 
 ### Driving and flight
 
 The table gives reported values, a mathematical comparison at the same **car-length scale and elapsed time**, and the running prototype. For the middle column, linear distance, speed and acceleration each multiply by 3.975. Time, angles and dimensionless ratios stay the same. This exercise illustrates the effect of the scale choice. The last column gives current playtest values.
 
-| Quantity | Rocket League | By car length, same time | Satama |
+| Quantity | Rocket League | By car length, same time | Rakettiliiga |
 | --- | ---: | ---: | ---: |
 | Speed on throttle alone | 14.10 m/s | 56.0 m/s | 28 m/s |
 | Maximum car speed | 23 m/s | 91.4 m/s | 36 m/s |
@@ -200,9 +210,9 @@ The table gives reported values, a mathematical comparison at the same **car-len
 
 The [RLBot jump model](https://wiki.rlbot.org/v5/botmaking/jumping-physics/) adds lift for 0.025 to 0.20 s depending on the button hold. The estimates above integrate one upright, unboosted jump at 120 Hz with the wiki’s rounded values and brief downward force. Rise is measured from the starting height. There is no second jump in the calculation. Rocket League also allows a second press in the air. Our single press chooses a level jump or directional flip at takeoff. Holding the button does not extend it.
 
-Using [documented boost and gravity](https://wiki.rlbot.org/v5/botmaking/useful-game-values/#physics), forward acceleration divided by gravity is 1.63 in boosted flight versus 1.78 in Satama. The [10.58 m/s² figure](https://github.com/ZealanL/RocketSim/blob/c2baacb8f4b441dd8505e63c2aeb5a1679b60b02/src/RLConst.h#L52-L60) already includes [forward air throttle](https://github.com/RuairiOF/rl-physics/blob/771594d956761cbe27a338e2b6922e52c5f81a8c/docs/findings.md#L62-L70) in this comparison. With the jump impulse spent, the pitch needed to balance gravity is about 38° versus 34° in Satama. At 45° the Model Y gains vertical speed more quickly, but the higher gravity also cuts the correction window after releasing boost. The calculation ignores the speed cap.
+Using [documented boost and gravity](https://wiki.rlbot.org/v5/botmaking/useful-game-values/#physics), forward acceleration divided by gravity is 1.63 in boosted flight versus 1.78 in Rakettiliiga. The [10.58 m/s² figure](https://github.com/ZealanL/RocketSim/blob/c2baacb8f4b441dd8505e63c2aeb5a1679b60b02/src/RLConst.h#L52-L60) already includes [forward air throttle](https://github.com/RuairiOF/rl-physics/blob/771594d956761cbe27a338e2b6922e52c5f81a8c/docs/findings.md#L62-L70) in this comparison. With the jump impulse spent, the pitch needed to balance gravity is about 38° versus 34° in Rakettiliiga. At 45° the Model Y gains vertical speed more quickly, but the higher gravity also cuts the correction window after releasing boost. The calculation ignores the speed cap.
 
-[Ground measurements](https://www.smish.dev/rocket_league/ground_control/) supply the reference braking and coasting values. In Satama, forward acceleration at full throttle starts at 40 m/s² and falls towards 20 m/s² as the car approaches 28 m/s. Both games use boost pickups. [Ball measurements](https://www.smish.dev/rocket_league/ball_simulation_1/) describe the fraction of incoming normal speed retained on a bounce, which differs from the fraction of height recovered.
+[Ground measurements](https://www.smish.dev/rocket_league/ground_control/) supply the reference braking and coasting values. In Rakettiliiga, forward acceleration at full throttle starts at 40 m/s² and falls towards 20 m/s² as the car approaches 28 m/s. Both games use boost pickups. [Ball measurements](https://www.smish.dev/rocket_league/ball_simulation_1/) describe the fraction of incoming normal speed retained on a bounce, which differs from the fraction of height recovered.
 
 ### What to test first
 

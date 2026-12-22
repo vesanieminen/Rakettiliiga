@@ -15,6 +15,14 @@ function players() {
 
 test('six pads mirror across both axes and sit clear of the banks', () => {
   assert.equal(PADS.length, 6)
+  assert.equal(PADS.filter((p) => p.z === 0).length, 2)
+  for (const x of [-30, 30])
+    for (const z of [-54, 54]) {
+      assert.ok(
+        PADS.some((p) => p.x === x && p.z === z),
+        'missing corner at ' + x + ', ' + z,
+      )
+    }
   assert.equal(new Set(PADS.map(({ x, z }) => [x, z].join(','))).size, 6)
   for (const { x, z } of PADS) {
     assert.ok(PADS.some((p) => p.x === -x && p.z === z))

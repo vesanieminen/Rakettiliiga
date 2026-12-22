@@ -1,13 +1,14 @@
 import type { Driver } from './session'
 
-// Keep both ends and both flanks equidistant from their respective pads.
+// The planar floor meets the banks at ±32.5 and ±56.5. Leave 2.5 m
+// for the 2.4 m pickup radius so the whole corner pad is driveable.
 export const PADS = [
-  { x: -18, z: -40 },
-  { x: 18, z: -40 },
-  { x: -28, z: 0 },
-  { x: 28, z: 0 },
-  { x: -18, z: 40 },
-  { x: 18, z: 40 },
+  { x: -30, z: -54 },
+  { x: 30, z: -54 },
+  { x: -30, z: 0 },
+  { x: 30, z: 0 },
+  { x: -30, z: 54 },
+  { x: 30, z: 54 },
 ] as const
 
 const radius = 2.4

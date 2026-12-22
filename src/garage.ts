@@ -1,4 +1,5 @@
 import { FINISHES, VEHICLES } from './vehicle'
+import { demonstration } from './rocket'
 import { EFFECTS } from './celebration'
 
 function settings(key: string, defaults: number[], options: readonly unknown[]) {
@@ -39,7 +40,11 @@ export class Garage {
   effects = [...effectIds]
   angle = -0.8
   previewAge = Infinity
+  jetAge = Infinity
   constructor(public seat: number) {}
+  get inspection() {
+    return this.jetAge < 3.2 ? demonstration(this.jetAge) : undefined
+  }
   get finish() {
     return this.draft[this.seat]
   }
@@ -56,6 +61,7 @@ export class Garage {
   }
   change(action: string) {
     this.previewAge = Infinity
+    this.jetAge = action === 'jets' ? 0 : Infinity
     if (action.startsWith('seat')) this.seat = Number(action.slice(-1))
     if (action.startsWith('paint')) this.draft[this.seat] = Number(action.slice(-1))
     const sign = action.endsWith('Next') ? 1 : -1
@@ -65,11 +71,12 @@ export class Garage {
       this.effects[this.seat] = (this.effect + sign + EFFECTS.length) % EFFECTS.length
     if (action.startsWith('effect') || action === 'preview') this.previewAge = 0
   }
-  markup() {
+  markup(arena: string) {
     const car = VEHICLES[this.model],
       fx = EFFECTS[this.effect]
     return `<section class="home garage">
-      <div class="location"><span class="flag"></span>SATAMA &nbsp; / &nbsp; FINLAND</div>
+      <div class="location"><span class="flag"></span>${arena.toUpperCase()} &nbsp; / &nbsp; FINLAND</div>
+      ${car.file === 'newroadster' ? '<button class="demo-jets" data-do="jets"><b>△ / Y</b> Test thrusters</button>' : ''}
       <div class="paint-panel">
         <h2>Garage</h2>
         <div class="seats">${this.draft.map((f, i) => '<button aria-pressed="' + (i === this.seat) + '" data-do="seat' + i + '"><i style="background:' + FINISHES[f].hex + '"></i>P' + (i + 1) + '</button>').join('')}</div>

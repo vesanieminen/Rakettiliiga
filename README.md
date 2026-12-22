@@ -1,8 +1,8 @@
-# Rakettiliiga · v0.3
+# Rakettiliiga · v0.4.0
 
 [Play in your browser](https://vesanieminen.github.io/Rakettiliiga/) · [Offline HTML](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html) · [Game plan and physics comparison](docs/GAME_PLAN.md) · [Credits and licences](ASSETS.md)
 
-A local car-soccer game for one to four players. Pick a car in the **Garage** and take on friends or bots at **Satama**, a waterfront court in Finland. Drive up the wall, jump off the glass ceiling and boost into a volley.
+A local car-soccer game for one to four players. Pick one of nine Teslas and take on friends or bots in four Finnish arenas. Drive up the wall, jump off the glass ceiling and boost into a volley.
 
 [![Rakettiliiga main menu at Satama](public/social/main-menu.png)](https://vesanieminen.github.io/Rakettiliiga/)
 
@@ -22,11 +22,28 @@ Choose **Free play** for untimed practice with unlimited boost, alone or with fr
 
 Press Cross / A on a spare controller or Enter on an unused keyboard to join. Hold Create / View or Backspace for 0.8 seconds to leave. In bot matches, your team attacks the coral goal.
 
-**Boost lasts three seconds** from a full tank. In matches, drive over a glowing lightning bolt to refill. Each of the six pads takes eight seconds to light up again. Every kickoff restores all cars and pads.
+**Boost lasts three seconds** from a full tank. In matches, look for a glowing lightning bolt near each corner and on either side of midfield. Drive over one to refill. Each pad takes eight seconds to light up again. Every kickoff restores all cars and pads.
+
+## Arenas
+
+Open **Arenas** from the main menu or pause screen. Use the D-pad, shoulder buttons (L1 / R1 or LB / RB) or arrow keys to preview a court. Press Cross / A / Enter to select it or Circle / B / Esc to cancel. You can change the scenery mid-match without restarting the rally.
+
+| Arena | Setting |
+| --- | --- |
+| **Satama** | Sunset over Helsinki harbour, framed by curved timber beams |
+| **Revontuli** | A frozen lake in Lapland reflecting the northern lights |
+| **Louhos** | A granite quarry with towering cranes and a concrete court under the midday sun |
+| **Talvipuutarha** | A tropical garden under a rain-streaked glass roof |
+
+Court dimensions, grip, ball physics and the six boost pads stay the same in every arena.
+
+![Satama, Revontuli, Louhos and Talvipuutarha in the arena selector](docs/arenas.jpg)
 
 ## Garage
 
-Open the Garage from the main menu or pause screen. Pick from eight Teslas, seven finishes and four goal effects for each player. The [fleet](ASSETS.md) includes the Model Y Performance, Model 3, Model S, Model X, Cybertruck, Roadster, Cybercab and Semi. All share the same handling. Rotate the car with the right stick or drag with the mouse.
+Open the Garage from the main menu or pause screen. Pick a car, one of seven finishes and a goal effect for each player. The [fleet](ASSETS.md) includes the Model Y Performance, Model 3, Model S, Model X, Cybertruck, Roadster, Cybercab, Semi and **Roadster Rocket**. Rotate the car with the right stick or drag with the mouse.
+
+Select the **2026 Roadster Rocket** and press **Triangle / Y / T** to test its thrusters. Watch the rear wing deploy as the car lifts off. The Rocket and Cybercab have new, original 3D models. All nine cars share the same handling.
 
 | Action | PlayStation | Xbox | Keyboard |
 | --- | --- | --- | --- |
@@ -34,6 +51,7 @@ Open the Garage from the main menu or pause screen. Pick from eight Teslas, seve
 | Car | L1 / R1 | LB / RB | Q / E |
 | Goal effect | L2 / R2 | LT / RT | A / D |
 | Preview effect | Square | X | X |
+| Test Roadster Rocket thrusters | Triangle | Y | T |
 | Apply / cancel | Cross / Circle | A / B | Enter / Esc |
 
 Try **Fireworks**, **Aurora**, **Supernova** or **Confetti**. After a goal, watch up to three seconds of the play at 0.8× speed or skip the replay.
@@ -84,7 +102,7 @@ On Linux you can also set `CHROMIUM_BIN` to an installed Chromium executable. Th
 1. `npm test` exercises the 120 Hz physics and session code.
 2. `npm run build` type-checks and generates the static site in `dist/` and the standalone file `dist/Rakettiliiga.html`.
 3. `npm run playtest` serves the build under `/Rakettiliiga/`. Playwright checks gameplay, split screens, virtual controllers and keyboard input in Chromium.
-4. Review the screenshots and `drive.wav` in `test-results/` and repeat the [controller drills](docs/GAME_PLAN.md#4-playtest-v03) on hardware to check input response, sound and four-player performance.
+4. Review the screenshots and `drive.wav` in `test-results/` and repeat the [controller drills](docs/GAME_PLAN.md#4-playtest-v040) on hardware to check input response, sound and four-player performance.
 
 [GitHub Actions](.github/workflows/pages.yml) runs the checks on pull requests and pushes to main. It saves playtest captures as an artifact and publishes successful main builds to GitHub Pages.
 

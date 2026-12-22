@@ -101,3 +101,16 @@ export function explosion(effect: number, level = 1) {
   tone(notes[0], notes[1], 0.63, 0.12 * level)
   tone(notes[0] * 1.5, notes[1] * 1.5, 0.86, 0.075 * level)
 }
+
+// Use the same jet voice in the Garage as on the field. The short lift and
+// lateral vent test leads into a stronger forward burst.
+export function previewGas(lift: number, rear: number, yaw: number) {
+  if (!ctx || ctx.state !== 'running' || !enabled) return
+  const level = 0.45 * lift + 0.72 * rear + 0.18 * Math.abs(yaw)
+  if (level < 0.02) {
+    voices[0]?.()
+    return
+  }
+  voices[0] ??= driveVoice(ctx, air, master)
+  voices[0]({ speed: 0, boost: true, power: 0, attached: false, braking: 0 }, 0.4 * yaw, level)
+}

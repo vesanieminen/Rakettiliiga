@@ -1,6 +1,7 @@
 import { spawnBall, spawnCar, step, type Car, type Input } from './physics'
 import { Vector3 } from 'three'
 import { GoalRecorder, type GoalClip } from './replay'
+import { advanceJets, idleJets, type JetState } from './thrust'
 import { Fuel } from './fuel'
 import { updateBots } from './bots'
 export const HZ = 120
@@ -26,6 +27,7 @@ export type Driver = {
   car: Car
   team: number
   charge: number
+  jets: JetState
   tracking: boolean
   controls: Input
   orbitX: number
@@ -70,6 +72,7 @@ export class Session {
       car: spawnCar(id),
       team,
       charge: 1,
+      jets: idleJets(),
       tracking: false,
       controls: neutral(),
       orbitX: 0,
@@ -128,6 +131,7 @@ export class Session {
     }
     p.controls = neutral()
     p.charge = 1
+    p.jets = idleJets()
   }
   restart() {
     this.tape.reset()
@@ -166,7 +170,9 @@ export class Session {
     const inputs = this.drivers.map((p) => {
       const boost = p.controls.boost && p.charge > 0
       if (boost && this.mode !== 'practice') p.charge = p.charge <= dt / 3 + 1e-8 ? 0 : p.charge - dt / 3
-      return { ...p.controls, boost }
+      const input = { ...p.controls, boost }
+      advanceJets(p.jets, p.car, input, dt)
+      return input
     })
     const goal = step(
       this.drivers.map((d) => d.car),

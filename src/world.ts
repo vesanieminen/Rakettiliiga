@@ -3,6 +3,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { buildArena } from './arena'
 import { createVehicle, loadVehicle, VEHICLES } from './vehicle'
 import { Celebration } from './celebration'
+import { PADS } from './fuel'
 import { Pads } from './pads'
 import type { Highlight } from './replay'
 import { paintIds, modelIds, type Garage } from './garage'
@@ -160,9 +161,14 @@ export class World {
   private renderer: T.WebGLRenderer
   private scene = new T.Scene()
   private celebration = new Celebration(this.scene)
+  private previewPads = PADS.map(() => 0)
   private pads = new Pads(this.scene)
   private broadcast = new T.PerspectiveCamera(48, 1, 0.12, 700)
   private hero = new T.PerspectiveCamera(40, 1, 0.08, 700)
+  private venue?: T.Scene
+  private venueId = -1
+  private tour = new T.PerspectiveCamera(60, 1, 0.12, 700)
+  private tourTime = 0
   private ball = new T.Mesh(
     new T.SphereGeometry(1.8, 56, 36),
     new T.MeshStandardMaterial({ map: fabric(), roughness: 0.65 }),
@@ -190,7 +196,6 @@ export class World {
   }
   async load() {
     const prepare = loadVehicle()
-    buildArena(this.scene)
     const pmrem = new T.PMREMGenerator(this.renderer)
     const room = new RoomEnvironment()
     this.scene.environment = pmrem.fromScene(room, 0.04).texture
@@ -206,6 +211,37 @@ export class World {
       this.shadows.push(s)
       this.scene.add(m.root, s)
     }
+  }
+  setArena(index: number) {
+    if (index === this.venueId) return
+    // Sky and court maps are large. Keep only the active arena in GPU memory.
+    // Vehicles, pads and effects live in the parent and survive the switch.
+    if (this.venue) {
+      this.scene.remove(this.venue)
+      const textures = new Set<T.Texture>()
+      const materials = new Set<T.Material>()
+      this.venue.traverse((part) => {
+        if (!(part instanceof T.Mesh || part instanceof T.Line || part instanceof T.Points)) return
+        if (part instanceof T.InstancedMesh) part.dispose()
+        part.geometry.dispose()
+        for (const mat of [part.material].flat()) materials.add(mat)
+      })
+      for (const mat of materials) {
+        for (const v of Object.values(mat)) if (v instanceof T.Texture) textures.add(v)
+        if (mat instanceof T.ShaderMaterial) {
+          for (const uniform of Object.values(mat.uniforms))
+            if (uniform.value instanceof T.Texture) textures.add(uniform.value)
+        }
+        mat.dispose()
+      }
+      for (const map of textures) map.dispose()
+      this.venue.clear()
+    }
+    this.venueId = index
+    this.venue = new T.Scene()
+    buildArena(this.venue, index)
+    this.scene.add(this.venue)
+    this.tourTime = 0
   }
   // The replay uses one shared broadcast view even in a four-player match.
   private broadcastView(w: number, h: number, highlight?: Highlight) {
@@ -236,7 +272,14 @@ export class World {
     cam.updateProjectionMatrix()
     return cam
   }
-  draw(game: Session | undefined, dt: number, quality: number, garage?: Garage, highlight?: Highlight) {
+  draw(
+    game: Session | undefined,
+    dt: number,
+    quality: number,
+    garage?: Garage,
+    highlight?: Highlight,
+    browse = false,
+  ) {
     this.elapsed += dt
     const renderer = this.renderer
     const w = innerWidth,
@@ -253,7 +296,7 @@ export class World {
     const ball = this.ball
     const frame = highlight?.frame
     const preview = garage && garage.previewAge < 1.7
-    this.pads.update(frame?.pads ?? game?.fuel.times, this.elapsed)
+    this.pads.update(browse ? this.previewPads : (frame?.pads ?? game?.fuel.times), this.elapsed)
     if (preview) this.celebration.update(garage.effect, new V(0, 3, -65.8), garage.previewAge)
     else if (highlight) this.celebration.update(highlight.effect, highlight.final.ball.pos, highlight.age)
     else this.celebration.hide()
@@ -266,7 +309,7 @@ export class World {
       ball.rotation.set(0.15, 0.06 * this.elapsed, -0.6)
     }
     this.ball.visible = this.ballShadow.visible =
-      !garage && (!highlight || highlight.age < 0) && !(demo && w / h < 1.12)
+      !garage && !browse && (!highlight || highlight.age < 0) && !(demo && w / h < 1.12)
     this.ballShadow.position.copy(ball.position)
     this.ballShadow.position.y = 0.027
     this.ballShadow.material.opacity = clamp(1.15 - ball.position.y * 0.09, 0.24, 0.98)
@@ -283,7 +326,7 @@ export class World {
         shade = this.shadows[i],
         p = game?.drivers.find((p) => p.car.id === i),
         snapshot = frame?.cars.find((c) => c.id === i)
-      view.root.visible = shade.visible = demo ? i === 0 && !preview : frame ? !!snapshot : !!p
+      view.root.visible = shade.visible = demo ? i === 0 && !preview && !browse : frame ? !!snapshot : !!p
       if (!view.root.visible) continue
       const bot = snapshot?.bot ?? p?.bot
       view.setModel(garage ? garage.model : bot ? (i === 2 ? 2 : 4) : modelIds[i])
@@ -297,6 +340,7 @@ export class World {
           snapshot.steer,
           snapshot.boost,
           snapshot.brake,
+          snapshot.jets,
         )
       } else if (p) {
         const c = p.car
@@ -309,11 +353,13 @@ export class World {
           p.controls.steer,
           p.controls.boost && p.charge > 0 && !game!.countdown,
           p.controls.brake > 0.1,
+          p.jets,
         )
       } else {
-        view.root.position.set(10, 0.83, 18)
+        const demo = garage?.inspection
+        view.root.position.set(10, 0.83 + (demo?.height ?? 0), 18)
         view.root.rotation.set(0, garage?.angle ?? -0.8, 0)
-        view.update(1, 0, 0, false, false)
+        view.update(1, 0, 0, false, false, demo?.jets)
       }
       const pos = view.root.position
       shade.position.set(pos.x, 0.033, pos.z)
@@ -324,6 +370,18 @@ export class World {
     }
     renderer.setScissorTest(false)
     renderer.clear()
+    if (browse) {
+      this.tourTime += dt
+      const cam = this.tour
+      cam.position.set(-23 + 5 * Math.sin(0.17 * this.tourTime), 11.5, 31)
+      cam.lookAt(3, 5, -21)
+      cam.aspect = w / h
+      cam.fov = clamp(90 / (w / h), 54, 92)
+      cam.updateProjectionMatrix()
+      renderer.setViewport(0, 0, w, h)
+      renderer.render(this.scene, cam)
+      return []
+    }
     if (preview || highlight) {
       renderer.setViewport(0, 0, w, h)
       renderer.render(this.scene, this.broadcastView(w, h, highlight))

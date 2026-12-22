@@ -20,9 +20,16 @@ The following community meshes come from [CyberUI's pinned vehicle collection](h
 - `roadster.glb` · [Tesla Roadster 2020](https://sketchfab.com/3d-models/tesla-roadster-2020-1fbf29e297bd4a17ac39a00a378441d8) by [metarex.4d](https://sketchfab.com/metarex.4d). This mesh depicts a concept car.
 - `semi.glb` · [Tesla Semi](https://sketchfab.com/3d-models/tesla-semi-39ffc7c746184e0c9ebd5bbcd0b405dd) by [Oleksii Rozumnyi](https://sketchfab.com/Oleksii.Rozumnyi), credited as Aleksei Rozumnyi in the original file, via Objaverse. CyberUI adjusted the fairings and added an illustrative cabin.
 
-CyberUI aligned, simplified, grouped, recoloured and compressed these vehicles. It also supplied `cybertruck.glb`, a parametric Cybertruck illustration under the MIT licence reproduced below. Rakettiliiga created `cybercab.glb` as an original interpretation of the Cybercab concept using custom body sections, glazing, disc wheels and light strips.
+CyberUI aligned, simplified, grouped, recoloured and compressed these vehicles. It also supplied `cybertruck.glb`, a parametric Cybertruck illustration under the MIT licence reproduced below.
 
-Rakettiliiga scaled all seven bodies to the same gameplay length, adjusted proportions for the pickup and tractor, simplified surfaces, split wheel groups, reassigned materials, adapted lights and created two levels of detail. These are artistic approximations. Model years follow source labels. Every vehicle uses the same collision body. Vehicle names identify the designs. The project is independent of Tesla and no sponsorship is implied.
+Rakettiliiga scaled all eight additional bodies to the same gameplay length, adjusted proportions for the pickup and tractor, simplified surfaces, split wheel groups, reassigned materials, adapted lights and created two levels of detail. These are artistic approximations. Model years follow source labels. Every vehicle uses the same collision body. Vehicle names identify the designs. The project is independent of Tesla and no sponsorship is implied.
+
+### Original 2026 models
+
+- `newroadster.glb` depicts the [Roadster Rocket](https://www.tesla.com/roadster). The new body, bronze canopy and wheels were modelled for Rakettiliiga. The active wing, fans, outlets and gas plumes are procedural. The nozzle layout follows Tesla’s rear and side photographs and [Electrek’s technical coverage](https://electrek.co/2026/10/15/an-updated-technical-look-at-teslas-kick-flipping-0-60-in-1s-next-gen-roadster/). Mount coordinates, animation timing and individual firing strengths are estimates for the game. The older 2020 concept remains a separate car.
+- `cybercab.glb` replaces the original placeholder. The body, glass, wheel covers, lights and trim were modelled using the elevations in Tesla’s [Cybercab rescue sheet](https://digitalassets.tesla.com/tesla-contents/image/upload/cybercab-rescue-sheet.pdf) and [first responder interaction plan](https://digitalassets.tesla.com/tesla-contents/image/upload/cybercab-first-responder-interaction-plan.pdf) as visual references.
+
+Both models are independent works. The game does not embed Tesla’s photographs or technical drawings.
 
 ### CyberUI illustration licence
 

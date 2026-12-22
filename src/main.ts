@@ -3,17 +3,20 @@ import { noticesUrl } from './assets'
 import { Garage, modelIds, effectIds } from './garage'
 import { Highlight } from './replay'
 import { FINISHES, VEHICLES } from './vehicle'
+import { Venues } from './venue'
 import { World } from './world'
 import { poll, type Device } from './input'
 import { Session, HZ, PAINT, TEAM, neutral, modeNames, type Mode } from './session'
 import { splitRects } from './positions'
-import { engine, soundOn, toggle, tone, unlock, audioLocked, explosion } from './audio'
+import { previewGas, engine, soundOn, toggle, tone, unlock, audioLocked, explosion } from './audio'
 
 const ui = document.querySelector<HTMLElement>('#ui')!
 const loading = document.getElementById('loading')!
 const toast = document.getElementById('toast')!
 const testing = navigator.webdriver && new URLSearchParams(location.search).has('playtest')
+const venues = new Venues()
 const icons = {
+  arenas: '<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zm6-3v15m6-12v15"/>',
   solo: '<rect x="4" y="7" width="16" height="13" rx="4"/><path d="M12 7V3M10 3h4M9 12v1m6-1v1m-6 3h6M2 12v3m20-3v3"/>',
   garage: '<path d="M3 19V9l9-5 9 5v10M6 17v-6h12v6M6 14h12M6 17h12"/>',
   play: '<path d="M6 4l13 8-13 8z" fill="currentColor"/>',
@@ -71,7 +74,8 @@ const guide = [
 let world: World, game: Session | undefined
 let garage: Garage | undefined
 let highlight: Highlight | undefined
-type Screen = 'matches' | 'garage' | 'home' | 'pause' | 'controls' | 'credits' | 'game' | 'result'
+type Screen =
+  'arenas' | 'matches' | 'garage' | 'home' | 'pause' | 'controls' | 'credits' | 'game' | 'result'
 let screen: Screen = 'home',
   returnTo: Screen = 'home'
 let focus = 0,
@@ -167,8 +171,13 @@ function hud() {
 function setScreen(s: Screen) {
   screen = s
   if (s !== 'game') engine()
+  if (s === 'arenas') {
+    ui.innerHTML = venues.markup()
+    buttons = []
+    return
+  }
   if (s === 'garage' && garage) {
-    ui.innerHTML = garage.markup()
+    ui.innerHTML = garage.markup(venues.name)
     buttons = []
     return
   }
@@ -185,10 +194,10 @@ function setScreen(s: Screen) {
     hint = 0
     toast.textContent = ''
     ui.innerHTML = `<section class="home">
-      <div class="location"><span class="flag"></span>SATAMA &nbsp; / &nbsp; FINLAND</div>
+      <div class="location"><span class="flag"></span>${venues.name.toUpperCase()} &nbsp; / &nbsp; FINLAND</div>
       <div class="home-menu">
         <h1 aria-label="Rakettiliiga">RAKETTI<span>LIIGA<svg viewBox="0 0 96 40"><path d="M0 39 16 1h16L16 39zm23 0L39 1h16L39 39zm23 0L62 1h15L61 39Z"/><circle cx="85" cy="11" r="10"/></svg></span></h1>
-        <div class="home-actions">${action('practice', 'Free play', 'play')}${action('matches', 'Play match', 'match')}${action('garage', 'Garage', 'garage')}</div>
+        <div class="home-actions">${action('practice', 'Free play', 'play')}${action('matches', 'Play match', 'match')}${action('garage', 'Garage', 'garage')}${action('arenas', 'Arenas', 'arenas')}</div>
         <small>${svg('players')}1–4 players &nbsp;·&nbsp; Local split screen</small>
       </div>
       <nav class="tools">${tool('controls', 'Controls', 'gamepad', true)}${tool('audio', soundOn() ? 'Mute sound' : 'Enable sound', soundOn() ? 'sound' : 'muted')}${tool('fullscreen', 'Fullscreen', 'fullscreen')}</nav>
@@ -200,7 +209,7 @@ function setScreen(s: Screen) {
       content = '',
       kicker = 'Rakettiliiga'
     if (s === 'matches') {
-      kicker = 'Satama · 3 minutes · Sudden death on ties'
+      kicker = venues.name + ' · 3 minutes · Sudden death on ties'
       title = 'Play match'
       const option = (mode: Mode, icon: Icon, detail: string, count: string) =>
         `<button data-do="${mode}" class="action match-option">${svg(icon)}<span>${modeNames[mode]}<small>${detail}</small></span><b>${count}</b>${svg('arrow')}</button>`
@@ -217,13 +226,13 @@ function setScreen(s: Screen) {
         guide
           .map((row, i) => row.map((t) => (i ? '<span>' + t + '</span>' : '<b>' + t + '</b>')).join(''))
           .join('') +
-        '</div><p>Centre the stick and jump, then pull back and boost to fly. Push the stick first for a flip. Keep your speed up on walls and the ceiling. Slow down to fall or jump to detach.</p><p>Hold L1 / LB for tighter turns on the ground. Join during play with a new controller. In solo, a friend can join to turn the match into 2v2. In a match, drive over one of six gold bolts to refill boost. Pads recharge after 8 seconds. Free play has unlimited boost and no opponents.</p>' +
+        '</div><p>Centre the stick and jump, then pull back and boost to fly. Push the stick first for a flip. Keep your speed up on walls and the ceiling. Slow down to fall or jump to detach.</p><p>Hold L1 / LB for tighter turns on the ground. Join during play with a new controller. In solo, a friend can join to turn the match into 2v2. Drive over a gold bolt in any corner or on either side of midfield to refill boost. Pads recharge after 8 seconds. Free play has unlimited boost and no opponents.</p>' +
         action('back', 'Back', 'back')
     }
     if (s === 'credits') {
       title = 'Credits'
       content =
-        '<p>Satama · A noncommercial car-soccer game.</p><p><a target="_blank" rel="noopener" href="https://sketchfab.com/3d-models/2026-tesla-model-y-performance-8a0bc252f9da4015a02a7bd99efd4847">2026 Tesla Model Y Performance</a> by BloxBloger, <a target="_blank" rel="noopener" href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>. Adapted via <a target="_blank" rel="noopener" href="https://github.com/vesanieminen/showroom/blob/main/ASSETS.md">Showroom</a>. Simplified meshes, separate wheel pivots, custom paint, lights and boost effects.</p><p>Model 3 by Ameer Studio, Model S by 3D Hawk, Model X by jokergamer, Roadster by metarex.4d and Semi by Oleksii Rozumnyi. Adapted from CC BY 4.0 models via CyberUI. Cybertruck by CyberUI contributors under the MIT licence. The Cybercab is an original interpretation.</p><p>Built with Three.js. Barlow typefaces by Jeremy Tribby. Independent project, unaffiliated with Tesla. <a target="_blank" rel="noopener" href="' +
+        '<p>Rakettiliiga · A noncommercial car-soccer game.</p><p><a target="_blank" rel="noopener" href="https://sketchfab.com/3d-models/2026-tesla-model-y-performance-8a0bc252f9da4015a02a7bd99efd4847">2026 Tesla Model Y Performance</a> by BloxBloger, <a target="_blank" rel="noopener" href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>. Adapted via <a target="_blank" rel="noopener" href="https://github.com/vesanieminen/showroom/blob/main/ASSETS.md">Showroom</a>. Simplified meshes, separate wheel pivots, custom paint, lights and boost effects.</p><p>Model 3 by Ameer Studio, Model S by 3D Hawk, Model X by jokergamer, Roadster by metarex.4d and Semi by Oleksii Rozumnyi. Adapted from CC BY 4.0 models via CyberUI. Cybertruck by CyberUI contributors under the MIT licence. The Cybercab and 2026 Roadster Rocket were modelled for this game.</p><p>Built with Three.js. Barlow typefaces by Jeremy Tribby. Independent project, unaffiliated with Tesla. <a target="_blank" rel="noopener" href="' +
         noticesUrl +
         '">Asset licences</a></p>' +
         action('back', 'Back', 'back')
@@ -235,6 +244,7 @@ function setScreen(s: Screen) {
       content =
         action('resume', 'Resume', 'play') +
         action('garage', 'Garage', 'garage') +
+        action('arenas', 'Arenas', 'arenas') +
         action('controls', 'Controls', 'gamepad') +
         action('audio', soundOn() ? 'Mute sound' : 'Enable sound', soundOn() ? 'sound' : 'muted') +
         action('restart', 'Restart session') +
@@ -298,6 +308,22 @@ function leave(id: string) {
 function command(which: string, id = '') {
   unlock()
   tone(500, 770, 0.12, 0.08)
+  if (which === 'arenas') {
+    returnTo = screen
+    venues.preview = venues.active
+    setScreen('arenas')
+    return
+  }
+  if (screen === 'arenas' && which.startsWith('venue')) {
+    if (which === 'venueApply' || which === 'venueBack') {
+      if (which === 'venueApply') venues.apply()
+      setScreen(returnTo)
+    } else {
+      venues.preview = Number(which.slice(-1))
+      setScreen('arenas')
+    }
+    return
+  }
   if (which === 'garage') {
     returnTo = screen
     toast.textContent = ''
@@ -305,7 +331,7 @@ function command(which: string, id = '') {
     setScreen('garage')
   }
   if (which === 'skip' && highlight) return resumePlay()
-  if (garage && /^(seat|paint|model|effect|preview)/.test(which)) {
+  if (garage && /^(seat|paint|model|effect|preview|jets)/.test(which)) {
     garage.change(which)
     if (garage.previewAge === 0) explosion(garage.effect, 0.6)
     setScreen('garage')
@@ -382,6 +408,17 @@ function readDevices(dt: number) {
     }
   }
   for (const d of devices) {
+    if (screen === 'arenas') {
+      if (d.launch || d.input.jump) return command('venueApply')
+      if (d.back || d.menu) return command('venueBack')
+      const move = d.side || d.nav || d.model
+      if (move) {
+        venues.move(move)
+        tone(410, 560, 0.07, 0.045)
+        setScreen('arenas')
+      }
+      continue
+    }
     if (screen === 'garage' && garage) {
       if (d.launch || (d.input.jump && d.id === 'keys')) {
         command('apply')
@@ -394,6 +431,8 @@ function readDevices(dt: number) {
       if (d.model) command(d.model === 1 ? 'modelNext' : 'modelPrev')
       if (d.effect) command(d.effect === 1 ? 'effectNext' : 'effectPrev')
       if (d.extra) command('preview')
+      if (VEHICLES[garage.model].file === 'newroadster' && (d.id === 'keys' ? d.lob : d.tracker))
+        command('jets')
       if (d.nav) command('seat' + ((garage.seat + 4 + d.nav) % 4))
       if (d.side) command('paint' + ((garage.finish + FINISHES.length + d.side) % FINISHES.length))
       if (d.id !== 'keys') garage.angle += d.x * dt * 3
@@ -542,7 +581,12 @@ function update(dt: number) {
     if (toastLeft <= 0) toast.textContent = ''
   }
   readDevices(dt)
-  if (garage) garage.previewAge += dt
+  if (garage) {
+    garage.previewAge += dt
+    garage.jetAge += dt
+    const test = garage.inspection
+    if (test) previewGas(test.jets.lift, test.jets.rear, test.jets.yaw)
+  }
   if (game && screen === 'game') {
     if (highlight) {
       const wasLive = highlight.live
@@ -578,7 +622,16 @@ function update(dt: number) {
   }
 }
 function paint(dt: number) {
-  const views = world.draw(garage ? undefined : game, dt, quality, garage, garage ? undefined : highlight)
+  const browse = screen === 'arenas'
+  world.setArena(browse ? venues.preview : venues.active)
+  const views = world.draw(
+    garage || browse ? undefined : game,
+    dt,
+    quality,
+    garage,
+    garage || browse ? undefined : highlight,
+    browse,
+  )
   if (game && screen === 'game') {
     if (highlight) {
       const reel = ui.querySelector<HTMLElement>('.reel')!
@@ -622,6 +675,8 @@ async function boot() {
         draw: () => paint(0.016),
         state: () => ({
           screen,
+          arena: venues.name,
+          previewArena: venues.preview,
           garage: garage?.draft,
           models: garage?.models ?? modelIds,
           effects: garage?.effects ?? effectIds,
@@ -655,6 +710,7 @@ async function boot() {
               speed: p.car.vel.length(),
               tracking: p.tracking,
               charge: p.charge,
+              jets: p.jets,
             })) || [],
         }),
       },
@@ -664,5 +720,5 @@ async function boot() {
 boot().catch((err) => {
   console.error(err)
   loading.querySelector('p')!.textContent =
-    'Could not open Satama. Check WebGL 2 and reload. ' + String(err)
+    'Could not open Rakettiliiga. Check WebGL 2 and reload. ' + String(err)
 })
