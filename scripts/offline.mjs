@@ -22,7 +22,11 @@ const css = read(sheet[1]).replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/g, (original
   return `url("${dataUri(url, 'font/' + font[1])}")`
 })
 const assets = JSON.stringify({
-  vehicle: dataUri('models/juniper.glb', 'model/gltf-binary'),
+  vehicles: Object.fromEntries(
+    readdirSync(new URL('models/', dist))
+      .filter((name) => name.endsWith('.glb'))
+      .map((name) => [name.slice(0, -4), dataUri('models/' + name, 'model/gltf-binary')]),
+  ),
   notices: read('notices.txt'),
 }).replaceAll('<', '\\u003c')
 const js = read(script[1]).replace(/<\/script/gi, '<\\/script')

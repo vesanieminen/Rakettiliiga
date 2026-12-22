@@ -10,6 +10,57 @@
 - The [Showroom Model Y preset](https://github.com/vesanieminen/showroom/blob/ce9c1e592cd92ff33707f83f1667e4ba9a0064ec/vehicles/tesla/model-y/index.js#L8-L15) supplies the Pearl White Multi-Coat, Ultra Red, Deep Blue, Quicksilver, Stealth Grey and Solid Black swatches. Rakettiliiga adjusts the pearl finish for the court lighting and adds Solar Gold for local matches.
 - The [Satama concept](docs/satama-concept.png) uses [Showroom's rear view](https://github.com/vesanieminen/showroom/blob/ce9c1e592cd92ff33707f83f1667e4ba9a0064ec/docs/model-y-rear.jpg) of BloxBloger's car as a reference. AI-generated changes include the pose, court, ball, lighting and trails. The image is also [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
 
+## Additional vehicles
+
+The following community meshes come from [CyberUI's pinned vehicle collection](https://github.com/DeaglePC/TeslamateCyberUI/tree/6a067dd22b7c68b23de0c18ba247647cb8123837/frontend/public/vehicle). Its [source and modification notes](https://github.com/DeaglePC/TeslamateCyberUI/blob/6a067dd22b7c68b23de0c18ba247647cb8123837/frontend/public/vehicle/CREDITS.txt) and the original embedded credits identify these five works under [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/).
+
+- `model3.glb` · [Tesla 2018 Model 3](https://sketchfab.com/3d-models/tesla-2018-model-3-5ef9b845aaf44203b6d04e2c677e444f) by [Ameer Studio](https://sketchfab.com/uchiha.321abc).
+- `models.glb` · [Tesla Model S Plaid 2021](https://sketchfab.com/3d-models/tesla-model-s-plaid-2021-481866a0b23143b18e8e4e7f642cee53) by [3D Hawk](https://sketchfab.com/lachie.mullard). [ModelYMate](https://github.com/Franky-01/ModelYMate/blob/b87b8ac4a439b523eb4ce1c52643c63ce66d0233/public/assets/vehicles/models-2021/ATTRIBUTION.txt) normalized dimensions, reconstructed surfaces and grouped parts. CyberUI removed plates and separated the wheels and lights.
+- `modelx.glb` · [Tesla Model X obj](https://sketchfab.com/3d-models/tesla-model-x-obj-e35b1b898dc54d87af212944bdac51f8) by [jokergamer](https://sketchfab.com/jokergamer), via Objaverse. CyberUI smoothed the body and adjusted the window surrounds and glass.
+- `roadster.glb` · [Tesla Roadster 2020](https://sketchfab.com/3d-models/tesla-roadster-2020-1fbf29e297bd4a17ac39a00a378441d8) by [metarex.4d](https://sketchfab.com/metarex.4d). This mesh depicts a concept car.
+- `semi.glb` · [Tesla Semi](https://sketchfab.com/3d-models/tesla-semi-39ffc7c746184e0c9ebd5bbcd0b405dd) by [Oleksii Rozumnyi](https://sketchfab.com/Oleksii.Rozumnyi), credited as Aleksei Rozumnyi in the original file, via Objaverse. CyberUI adjusted the fairings and added an illustrative cabin.
+
+CyberUI aligned, simplified, grouped, recoloured and compressed these vehicles. It also supplied `cybertruck.glb`, a parametric Cybertruck illustration under the MIT licence reproduced below. Rakettiliiga created `cybercab.glb` as an original interpretation of the Cybercab concept using custom body sections, glazing, disc wheels and light strips.
+
+Rakettiliiga scaled all seven bodies to the same gameplay length, adjusted proportions for the pickup and tractor, simplified surfaces, split wheel groups, reassigned materials, adapted lights and created two levels of detail. These are artistic approximations. Model years follow source labels. Every vehicle uses the same collision body. Vehicle names identify the designs. The project is independent of Tesla and no sponsorship is implied.
+
+### CyberUI illustration licence
+
+~~~
+CyberUI parametric vehicle illustrations
+
+This notice covers the generator in frontend/scripts/vehicles, the generated
+Cybertruck illustration and its renders and Watch mesh, and the optional
+standalone sedan-mit.glb export. It does not cover the third-party
+highland.glb and its derivatives. See CREDITS.txt for those assets.
+
+Commercial use, modification and redistribution of the covered materials
+are permitted under the MIT terms below. Third-party trademarks, patents
+and designs are outside the scope of this license.
+
+The MIT License
+
+Copyright (c) 2026 CyberUI contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+~~~
+
 ## Rendering software
 
 Three.js and the bundled Meshoptimizer decoder use the MIT licence.

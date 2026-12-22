@@ -14,6 +14,9 @@ export type Device = {
   lob: boolean
   nav: number
   side: number
+  model: number
+  effect: number
+  extra: boolean
 }
 const clamp = (v: number) => Math.max(-1, Math.min(v, 1))
 const dead = (v: number) => (Math.abs(v) < 0.15 ? 0 : clamp(v))
@@ -39,6 +42,7 @@ const controlKeys = [
   'KeyS',
   'KeyA',
   'KeyD',
+  'KeyX',
   'Enter',
   'Escape',
   'Backspace',
@@ -83,6 +87,9 @@ export function poll(dt: number) {
       x: dead(a[2] || 0),
       y: dead(a[3] || 0),
       launch: edge(0),
+      model: edge(4) ? -1 : edge(5) ? 1 : 0,
+      effect: edge(6) ? -1 : edge(7) ? 1 : 0,
+      extra: edge(2),
       menu: edge(9),
       back: edge(1),
       tracker: edge(3),
@@ -112,7 +119,7 @@ export function poll(dt: number) {
     [
       k('Space'),
       k('ShiftLeft') || k('ShiftRight'),
-      0,
+      k('KeyX'),
       k('KeyE'),
       k('KeyQ'),
       0,
@@ -144,6 +151,8 @@ export function poll(dt: number) {
     ],
   )
   const old = previous.get('keys') || []
+  kb.model = k('KeyQ') && !old[4] ? -1 : kb.tracker ? 1 : 0
+  kb.effect = k('KeyA') && !old[21] ? -1 : k('KeyD') && !old[22] ? 1 : 0
   kb.launch = !!k('Enter') && !old[18]
   kb.side = k('ArrowRight') && !old[24] ? 1 : k('ArrowLeft') && !old[23] ? -1 : 0
   kb.nav = k('ArrowDown') && !old[20] ? 1 : k('ArrowUp') && !old[19] ? -1 : 0

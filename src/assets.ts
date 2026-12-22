@@ -1,11 +1,11 @@
 // Only the self-contained HTML includes this payload. The hosted version can
 // cache its ordinary asset files across visits.
 const embedded = typeof document === 'undefined' ? null : document.getElementById('offline-assets')
-const assets: { vehicle: string; notices: string } | null = embedded
+const assets: { vehicles: Record<string, string>; notices: string } | null = embedded
   ? JSON.parse(embedded.textContent!)
   : null
 
-export const vehicleUrl = assets?.vehicle ?? './models/juniper.glb'
+export const vehicleUrl = (file: string) => assets?.vehicles[file] ?? './models/' + file + '.glb'
 // A blob opens as readable text in a new tab, even from a local file.
 export const noticesUrl = assets
   ? URL.createObjectURL(new Blob([assets.notices], { type: 'text/plain;charset=utf-8' }))

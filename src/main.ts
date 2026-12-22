@@ -1,12 +1,13 @@
 import './style.css'
 import { noticesUrl } from './assets'
-import { Garage } from './garage'
-import { FINISHES } from './vehicle'
+import { Garage, modelIds, effectIds } from './garage'
+import { Highlight } from './replay'
+import { FINISHES, VEHICLES } from './vehicle'
 import { World } from './world'
 import { poll, type Device } from './input'
 import { Session, HZ, PAINT, TEAM, neutral, modeNames, type Mode } from './session'
 import { splitRects } from './positions'
-import { engine, soundOn, toggle, tone, unlock, audioLocked } from './audio'
+import { engine, soundOn, toggle, tone, unlock, audioLocked, explosion } from './audio'
 
 const ui = document.querySelector<HTMLElement>('#ui')!
 const loading = document.getElementById('loading')!
@@ -64,10 +65,12 @@ const guide = [
   ['Lob · reset car', 'D-pad up · down', 'T · R'],
   ['Reset ball', 'D-pad left', 'F'],
   ['Join · pause', 'Cross / A · Menu', 'Enter · Esc'],
+  ['Skip replay', 'Cross · Square / A · X', 'Space · X'],
   ['Leave (hold)', 'Create / View', 'Backspace'],
 ]
 let world: World, game: Session | undefined
 let garage: Garage | undefined
+let highlight: Highlight | undefined
 type Screen = 'matches' | 'garage' | 'home' | 'pause' | 'controls' | 'credits' | 'game' | 'result'
 let screen: Screen = 'home',
   returnTo: Screen = 'home'
@@ -91,8 +94,31 @@ function select(idx: number) {
   buttons.forEach((b, i) => b.classList.toggle('selected', i === focus))
   buttons[focus].scrollIntoView?.({ block: 'nearest' })
 }
+function resumePlay() {
+  highlight = undefined
+  if (game) {
+    for (const p of game.drivers) p.controls = neutral()
+    game.remaining = 0
+    setScreen(game.ended ? 'result' : 'game')
+  }
+}
 function hud() {
   if (!game) return
+  if (highlight) {
+    const { side, speed, scorer } = highlight.clip
+    const team = side < 0 ? 0 : 1
+    const match = game.mode !== 'practice' && !game.waiting
+    const who = scorer ? (scorer.bot ? 'BOT ' + (scorer.id - 1) : 'P' + (scorer.id + 1)) : ''
+    const own = match && scorer && scorer.team !== team
+    ui.innerHTML = `<section class="reel" style="--label:${PAINT[match ? team : (scorer?.id ?? 0)]}">
+      <div class="goal-title"><strong>${match ? TEAM[team] + ' scores' : 'Goal!'}</strong>${match ? '<span>' + game.scores.join(' – ') + '</span>' : ''}</div>
+      <div class="replay-title"><i></i>Instant replay</div>
+      <div class="reel-stats">${who ? '<strong>' + who + (own ? ' · Own goal' : '') + '</strong>' : ''}${Math.round(speed * 3.6)} km/h</div>
+      <button data-do="skip"><b>A</b> / <b>X</b> Skip</button>
+      <div class="reel-line"></div>
+    </section>`
+    return
+  }
   const n = game.humans.length,
     rects = splitRects(n, innerWidth, innerHeight)
   ui.innerHTML =
@@ -128,7 +154,7 @@ function hud() {
           PAINT[match ? p.team : p.car.id] +
           '"><div class="name">' +
           name +
-          ' <span></span></div><div class="speed"><b></b><span>KM/H</span><i></i></div><div class="arrow"></div>' +
+          ' <span></span></div><div class="speed"><b></b><span>KM/H</span><div class="boost"><label><svg viewBox="0 0 24 24"><path fill="currentColor" d="M14 2 4 14h7l-2 8 11-13h-7z"/></svg>BOOST</label><i></i><div class="gauge"></div></div></div><div class="arrow"></div>' +
           tags +
           '</div>'
         )
@@ -152,6 +178,7 @@ function setScreen(s: Screen) {
     return
   }
   if (s === 'home') {
+    highlight = undefined
     game = undefined
     owner = ''
     quality = 1
@@ -166,7 +193,7 @@ function setScreen(s: Screen) {
       </div>
       <nav class="tools">${tool('controls', 'Controls', 'gamepad', true)}${tool('audio', soundOn() ? 'Mute sound' : 'Enable sound', soundOn() ? 'sound' : 'muted')}${tool('fullscreen', 'Fullscreen', 'fullscreen')}</nav>
       <div class="under"><button class="link" data-do="credits">Credits</button></div>
-      <div class="badge"><div><strong>Tesla Model Y Performance</strong><small>Juniper &nbsp; / &nbsp; 2026</small></div></div>
+      <div class="badge"><div><strong>${VEHICLES[modelIds[0]].name}</strong><small>${VEHICLES[modelIds[0]].subtitle}</small></div></div>
     </section>`
   } else {
     let title = '',
@@ -190,13 +217,13 @@ function setScreen(s: Screen) {
         guide
           .map((row, i) => row.map((t) => (i ? '<span>' + t + '</span>' : '<b>' + t + '</b>')).join(''))
           .join('') +
-        '</div><p>Centre the stick and jump, then pull back and boost to fly. Push the stick first for a flip. Keep your speed up on walls and the ceiling. Slow down to fall or jump to detach.</p><p>Hold L1 / LB for tighter turns on the ground. Join during play with a new controller. In solo, a friend can join to turn the match into 2v2. Free play has unlimited boost and no opponents. Practice resets and lobs affect the shared ball.</p>' +
+        '</div><p>Centre the stick and jump, then pull back and boost to fly. Push the stick first for a flip. Keep your speed up on walls and the ceiling. Slow down to fall or jump to detach.</p><p>Hold L1 / LB for tighter turns on the ground. Join during play with a new controller. In solo, a friend can join to turn the match into 2v2. In a match, drive over one of six gold bolts to refill boost. Pads recharge after 8 seconds. Free play has unlimited boost and no opponents.</p>' +
         action('back', 'Back', 'back')
     }
     if (s === 'credits') {
       title = 'Credits'
       content =
-        '<p>Satama · A noncommercial car-soccer prototype.</p><p><a target="_blank" rel="noopener" href="https://sketchfab.com/3d-models/2026-tesla-model-y-performance-8a0bc252f9da4015a02a7bd99efd4847">2026 Tesla Model Y Performance</a> by BloxBloger, <a target="_blank" rel="noopener" href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>. Adapted via <a target="_blank" rel="noopener" href="https://github.com/vesanieminen/showroom/blob/main/ASSETS.md">Showroom</a>. Simplified meshes, separate wheel pivots, custom paint, lights and boost effects.</p><p>Built with Three.js. Barlow typefaces by Jeremy Tribby. Independent project, unaffiliated with Tesla. <a target="_blank" rel="noopener" href="' +
+        '<p>Satama · A noncommercial car-soccer game.</p><p><a target="_blank" rel="noopener" href="https://sketchfab.com/3d-models/2026-tesla-model-y-performance-8a0bc252f9da4015a02a7bd99efd4847">2026 Tesla Model Y Performance</a> by BloxBloger, <a target="_blank" rel="noopener" href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>. Adapted via <a target="_blank" rel="noopener" href="https://github.com/vesanieminen/showroom/blob/main/ASSETS.md">Showroom</a>. Simplified meshes, separate wheel pivots, custom paint, lights and boost effects.</p><p>Model 3 by Ameer Studio, Model S by 3D Hawk, Model X by jokergamer, Roadster by metarex.4d and Semi by Oleksii Rozumnyi. Adapted from CC BY 4.0 models via CyberUI. Cybertruck by CyberUI contributors under the MIT licence. The Cybercab is an original interpretation.</p><p>Built with Three.js. Barlow typefaces by Jeremy Tribby. Independent project, unaffiliated with Tesla. <a target="_blank" rel="noopener" href="' +
         noticesUrl +
         '">Asset licences</a></p>' +
         action('back', 'Back', 'back')
@@ -244,6 +271,7 @@ function setScreen(s: Screen) {
   if (s === 'controls') ui.querySelector('.panel')!.scrollTop = 0
 }
 function start(mode: Mode, ids: string[]) {
+  highlight = undefined
   game = new Session(mode)
   for (const id of ids) game.join(id)
   accumulator = 0
@@ -276,12 +304,10 @@ function command(which: string, id = '') {
     garage = new Garage(game?.drivers.find((p) => p.device === owner)?.car.id ?? 0)
     setScreen('garage')
   }
-  if (garage && which.startsWith('seat')) {
-    garage.seat = Number(which.slice(-1))
-    setScreen('garage')
-  }
-  if (garage && which.startsWith('paint')) {
-    garage.draft[garage.seat] = Number(which.slice(-1))
+  if (which === 'skip' && highlight) return resumePlay()
+  if (garage && /^(seat|paint|model|effect|preview)/.test(which)) {
+    garage.change(which)
+    if (garage.previewAge === 0) explosion(garage.effect, 0.6)
     setScreen('garage')
   }
   if (which === 'apply' || which === 'cancel') {
@@ -329,14 +355,15 @@ function command(which: string, id = '') {
 }
 ui.addEventListener('pointermove', (e) => {
   if (garage && e.buttons === 1) garage.angle += e.movementX * 0.013
+  // Replacing a menu fires pointerover even for a parked mouse. Only real
+  // pointer motion should take selection away from the controller.
+  if (!e.movementX && !e.movementY) return
+  const target = (e.target as HTMLElement).closest('button')
+  if (target && buttons.includes(target) && buttons[focus] !== target) select(buttons.indexOf(target))
 })
 ui.addEventListener('click', (e) => {
   const target = (e.target as HTMLElement).closest<HTMLElement>('[data-do]')
   if (target) command(target.dataset.do!)
-})
-ui.addEventListener('pointerover', (e) => {
-  const target = (e.target as HTMLElement).closest('button')
-  if (target && buttons.includes(target)) select(buttons.indexOf(target))
 })
 window.addEventListener('keydown', unlock)
 window.addEventListener('pointerdown', unlock)
@@ -364,6 +391,9 @@ function readDevices(dt: number) {
         command('cancel')
         return
       }
+      if (d.model) command(d.model === 1 ? 'modelNext' : 'modelPrev')
+      if (d.effect) command(d.effect === 1 ? 'effectNext' : 'effectPrev')
+      if (d.extra) command('preview')
       if (d.nav) command('seat' + ((garage.seat + 4 + d.nav) % 4))
       if (d.side) command('paint' + ((garage.finish + FINISHES.length + d.side) % FINISHES.length))
       if (d.id !== 'keys') garage.angle += d.x * dt * 3
@@ -386,6 +416,17 @@ function readDevices(dt: number) {
         else if (screen === 'controls' || screen === 'credits') command('back')
         else if (screen === 'pause') command('resume')
         else if (d.menu && screen === 'home') command('practice', d.id)
+        return
+      }
+      continue
+    }
+    if (highlight) {
+      if (d.launch || d.extra || d.input.jump) {
+        resumePlay()
+        return
+      }
+      if (d.menu) {
+        command('pause', d.id)
         return
       }
       continue
@@ -476,6 +517,7 @@ function updateHUD(g: Session, views: ReturnType<World['draw']>) {
     set(speed.querySelector('b')!, String(Math.round(p.car.vel.length() * 3.6)))
     set(speed.querySelector('i')!, g.mode === 'practice' ? '∞' : String(Math.round(p.charge * 100)))
     speed.style.setProperty('--charge', String(p.charge))
+    speed.classList.toggle('low', p.charge <= 0.2)
     el.querySelectorAll<HTMLElement>('.tag').forEach((tag, j) => {
       const loc = views[i].tags[j]
       tag.hidden = !loc
@@ -500,24 +542,50 @@ function update(dt: number) {
     if (toastLeft <= 0) toast.textContent = ''
   }
   readDevices(dt)
+  if (garage) garage.previewAge += dt
   if (game && screen === 'game') {
+    if (highlight) {
+      const wasLive = highlight.live
+      const oldAge = highlight.age
+      highlight.time += dt
+      if (!highlight.live && (wasLive || oldAge < 0) && highlight.age >= 0)
+        explosion(highlight.effect, 0.65)
+      if (highlight.done) resumePlay()
+      return
+    }
     const prevGoals = game.goals,
+      prevPickups = game.pickups,
       prevHits = game.hits
     hint -= dt
     accumulator += dt
     while (accumulator + 1e-10 >= 1 / HZ) {
       game.tick(1 / HZ)
       accumulator -= 1 / HZ
+      if (game.goals !== prevGoals && game.goalClip) {
+        const { scorer } = game.goalClip
+        highlight = new Highlight(game.goalClip, scorer?.bot ? scorer.id : effectIds[scorer?.id ?? 0])
+        engine()
+        explosion(highlight.effect)
+        accumulator = 0
+        hud()
+        return
+      }
     }
+    if (prevPickups !== game.pickups) tone(660, 1550, 0.24, 0.15)
     if (prevHits !== game.hits) tone(160, 44, 0.16, 0.22)
-    if (prevGoals !== game.goals) tone(330, 1100, 0.55, 0.16)
     if (game.ended) setScreen('result')
     else engine(game)
   }
 }
 function paint(dt: number) {
-  const views = world.draw(garage ? undefined : game, dt, quality, garage)
-  if (game && screen === 'game') updateHUD(game, views)
+  const views = world.draw(garage ? undefined : game, dt, quality, garage, garage ? undefined : highlight)
+  if (game && screen === 'game') {
+    if (highlight) {
+      const reel = ui.querySelector<HTMLElement>('.reel')!
+      reel.classList.toggle('live', highlight.live)
+      reel.style.setProperty('--progress', String(highlight.progress))
+    } else updateHUD(game, views)
+  }
 }
 function frame(time: number) {
   const ms = lastTime ? time - lastTime : 16.67
@@ -555,6 +623,18 @@ async function boot() {
         state: () => ({
           screen,
           garage: garage?.draft,
+          models: garage?.models ?? modelIds,
+          effects: garage?.effects ?? effectIds,
+          vehicles: VEHICLES.map((v) => v.name),
+          pads: game?.fuel.times,
+          pickups: game?.pickups,
+          replay: highlight && {
+            live: highlight.live,
+            age: highlight.age,
+            effect: highlight.effect,
+            scorer: highlight.clip.scorer?.id,
+            ball: highlight.frame.ball.pos.toArray(),
+          },
           mode: game?.mode,
           scores: game?.scores,
           waiting: game?.waiting,

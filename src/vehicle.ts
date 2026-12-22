@@ -4,7 +4,18 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { vehicleUrl } from './assets'
 
 let loading: Promise<void> | undefined
-let template: THREE.Group
+let templates: THREE.Group[]
+export const VEHICLES = [
+  { name: 'Tesla Model Y Performance', subtitle: 'Juniper / 2026', file: 'juniper' },
+  { name: 'Tesla Model 3', subtitle: 'Sedan / 2018', file: 'model3' },
+  { name: 'Tesla Model S', subtitle: 'Plaid / 2021', file: 'models' },
+  { name: 'Tesla Model X', subtitle: 'Falcon Wing / SUV', file: 'modelx' },
+  { name: 'Tesla Cybertruck', subtitle: 'Electric pickup', file: 'cybertruck' },
+  { name: 'Tesla Roadster', subtitle: 'Concept / 2020', file: 'roadster' },
+  { name: 'Tesla Cybercab', subtitle: 'Original concept study', file: 'cybercab' },
+  { name: 'Tesla Semi', subtitle: 'Electric tractor', file: 'semi' },
+] as const
+
 // Showroom swatch values. Solar Gold is the fourth player's extra team colour.
 export const FINISHES = [
   { name: 'Pearl White Multi-Coat', hex: '#fcfbf7', metalness: 0.03, roughness: 0.36 },
@@ -19,10 +30,9 @@ export const FINISHES = [
 export function loadVehicle(): Promise<void> {
   if (!loading) {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-    loading = loader
-      .loadAsync(vehicleUrl)
-      .then(({ scene }) => {
-        template = scene
+    loading = Promise.all(VEHICLES.map(({ file }) => loader.loadAsync(vehicleUrl(file))))
+      .then((models) => {
+        templates = models.map(({ scene }) => scene)
       })
       .catch((error) => {
         loading = undefined
@@ -171,9 +181,8 @@ function nameplate() {
 }
 
 export function createVehicle(index: number) {
-  if (!template) throw new Error('Call loadVehicle() before creating a vehicle')
+  if (!templates) throw new Error('Call loadVehicle() before creating a vehicle')
   const root = new THREE.Group()
-  const model = template.clone()
   const bar = new THREE.MeshStandardMaterial({
     color: 0x43131d,
     metalness: 0.34,
@@ -192,35 +201,55 @@ export function createVehicle(index: number) {
     tail,
     lightbar: bar,
   }
-  // Both detail levels reference the same paint. Swap their material pointers
-  // without mutating the shared finish on another player's car.
-  const panels: THREE.Mesh[] = []
-  model.traverse((part) => {
-    if (!(part instanceof THREE.Mesh)) return
-    if (part.material.name === 'body') panels.push(part)
-    else part.material = materials[part.material.name]
-  })
-  function setFinish(index: number) {
-    const material = paint[index] ?? paint[0]
-    for (const panel of panels) panel.material = material
+  // Share geometry across players. Only the selected car joins the scene,
+  // and a return visit reuses the local wheel pivots and paint assignments.
+  function prepare(modelIndex: number) {
+    const model = templates[modelIndex].clone()
+    const panels: THREE.Mesh[] = []
+    const hubs: THREE.Object3D[] = []
+    model.traverse((part) => {
+      if (/^(Front|Middle|Rear)[LR]$/.test(part.name)) hubs.push(part)
+      if (!(part instanceof THREE.Mesh)) return
+      if (part.material.name === 'body') panels.push(part)
+      else part.material = materials[part.material.name]
+    })
+    const near = model.getObjectByName('near')!
+    if (modelIndex === 0) near.add(nameplate())
+    const lod = new THREE.LOD()
+    lod.addLevel(near, 0)
+    lod.addLevel(model.getObjectByName('far')!, 22)
+    return { lod, panels, hubs }
   }
-  setFinish(index === 3 ? 6 : index)
-  const hubs = ['FrontL', 'FrontR', 'RearL', 'RearR'].map((name) => model.getObjectByName(name)!)
-  model.getObjectByName('near')!.add(nameplate())
-  const lod = new THREE.LOD()
-  lod.addLevel(model.getObjectByName('near')!, 0)
-  lod.addLevel(model.getObjectByName('far')!, 22)
-  root.add(lod)
+
+  const cache: ReturnType<typeof prepare>[] = []
+  let active: ReturnType<typeof prepare>
+  let selected = -1
+  let finish = index === 3 ? 6 : index
+  function setFinish(index: number) {
+    finish = index
+    for (const panel of active.panels) panel.material = paint[index] ?? paint[0]
+  }
+  function setModel(index: number) {
+    if (!templates[index]) index = 0
+    if (selected === index) return
+    if (active) root.remove(active.lod)
+    selected = index
+    active = cache[index] ??= prepare(index)
+    root.add(active.lod)
+    setFinish(finish)
+  }
+  setModel(0)
   const updateBoost = makeBoost(root)
   let spin = 0
   let yaw = 0
   return {
     root,
     setFinish,
+    setModel,
     update(dt: number, speed: number, steer: number, boost: boolean, brake: boolean) {
       spin = (spin - (speed * dt) / 0.3685) % (2 * Math.PI)
       yaw = THREE.MathUtils.damp(yaw, (-steer * 0.45) / (1 + Math.abs(speed) * 0.028), 19, dt)
-      hubs.forEach((hub, i) => hub.rotation.set(spin, i < 2 ? yaw : 0, 0, 'YXZ'))
+      for (const hub of active.hubs) hub.rotation.set(spin, hub.name.startsWith('Front') ? yaw : 0, 0, 'YXZ')
       bar.emissiveIntensity = brake ? 0.94 : 0.075
       tail.emissiveIntensity = brake ? 4.5 : 2.2
       updateBoost(dt, boost)

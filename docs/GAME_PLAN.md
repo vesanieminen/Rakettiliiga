@@ -1,10 +1,10 @@
 # Rakettiliiga | Game plan
 
-**v0.2 · Desktop browser · One to four local players · Noncommercial**
+**v0.3 · Desktop browser · One to four local players · Noncommercial**
 
-Take a Tesla Model Y Performance onto Satama, a waterfront court at sunset. Launch a ball, jump level, pitch the nose up and boost into a volley. Carry the run up the wall and across the ceiling, then jump back into play.
+Pick a car, paint and goal effect in the Garage. At Satama, a waterfront court at sunset, lob the ball, jump level, pitch the nose up and boost into a volley. Watch the finish in slow motion.
 
-[Play now](https://vesanieminen.github.io/Rakettiliiga/) · [Offline HTML](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html) · [Controls](#2-controls-and-garage) · [Arena and physics](#3-satama-and-the-simulation) · [Playtest](#4-playtest-v02) · [Roadmap](#5-after-the-first-playtest) · [Scale comparison](#7-how-the-prototype-compares-with-rocket-league)
+[Play now](https://vesanieminen.github.io/Rakettiliiga/) · [Offline HTML](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html) · [Controls](#2-controls-and-garage) · [Arena and physics](#3-satama-and-the-simulation) · [Playtest](#4-playtest-v03) · [Roadmap](#5-after-the-first-playtest) · [Scale comparison](#7-how-the-prototype-compares-with-rocket-league)
 
 ![An airborne white Model Y lining up a volley over a dark teal court at sunset](satama-concept.png)
 
@@ -12,7 +12,7 @@ Take a Tesla Model Y Performance onto Satama, a waterfront court at sunset. Laun
 
 ## 1. Play together
 
-**Free play** starts immediately with one to four local players, one shared ball and unlimited boost. There is no clock or opposing bot. A goal returns the ball to midfield while the cars keep moving. Reset your own car independently, reset the shared ball, or launch a repeatable lob for a teammate.
+**Free play** starts immediately with one to four local players, one shared ball and unlimited boost. There is no clock or opposing bot. After a goal, the ball returns to midfield. Reset your own car independently, reset the shared ball, or launch a repeatable lob for a teammate.
 
 **Play match** offers three ways to compete on one computer.
 
@@ -25,6 +25,8 @@ Take a Tesla Model Y Performance onto Satama, a waterfront court at sunset. Laun
 Mint attacks the coral goal and Coral attacks the mint goal. Humans play Mint in both bot modes. The [bots](../src/bots.ts) predict rebounds and jump for low volleys. In pairs, one attacks while the other covers the route back to goal.
 
 The whole ball must cross the line inside the frame to score. A three-second countdown precedes each kickoff. A tie after three minutes goes to sudden death. Select **Rematch** to play again.
+
+**Goal replays.** A 1.2-second celebration leads into a replay of up to three seconds of play at 0.8× speed. Everyone shares a camera showing the finish, last touch and ball speed. The [recorder](../src/replay.ts) saves the cars, ball and pad timers at 120 Hz. Playback uses those snapshots while the match clock and fuel use pause.
 
 Press Cross / A on another controller or Enter on an unused keyboard to join. Hold Create / View or Backspace for 0.8 seconds or choose **Leave** from pause. Disconnecting frees a seat. When the last person leaves, the main menu returns.
 
@@ -47,39 +49,59 @@ Use a controller with a standard browser mapping. The keyboard can occupy one of
 | Free play lob / reset car / reset ball | D-pad up / down / left | D-pad up / down / left | T / R / F |
 | Join / pause | Cross / Options | A / Menu | Enter / Esc |
 | Leave | Hold Create | Hold View | Hold Backspace |
+| Skip goal replay | Cross or Square | A or X | Space, Enter or X |
 
 **Jump timing.** Centre the stick, press Jump, then pull back to raise the nose. Pulling back *before* pressing Jump produces a backflip. For a level keyboard launch, release all four movement keys before pressing Space. The stick has a 15% dead zone on each axis. A combined deflection of 50% or more at takeoff selects a flip relative to the car, including diagonals. Holding Jump does not extend the jump or trigger another on landing.
 
 **Camera.** Move the right stick horizontally to orbit the car through 360° and vertically to change elevation. This temporarily overrides chase or ball tracking and leaves steering and flight controls unchanged. Release the stick to ease back. The camera follows the driving surface around the walls and ceiling and stays clear of the glass.
 
-**Garage.** From the main menu or pause screen, choose P1–P4 with D-pad up/down and cycle through finishes with left/right. Rotate the preview with the right stick or drag with the mouse. Cross / A applies the choices and Circle / B cancels. Paint is stored for each player in this browser when local storage is available. The [six Showroom finishes](https://github.com/vesanieminen/showroom/blob/ce9c1e592cd92ff33707f83f1667e4ba9a0064ec/vehicles/tesla/model-y/index.js) are Pearl White Multi-Coat, Ultra Red, Deep Blue, Quicksilver, Stealth Grey and Solid Black. Solar Gold is an additional player colour. Team indicators identify each side independently of paint.
+### Garage
+
+Open the Garage from the main menu or pause screen. Rotate the car with the right stick or drag with the mouse. Choose **Apply** to save each player’s choices in this browser when local storage is available. Team labels identify each side independently of paint.
+
+| Action | PlayStation | Xbox | Keyboard |
+| --- | --- | --- | --- |
+| Select P1–P4 | D-pad up / down | D-pad up / down | ↑ / ↓ |
+| Change finish | D-pad left / right | D-pad left / right | ← / → |
+| Change car | L1 / R1 | LB / RB | Q / E |
+| Change goal effect | L2 / R2 | LT / RT | A / D |
+| Preview effect | Square | X | X |
+| Apply / cancel | Cross / Circle | A / B | Enter / Esc |
+
+The [fleet](../ASSETS.md) includes the Tesla Model Y Performance, Model 3, Model S, Model X, Cybertruck, Roadster, Cybercab and Semi. All eight use the same handling and collision shape. Each offers the six Showroom finishes plus Solar Gold.
+
+**Fireworks** sends golden sparks and smaller bursts over the goal. **Aurora** unfurls green, blue and violet curtains. **Supernova** wraps a bright core in spinning rings. **Confetti** showers the goal with foil and ribbons.
 
 ## 3. Satama and the simulation
 
 Curved timber ribs and recessed lights line the court. The glass enclosure keeps the sunset, sailboats and distant islands in view. A curved seam shows the ball’s spin, and a ring on the floor marks the spot below it.
 
-| Element | v0.2 | Gameplay |
+| Element | v0.3 | Gameplay |
 | --- | --- | --- |
 | Court | 128 × 80 m, 28 m ceiling | The floor, four walls and ceiling flow into one continuous driving surface through 7.5 m bends. |
 | Goals | 24 m wide, 8 m high, 8 m deep | The ball can roll through either opening. Cars follow the glass over it. |
 | Ball | 3.6 m diameter | About three quarters of a Model Y length. Off-centre hits change its direction and spin. |
 | Juniper | 4.79 m long | Separate wheel pivots, brake lights, twin boost trails and a simpler mesh at distance. |
 
-The [Showroom preset](https://github.com/vesanieminen/showroom/blob/ce9c1e592cd92ff33707f83f1667e4ba9a0064ec/vehicles/tesla/model-y/index.js#L68) provides the car’s length. The remaining dimensions are original playtest choices. At steady speed a 64 m run from midfield to goal takes about 2.9 seconds on throttle or 1.8 seconds at maximum boost.
+The [Showroom preset](https://github.com/vesanieminen/showroom/blob/ce9c1e592cd92ff33707f83f1667e4ba9a0064ec/vehicles/tesla/model-y/index.js#L68) provides the Model Y length used in the comparison below. The arena dimensions are original playtest choices. At steady speed a 64 m run from midfield to goal takes about 2.3 seconds on throttle or 1.8 seconds at maximum boost.
+
+### Boost pads
+
+Matches and warm-ups use six [shared pads](../src/fuel.ts), two at midfield and two near each end. A full tank gives three seconds of continuous boost. Drive within 2.4 m of an active pad on the floor to refill. A full car leaves the pad available. If two eligible cars arrive together, the closer one gets it. The lightning bolt disappears and the ring fills over eight seconds. Kickoff restores all pads and tanks. Free play always has unlimited boost.
 
 ### Driving and flight
 
 The [physics module](../src/physics.ts) runs at 120 fixed steps per second. It calculates the distance and inward direction to a rounded box enclosing the arena. As the wheels follow a bend, the simulation turns the car and its momentum together. A vertical wall needs 8 m/s (29 km/h) and the ceiling needs 15 m/s (54 km/h). The threshold changes continuously through the banks. Jump while the tyres still grip to launch in the direction the roof points. If you slow down too much, the car loses grip and falls under gravity.
 
-- **Drive.** On level ground, speed tops out at 22 m/s on forward throttle, 13 m/s in reverse and 36 m/s with boost. Boost also applies forward throttle. Gravity slows a climb and speeds up a descent. While the tyres grip, the car follows its front-to-back axis without sliding sideways.
-- **Turn.** Hold L1 / LB / Q to raise the base turn rate from 4.1 to 6.1 rad/s. Steering builds from zero at rest to full response at 2.5 m/s, then eases as speed increases. At 22 m/s and full steering, this tightens the turning radius from about 7.8 m to 5.3 m.
+- **Drive.** On level ground, speed tops out at 28 m/s on forward throttle, 13 m/s in reverse and 36 m/s with boost. Boost also applies forward throttle. Gravity slows a climb and speeds up a descent. While the tyres grip, the car follows its front-to-back axis without sliding sideways.
+- **Turn.** Hold L1 / LB / Q to raise the base turn rate from 3.28 to 4.88 rad/s. Steering builds from zero at rest to full response at 2.5 m/s, then eases as speed increases. At 28 m/s and full steering, this tightens the turning radius from about 13.6 m to 9.1 m.
 - **Launch.** A level jump adds 9.6 m/s away from the surface. A flip uses 12 m/s of lift and adds 7 m/s in the selected direction, limiting forward and lateral speed as needed to preserve clearance at the speed cap. Rotation starts 0.16 s after launch and takes 0.6 s. Contact with the enclosure, ball or another car can interrupt it.
-- **Fly.** Boost adds 32 m/s² along the nose against 18 m/s² of downward gravity. Release it to coast. Poor landings roll back onto the tyres. A full match charge lasts three seconds. Stay on a driving surface with boost released for half a second to start recharging. A full refill takes four seconds.
+- **Fly.** Boost adds 32 m/s² along the nose against 18 m/s² of downward gravity. Release it to coast. Poor landings roll back onto the tyres.
 - **Contact.** An oriented rounded box follows the chassis for ball hits. A pair of lengthwise capsules handles two-car contact. The ball loses speed to drag, caps at 60 m/s and keeps 67% of incoming speed perpendicular to a fixed surface on hard rebounds. Very soft contacts settle. The goal check counts each complete crossing once.
 
-The fixed-step simulation gives a level jump about 2.52 m of rise and 1.06 s aloft. From 22 m/s on level ground, releasing the throttle stops the car in 1.00 s over 10.91 m. Full braking takes 0.35 s and 3.69 m.
+The fixed-step simulation gives a level jump about 2.52 m of rise and 1.06 s aloft. From 28 m/s on level ground, releasing the throttle stops the car in 1.28 s over 17.70 m. Full braking takes 0.44 s and 6.01 m.
 
-## 4. Playtest v0.2
+## 4. Playtest v0.3
 
 ### Quick browser loop
 
@@ -94,8 +116,10 @@ Use Node 24 and run `npm ci` once from the repository root. Start a live build w
 | Orbit while driving and in flight | Check that the right stick moves only your camera. Release it near a wall with ball tracking on. |
 | Join, leave and rejoin during a rally | Check the layout at each player count, separate views, shared ball and unaffected controls for remaining players. |
 | Start Solo vs bot, then join and leave mid-rally | Check that 1v1 becomes 2v2 and returns to 1v1. Watch for a continuous ball path and clock, with a split screen only for the two humans. |
-| Start Co-op vs bots and Local versus | Verify the wait for a teammate or rival. Check boost recharge, goals, countdowns, overtime and rematch. Try a controller disconnect. |
-| Change each player’s paint | Verify apply, cancel and saved selections when reopening the Garage. |
+| Start Co-op vs bots and Local versus | Verify the wait for a teammate or rival. Check countdowns, overtime and rematch. Try a controller disconnect. |
+| Empty a tank and drive through a lightning bolt | Check that only one car gets a refill, the pad returns after eight seconds and the next kickoff restores every pad. |
+| Change cars, paint and effects for two players | Preview each effect. Check apply, cancel and saved choices after reopening the Garage. |
+| Score twice | Watch the first replay through and skip the second. Verify the last touch, ball path and single point per goal. |
 
 ### Automated checks
 
@@ -113,7 +137,7 @@ First review the controller feel, aerial timing, visibility and four-player perf
 | Louhos | Terraced granite quarry at midday | Preserve readable shadows and clear lines in strong sunlight. |
 | Talvipuutarha | Glass-roofed botanical garden during a rainstorm | Keep reflections and foliage clear of the shooting lane. |
 
-Review bot positioning and passing lanes before adding difficulty settings. Additional vehicles and online matches remain possible extensions. Online play would need networking services beyond the static site.
+Review bot positioning and passing lanes before adding difficulty settings. Online matches remain a possible extension and would need networking services beyond the static site.
 
 ## 6. Build and credits
 
@@ -159,7 +183,7 @@ The table gives reported values, a mathematical comparison at the same **car-len
 
 | Quantity | Rocket League | By car length, same time | Satama |
 | --- | ---: | ---: | ---: |
-| Speed on throttle alone | 14.10 m/s | 56.0 m/s | 22 m/s |
+| Speed on throttle alone | 14.10 m/s | 56.0 m/s | 28 m/s |
 | Maximum car speed | 23 m/s | 91.4 m/s | 36 m/s |
 | Deceleration with throttle released | 5.25 m/s² | 20.9 m/s² | 22 m/s² |
 | Deceleration under full braking | 35 m/s² | 139.1 m/s² | 64 m/s² |
@@ -178,7 +202,7 @@ The [RLBot jump model](https://wiki.rlbot.org/v5/botmaking/jumping-physics/) add
 
 Using [documented boost and gravity](https://wiki.rlbot.org/v5/botmaking/useful-game-values/#physics), forward acceleration divided by gravity is 1.63 in boosted flight versus 1.78 in Satama. The [10.58 m/s² figure](https://github.com/ZealanL/RocketSim/blob/c2baacb8f4b441dd8505e63c2aeb5a1679b60b02/src/RLConst.h#L52-L60) already includes [forward air throttle](https://github.com/RuairiOF/rl-physics/blob/771594d956761cbe27a338e2b6922e52c5f81a8c/docs/findings.md#L62-L70) in this comparison. With the jump impulse spent, the pitch needed to balance gravity is about 38° versus 34° in Satama. At 45° the Model Y gains vertical speed more quickly, but the higher gravity also cuts the correction window after releasing boost. The calculation ignores the speed cap.
 
-[Ground measurements](https://www.smish.dev/rocket_league/ground_control/) supply the reference braking and coasting values. In Satama, full throttle starts at 32 m/s² and falls towards 16 m/s² as the car approaches 22 m/s. Rocket League uses boost pickups. Satama recharges on any driving surface. [Ball measurements](https://www.smish.dev/rocket_league/ball_simulation_1/) describe the fraction of incoming normal speed retained on a bounce, which differs from the fraction of height recovered.
+[Ground measurements](https://www.smish.dev/rocket_league/ground_control/) supply the reference braking and coasting values. In Satama, forward acceleration at full throttle starts at 40 m/s² and falls towards 20 m/s² as the car approaches 28 m/s. Both games use boost pickups. [Ball measurements](https://www.smish.dev/rocket_league/ball_simulation_1/) describe the fraction of incoming normal speed retained on a bounce, which differs from the fraction of height recovered.
 
 ### What to test first
 

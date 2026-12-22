@@ -1,0 +1,94 @@
+import { Vector3 } from 'three'
+import type { Ball, Input } from './physics'
+import type { Driver } from './session'
+
+const nose = new Vector3(0, 0, -1)
+
+function capture(drivers: Driver[], inputs: Input[], ball: Ball, pads: number[]) {
+  return {
+    ball: { pos: ball.pos.clone(), q: ball.q.clone() },
+    pads: pads.slice(),
+    cars: drivers.map(({ car, bot, team }, i) => ({
+      id: car.id,
+      bot,
+      team,
+      pos: car.pos.clone(),
+      q: car.q.clone(),
+      speed: car.vel.dot(nose.clone().applyQuaternion(car.q)),
+      steer: inputs[i].steer,
+      brake: inputs[i].brake > 0.1,
+      boost: inputs[i].boost,
+    })),
+  }
+}
+type Frame = ReturnType<typeof capture>
+export type GoalClip = {
+  frames: Frame[]
+  hz: number
+  side: number
+  speed: number
+  scorer?: Frame['cars'][number]
+}
+
+// Capture one pose per physics tick. The queue is bounded even in endless practice.
+// Playback reads plain snapshots, never a second simulation of player or bot inputs.
+export class GoalRecorder {
+  private frames: Frame[] = []
+  private head = 0
+  constructor(private hz: number) {}
+  reset() {
+    this.frames = []
+    this.head = 0
+  }
+  record(
+    drivers: Driver[],
+    inputs: Input[],
+    ball: Ball,
+    pads: number[],
+    goal: number,
+  ): GoalClip | undefined {
+    this.frames[this.head] = capture(drivers, inputs, ball, pads)
+    this.head = (this.head + 1) % (3 * this.hz + 1)
+    if (!goal) return
+    const frames = this.frames.slice(this.head).concat(this.frames.slice(0, this.head))
+    this.reset()
+    let scorer: GoalClip['scorer']
+    for (let i = frames.length - 1; i >= 0 && !scorer; i--)
+      scorer = frames[i].cars.find((c) => c.id === ball.lastTouch)
+    return { frames, hz: this.hz, side: goal, speed: ball.vel.length(), scorer }
+  }
+}
+
+const opening = 1.2
+const rate = 0.8
+const tail = 1.25
+
+export class Highlight {
+  time = 0
+  readonly duration: number
+  constructor(
+    readonly clip: GoalClip,
+    readonly effect: number,
+  ) {
+    this.duration = (clip.frames.length - 1) / clip.hz / rate
+  }
+  get live() {
+    return this.time < opening
+  }
+  get age() {
+    return this.live ? this.time : this.time - opening - this.duration
+  }
+  get progress() {
+    return Math.min(1, Math.max(0, (this.time - opening) / (this.duration + tail)))
+  }
+  get done() {
+    return this.progress >= 1
+  }
+  get final() {
+    return this.clip.frames[this.clip.frames.length - 1]
+  }
+  get frame() {
+    if (this.age >= 0) return this.final
+    return this.clip.frames[Math.floor((this.time - opening) * rate * this.clip.hz)]
+  }
+}

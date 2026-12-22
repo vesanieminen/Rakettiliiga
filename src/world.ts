@@ -1,8 +1,11 @@
 import * as T from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { buildArena } from './arena'
-import { createVehicle, loadVehicle } from './vehicle'
-import { paintIds, type Garage } from './garage'
+import { createVehicle, loadVehicle, VEHICLES } from './vehicle'
+import { Celebration } from './celebration'
+import { Pads } from './pads'
+import type { Highlight } from './replay'
+import { paintIds, modelIds, type Garage } from './garage'
 import { surface } from './physics'
 import type { Driver, Session } from './session'
 import { splitRects, type Rect } from './positions'
@@ -128,7 +131,9 @@ class Chase {
       .applyQuaternion(new T.Quaternion().slerp(this.look, this.targetBlend))
       .applyAxisAngle(up, this.yaw)
     const distance = 9.6 + (1.4 * c.vel.length()) / 36
-    const elevation = 0.32 + this.pitch
+    // Look over the Semi's tall cab as the ball approaches the bumper.
+    const tall = VEHICLES[modelIds[c.id]].file === 'semi'
+    const elevation = (tall ? 0.485 : 0.32) + this.pitch
     cam.position
       .copy(c.pos)
       .addScaledVector(forward, -Math.cos(elevation) * distance)
@@ -154,6 +159,9 @@ class Chase {
 export class World {
   private renderer: T.WebGLRenderer
   private scene = new T.Scene()
+  private celebration = new Celebration(this.scene)
+  private pads = new Pads(this.scene)
+  private broadcast = new T.PerspectiveCamera(48, 1, 0.12, 700)
   private hero = new T.PerspectiveCamera(40, 1, 0.08, 700)
   private ball = new T.Mesh(
     new T.SphereGeometry(1.8, 56, 36),
@@ -199,7 +207,36 @@ export class World {
       this.scene.add(m.root, s)
     }
   }
-  draw(game: Session | undefined, dt: number, quality: number, garage?: Garage) {
+  // The replay uses one shared broadcast view even in a four-player match.
+  private broadcastView(w: number, h: number, highlight?: Highlight) {
+    const cam = this.broadcast,
+      side = highlight?.clip.side ?? -1
+    const age = highlight?.age ?? 0
+    const end = highlight?.final.ball.pos ?? new V(0, 3, -65.8)
+    const target = new V(end.x * 0.52, 5.4, side * 63)
+    const orbit = highlight?.live ? 6 - age * 4 : -5 - Math.max(0, age) * 2
+    cam.position.set(end.x * 0.5 + orbit, 6.6, side * (highlight ? 36 : 28))
+    if (highlight && age < 0) {
+      const aim = highlight.frame.ball.pos
+      // Settle into a wider view before the shot crosses the line.
+      const chase = T.MathUtils.smoothstep(-age, 0, 1.3)
+      // Frame the attacking car as well as the ball during the last touch.
+      const scorer = highlight.frame.cars.find((car) => car.id === highlight.clip.scorer?.id)
+      const focus = aim.clone()
+      if (scorer) focus.add(scorer.pos.clone().sub(aim).multiplyScalar(0.35).clampLength(0, 4))
+      target.lerp(focus, chase)
+      cam.position.lerp(focus.clone().add(new V(-12, 6, -14 * side)), chase)
+      const clip = surface(cam.position)
+      if (clip.distance < 1) cam.position.addScaledVector(clip.normal, 1 - clip.distance)
+    }
+    cam.lookAt(target)
+    cam.fov = clamp(75 / (w / h), 48, 96)
+    const narrow = w / h < 1.12
+    cam.setViewOffset(w, h, highlight || narrow ? 0 : -w * 0.18, !highlight && narrow ? h * 0.2 : 0, w, h)
+    cam.updateProjectionMatrix()
+    return cam
+  }
+  draw(game: Session | undefined, dt: number, quality: number, garage?: Garage, highlight?: Highlight) {
     this.elapsed += dt
     const renderer = this.renderer
     const w = innerWidth,
@@ -214,20 +251,28 @@ export class World {
     }
     const demo = !game
     const ball = this.ball
+    const frame = highlight?.frame
+    const preview = garage && garage.previewAge < 1.7
+    this.pads.update(frame?.pads ?? game?.fuel.times, this.elapsed)
+    if (preview) this.celebration.update(garage.effect, new V(0, 3, -65.8), garage.previewAge)
+    else if (highlight) this.celebration.update(highlight.effect, highlight.final.ball.pos, highlight.age)
+    else this.celebration.hide()
     if (game) {
-      ball.position.copy(game.ball.pos)
-      ball.quaternion.copy(game.ball.q)
+      const current = frame?.ball ?? game.ball
+      ball.position.copy(current.pos)
+      ball.quaternion.copy(current.q)
     } else {
       ball.position.set(13.65, 2.26 + 0.1 * Math.sin(this.elapsed * 0.9), 6.8)
       ball.rotation.set(0.15, 0.06 * this.elapsed, -0.6)
     }
-    this.ball.visible = this.ballShadow.visible = !garage && !(demo && w / h < 1.12)
+    this.ball.visible = this.ballShadow.visible =
+      !garage && (!highlight || highlight.age < 0) && !(demo && w / h < 1.12)
     this.ballShadow.position.copy(ball.position)
     this.ballShadow.position.y = 0.027
     this.ballShadow.material.opacity = clamp(1.15 - ball.position.y * 0.09, 0.24, 0.98)
     this.ring.position.copy(this.ballShadow.position)
     this.ring.position.y = 0.039
-    this.ring.visible = !demo
+    this.ring.visible = !demo && this.ball.visible
     const humans = game?.humans ?? []
     // Reserve both human finishes up front, so the first bot keeps its paint when a friend joins.
     const botPaint = game?.againstBots
@@ -236,11 +281,24 @@ export class World {
     for (let i = 0; i < 4; i++) {
       const view = this.models[i],
         shade = this.shadows[i],
-        p = game?.drivers.find((p) => p.car.id === i)
-      view.root.visible = shade.visible = demo ? i === 0 : !!p
+        p = game?.drivers.find((p) => p.car.id === i),
+        snapshot = frame?.cars.find((c) => c.id === i)
+      view.root.visible = shade.visible = demo ? i === 0 && !preview : frame ? !!snapshot : !!p
       if (!view.root.visible) continue
-      view.setFinish(garage ? garage.finish : p?.bot ? botPaint[i - 2] : paintIds[i])
-      if (p) {
+      const bot = snapshot?.bot ?? p?.bot
+      view.setModel(garage ? garage.model : bot ? (i === 2 ? 2 : 4) : modelIds[i])
+      view.setFinish(garage ? garage.finish : bot ? botPaint[i - 2] : paintIds[i])
+      if (snapshot) {
+        view.root.position.copy(snapshot.pos)
+        view.root.quaternion.copy(snapshot.q)
+        view.update(
+          highlight!.age >= 0 ? 0 : dt * 0.8,
+          snapshot.speed,
+          snapshot.steer,
+          snapshot.boost,
+          snapshot.brake,
+        )
+      } else if (p) {
         const c = p.car
         view.root.position.copy(c.pos)
         view.root.quaternion.copy(c.q)
@@ -266,6 +324,11 @@ export class World {
     }
     renderer.setScissorTest(false)
     renderer.clear()
+    if (preview || highlight) {
+      renderer.setViewport(0, 0, w, h)
+      renderer.render(this.scene, this.broadcastView(w, h, highlight))
+      return []
+    }
     if (!game) {
       const cam = this.hero,
         aspect = w / h
@@ -277,7 +340,7 @@ export class World {
         w,
         h,
         -w * (narrow ? 0.02 : 0.18),
-        -h * (narrow ? (garage ? -0.085 : -0.013) : 0.066),
+        -h * (narrow ? (garage ? -0.21 : -0.013) : 0.066),
         w,
         h,
       )
@@ -302,10 +365,10 @@ export class World {
       // Project each other driver's tag using this specific viewport's camera.
       const tags = game.drivers
         .filter((d) => d !== p)
-        .map(({ car }) => {
+        .map(({ car, bot }) => {
           const anchor = car.pos.clone().applyMatrix4(camera.matrixWorldInverse)
           if (anchor.z >= -2) return null
-          anchor.y += 1.75
+          anchor.y += VEHICLES[modelIds[car.id]].file === 'semi' && !bot ? 2.85 : 1.75
           anchor.applyMatrix4(camera.projectionMatrix)
           if (Math.abs(anchor.x) > 0.95 || Math.abs(anchor.y) > 0.94) return null
           // Keep the opponent visible at kickoff, above the ball instead of behind it.

@@ -341,16 +341,9 @@ test('practice shortcuts have no effect during a match', () => {
   assert.deepEqual(structuredClone(game), before)
 })
 
-test('boost runs out after three seconds and recharges only after a grounded delay', () => {
+test('boost lasts three seconds and stays empty until a pad is collected', () => {
   const { game, mint, coral } = liveMatch()
-  function waitForLanding() {
-    const charge = mint.charge
-    assert.equal(mint.car.grounded, false)
-    for (let i = 0; i < 4 * HZ && !mint.car.grounded; i++) advance(game, 1)
-    assert.ok(mint.car.grounded)
-    assert.equal(mint.charge, charge)
-  }
-  mint.car.pos.x = 24
+  mint.car.pos.x = 10
   mint.controls.boost = true
   advance(game, 3 * HZ)
   assert.equal(mint.charge, 0)
@@ -359,20 +352,29 @@ test('boost runs out after three seconds and recharges only after a grounded del
   assert.equal(mint.charge, 0)
   assert.ok(mint.car.vel.length() < 36)
   mint.controls.boost = false
-  // The climb ends in a fall when the tyres lose grip on the upper bank.
-  waitForLanding()
-  advance(game, HZ / 2)
+  advance(game, 7 * HZ)
   assert.equal(mint.charge, 0)
-  advance(game, 2 * HZ)
-  near(mint.charge, 0.5)
-  mint.controls.jump = true
-  advance(game, 1)
-  const launch = mint.charge
-  waitForLanding()
+  game.position(mint)
+  mint.charge = 0
+  mint.car.pos.set(18, 0.83, 43)
+  mint.controls.throttle = 1
   advance(game, HZ / 2)
-  assert.equal(mint.charge, launch)
-  advance(game, 2 * HZ)
-  near(mint.charge, 1)
+  assert.equal(mint.charge, 1)
+  assert.equal(game.pickups, 1)
+  assert.ok(game.fuel.times[5] > 7)
+  score(game, 1)
+  assert.ok(game.fuel.times.every((t) => t === 0))
+})
+
+test('warmup uses match fuel, practice has unlimited boost', () => {
+  for (const mode of ['practice', 'match', 'coop'] as const) {
+    const game = new Session(mode)
+    const driver = join(game, 'pad0')
+    driver.car.pos.x = 10
+    driver.controls.boost = true
+    advance(game, HZ * 5)
+    assert.equal(driver.charge, mode === 'practice' ? 1 : 0)
+  }
 })
 
 test('driving the ball into either home net awards the opponent a point', () => {

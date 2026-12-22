@@ -1,4 +1,5 @@
 import { MathUtils, Vector3 } from 'three'
+import { PADS, type Fuel } from './fuel'
 import { step, type Ball, type Car } from './physics'
 import type { Driver } from './session'
 
@@ -53,7 +54,28 @@ function cost({ car, team }: Driver, ball: Ball) {
   )
 }
 
-function drive(driver: Driver, ball: Ball, striker: boolean, contested: boolean, dt: number) {
+// Pick up charge on the way to the next play. Ignore pads behind the car or
+// far enough off its route to cost more than a short steering correction.
+function nearbyPad(fuel: Fuel, pos: Vector3, forward: Vector3, target: Vector3) {
+  const direct = Math.hypot(target.x - pos.x, target.z - pos.z)
+  let best: (typeof PADS)[number] | undefined
+  let extra = 6
+  for (const [i, pad] of PADS.entries()) {
+    if (fuel.times[i] > 0) continue
+    const dx = pad.x - pos.x,
+      dz = pad.z - pos.z
+    const distance = Math.hypot(dx, dz)
+    if (distance > 15 || dx * forward.x + dz * forward.z < 0.45 * distance) continue
+    const detour = distance + Math.hypot(target.x - pad.x, target.z - pad.z) - direct
+    if (detour < extra) {
+      extra = detour
+      best = pad
+    }
+  }
+  return best
+}
+
+function drive(driver: Driver, ball: Ball, striker: boolean, contested: boolean, dt: number, fuel?: Fuel) {
   const { car, controls: input, charge } = driver
   const brain = state(car)
   const attack = driver.team === 0 ? -1 : 1
@@ -112,6 +134,14 @@ function drive(driver: Driver, ball: Ball, striker: boolean, contested: boolean,
   target.x = clamp(target.x, -34, 34)
   target.z = clamp(target.z, -57, 57)
   target.y = 0.83
+  const defending = ball.pos.z * attack < 0 || contact.z * attack < 0 || ball.vel.z * attack < -10
+  const shotRange = Math.max(18, speed * 0.85 + 3)
+  const imminent = distance < shotRange || ball.pos.distanceTo(pos) < shotRange
+  const pad =
+    fuel && charge < 0.28 && !defending && !imminent && pos.y < 1.5
+      ? nearbyPad(fuel, pos, forward, target)
+      : undefined
+  if (pad) target.set(pad.x, 0.83, pad.z)
   const aim = target.sub(pos)
   const error = Math.atan2(aim.dot(right), aim.dot(forward))
   const turn = Math.abs(error)
@@ -134,12 +164,13 @@ function drive(driver: Driver, ball: Ball, striker: boolean, contested: boolean,
     return
   }
 
-  input.slide = turn > 0.36
-  input.steer = clamp(error * 3.4, -1, 1)
-  const cornerSpeed = turn > 0.95 ? 8 : turn > 0.48 ? 14 : turn > 0.2 ? 23 : 36
-  const limit = shoot ? cornerSpeed : Math.min(cornerSpeed, Math.sqrt(44 * gap))
+  input.slide = turn > 0.3
+  input.steer = clamp(error * 4.1, -1, 1)
+  const cornerSpeed = turn > 0.95 ? 7 : turn > 0.48 ? 12 : turn > 0.2 ? 21 : 36
+  const limit = shoot || pad ? cornerSpeed : Math.min(cornerSpeed, Math.sqrt(44 * gap))
   input.brake = speed > limit + 2 ? 1 : 0
   input.throttle = speed < limit ? 1 : 0
+  if (pad) return
   input.boost =
     striker && charge > 0.04 && turn < 0.14 && pos.y < 1.6 && (shoot || gap > 24) && (behind > 1 || danger)
   if (striker && turn < 0.14 && contact.y > 3.1 && contact.y < 5.7 && pos.y < 1.2 && speed > 7) {
@@ -152,7 +183,7 @@ function drive(driver: Driver, ball: Ball, striker: boolean, contested: boolean,
   }
 }
 
-export function updateBots(drivers: Driver[], ball: Ball, dt: number): void {
+export function updateBots(drivers: Driver[], ball: Ball, dt: number, fuel?: Fuel): void {
   const bots = drivers.filter((driver) => driver.bot)
   const leaders: Driver[] = []
   for (const driver of bots) {
@@ -163,6 +194,6 @@ export function updateBots(drivers: Driver[], ball: Ball, dt: number): void {
     const contested = drivers.some(
       (other) => other.team !== driver.team && other.car.pos.distanceToSquared(ball.pos) < 225,
     )
-    drive(driver, ball, leaders[driver.team] === driver, contested, dt)
+    drive(driver, ball, leaders[driver.team] === driver, contested, dt, fuel)
   }
 }

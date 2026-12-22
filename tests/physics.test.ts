@@ -57,7 +57,7 @@ test('clearance is positive inside and continuous around banked corners', () => 
 
 test('crosses all four walls, ceiling and triple corners smoothly at sustained driving speeds', () => {
   for (const yaw of [0, Math.PI / 2, Math.atan2(32.5, 56.5)]) {
-    for (const speed of [16, 22, 36]) {
+    for (const speed of [16, 28, 36]) {
       const { car, tick } = solo()
       car.pos.set(0, 0.83, 0)
       car.q.setFromAxisAngle(up, yaw)
@@ -108,7 +108,7 @@ test('wall and ceiling grip use different speeds and still allow an intentional 
   for (const pos of flatSurfaces.slice(1)) {
     const normal = surface(pos).normal
     const limit = normal.y < 0 ? 15 : 8
-    for (const speed of [limit - 1, limit + 1, 22]) {
+    for (const speed of [limit - 1, limit + 1, 28]) {
       const { car, tick } = solo()
       car.pos.copy(pos)
       car.q.setFromUnitVectors(up, normal)
@@ -158,7 +158,7 @@ test('low-speed roof impact does not latch regardless of vertical impact speed',
 test('throttle, braking, reverse, nose steering and boost without throttle', () => {
   const { car, tick } = solo()
   for (let i = 0; i < 180; i++) tick({ throttle: 1 })
-  near(car.vel.z, -22)
+  near(car.vel.z, -28)
   for (let i = 0; i < 120; i++) tick({ brake: 1 })
   assert.ok(car.vel.z > 0)
   for (let i = 0; i < 150; i++) tick({ boost: true })
@@ -170,7 +170,7 @@ test('throttle, braking, reverse, nose steering and boost without throttle', () 
 test('full-lock turns stay aligned with the nose in forward, reverse and boost on every surface', () => {
   const corner = new Vector3(32.5, 20.5, 56.5).addScalar(6.67 / Math.sqrt(3))
   for (const pos of [...flatSurfaces, corner]) {
-    for (const speed of pos.y === 0.83 ? [22, -13, 36] : [22, 36]) {
+    for (const speed of pos.y === 0.83 ? [28, -13, 36] : [28, 36]) {
       const { car, ball, tick } = solo()
       ball.pos.set(-22, 1.8, -51)
       car.pos.copy(pos)
@@ -212,21 +212,22 @@ test('L1 tightens a full-speed turn without sliding, losing speed or delaying th
   }
   const normal = quarterTurn(false)
   const sharp = quarterTurn(true)
-  assert.ok(normal < 0.7 && sharp < 0.48 && sharp < normal * 0.7)
+  near(normal, 0.84, dt)
+  near(sharp, 0.57, dt)
 })
 
 test('releasing the trigger stops the car promptly, braking stops it sooner and then reverses', () => {
   for (const brake of [0, 1]) {
     const { car, tick } = solo()
     let ticks = 0
-    while (car.vel.length() < 22 && ticks++ < 120) tick({ throttle: 1 })
-    near(car.vel.length(), 22)
+    while (car.vel.length() < 28 && ticks++ < 120) tick({ throttle: 1 })
+    near(car.vel.length(), 28)
     const start = car.pos.z
     ticks = 0
-    while (car.vel.z < -1e-8 && ticks++ < 130) tick({ brake })
+    while (car.vel.z < -1e-8 && ticks++ < 160) tick({ brake })
     near(car.vel.length(), 0)
-    assert.ok(ticks * dt <= (brake ? 0.36 : 1.01))
-    assert.ok(start - car.pos.z < (brake ? 3.8 : 11))
+    assert.ok(ticks * dt <= (brake ? 0.45 : 1.28))
+    assert.ok(start - car.pos.z < (brake ? 6.1 : 18))
     for (let i = 0; i < 30; i++) tick({ brake })
     if (brake) assert.ok(car.vel.z > 0)
     else near(car.vel.length(), 0)
@@ -314,7 +315,7 @@ test('one press selects all eight car-relative flips at takeoff and clears the f
 })
 
 test('front flips clear flat ground at full speed even if boost stops mid-rotation', () => {
-  for (const speed of [0, 11, 22, 32, 36]) {
+  for (const speed of [0, 11, 28, 32, 36]) {
     for (const boostTicks of [0, 55, 180]) {
       const { car, tick } = solo()
       car.vel.z = -speed
@@ -459,6 +460,36 @@ test('only a whole-ball crossing scores, once, at either end', () => {
     for (let i = 0; i < 60; i++) assert.equal(step([], ball, [], dt), 0)
     assert.ok(ball.vel.z * end < 0)
   }
+})
+
+test('last touch changes on real hit impulses and survives separation, rebounds and the goal', () => {
+  const { car, ball, tick } = solo()
+  assert.equal(ball.lastTouch, null)
+  car.vel.z = -17
+  ball.pos.set(0, 1.8, 19.9)
+  tick()
+  assert.equal(ball.lastTouch, 0)
+  const opponent = spawnCar(3)
+  opponent.pos.set(0, 0.83, -24)
+  opponent.q.setFromAxisAngle(up, Math.PI)
+  ball.pos.set(0, 1.8, -20)
+  ball.vel.set(0, 0, 5)
+  // The overlap is resolved but the ball is already moving away.
+  step([opponent], ball, [control()], dt)
+  assert.equal(ball.lastTouch, 0)
+  opponent.vel.z = 17
+  step([opponent], ball, [control()], dt)
+  assert.equal(ball.lastTouch, 3)
+  ball.pos.set(38.1, 10, 0)
+  ball.vel.set(35, 0, 0)
+  step([], ball, [], dt)
+  assert.ok(ball.vel.x < 0)
+  assert.equal(ball.lastTouch, 3)
+  ball.pos.set(0, 3, 65.7)
+  ball.vel.set(0, 0, 36)
+  assert.equal(step([], ball, [], dt), 1)
+  assert.equal(ball.lastTouch, 3)
+  assert.equal(spawnBall().lastTouch, null)
 })
 
 test('maximum-speed shots rebound from a post or the crossbar', () => {

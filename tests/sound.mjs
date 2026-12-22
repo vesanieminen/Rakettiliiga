@@ -20,8 +20,8 @@ export async function testSound(page) {
         const boost = t >= 2.6 && t < 4.2
         const speed = Math.max(
           0,
-          Math.min(22, (t - 0.4) * 18) +
-            Math.min(14, Math.max(0, (t - 2.6) * 32)) -
+          Math.min(28, (t - 0.4) * 28) +
+            Math.min(8, Math.max(0, (t - 2.6) * 32)) -
             Math.max(0, t - 4.2) * 21,
         )
         voice(

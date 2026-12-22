@@ -47,7 +47,34 @@ await browserRun(
       if (name === 'Ultra Red') await shot('garage')
       await press(15)
     }
+    const names = (await tick()).vehicles
+    assert.deepEqual(names, [
+      'Tesla Model Y Performance',
+      'Tesla Model 3',
+      'Tesla Model S',
+      'Tesla Model X',
+      'Tesla Cybertruck',
+      'Tesla Roadster',
+      'Tesla Cybercab',
+      'Tesla Semi',
+    ])
+    for (const [i, name] of names.entries()) {
+      assert.equal(await page.locator('.vehicle-name').textContent(), name)
+      if (i) await shot('car-' + i)
+      await press(5)
+    }
+    await press(4)
+    assert.equal((await press(5)).models[0], 0)
+    for (const [i, name] of ['Fireworks', 'Aurora', 'Supernova', 'Confetti'].entries()) {
+      assert.equal(await page.locator('.fx-name').textContent(), name)
+      await press(2)
+      await tick(28)
+      await shot('fx-' + i)
+      await press(7)
+    }
+    assert.equal((await press(7)).effects[0], 1)
     await press(13)
+    assert.equal((await press(5)).models[1], 2)
     assert.equal((await press(15)).garage[1], 2)
     await press(0)
     assert.deepEqual(
@@ -55,9 +82,19 @@ await browserRun(
       [0, 2, 2, 6],
     )
     await page.locator('[data-do="garage"]').click()
-    assert.equal((await tick()).garage[1], 2)
+    const saved = await tick()
+    assert.equal(saved.garage[1], 2)
+    assert.deepEqual(saved.models, [0, 2, 2, 3])
+    assert.deepEqual(saved.effects, [1, 1, 2, 3])
+    await press(5)
+    await press(7)
+    await press(1)
+    assert.deepEqual((await tick()).models, saved.models)
+    assert.deepEqual((await tick()).effects, saved.effects)
+    await page.locator('[data-do="garage"]').click()
     await page.locator('[data-do="seat1"]').click()
     await page.locator('[data-do="paint1"]').click()
+    await press(4)
     await press(0)
     assert.deepEqual(
       await page.evaluate(() => JSON.parse(localStorage.getItem('rakettiliiga.colors.v1'))),
@@ -69,11 +106,23 @@ await browserRun(
     await pad(0, [1])
     const drive = await frames(42)
     assert(drive.players[0].speed > 25)
+    assert.equal(await page.locator('.boost i').textContent(), '∞')
     await capture('boost')
     const scored = await tick(94)
     assert.equal(scored.goals, 1)
+    assert.equal(scored.replay.scorer, 0)
+    assert.equal(scored.replay.effect, 1)
+    assert(scored.replay.live)
     await pad(0, [])
-    await tick()
+    await frames(18)
+    await capture('explosion')
+    const replay = await frames(120)
+    assert(!replay.replay.live)
+    assert.notDeepEqual(replay.replay.ball, scored.replay.ball)
+    assert.deepEqual(replay.players, scored.players)
+    await capture('replay')
+    assert(!(await press(0)).replay)
+    assert((await tick()).players[0].attached)
     // Set up the practice lob and fly to meet it, using only gamepad inputs.
     await pad(0, [0, 12])
     const launch = await tick()
@@ -89,8 +138,13 @@ await browserRun(
     await pad(0, [])
     const volley = await tick(150)
     assert.equal(volley.goals, 2)
+    assert(volley.replay)
+    assert(!(await press(2)).replay)
+    console.log('PASS Goals • selected player effect, recorded shot, skip with A and X')
     console.log('PASS Free play • ground goal and aerial goal')
     await press(13)
+    await pad(0, [1], [1, 0, 0, 0])
+    await tick(4)
     await pad(0, [1])
     let driveTime = 0
     let wall
@@ -112,6 +166,8 @@ await browserRun(
     await pad(0, [])
     await tick()
     await press(13)
+    await pad(0, [7], [1, 0, 0, 0])
+    await tick(4)
     await pad(0, [7])
     let roof
     for (let i = 0; i < 80; i++) {
@@ -121,7 +177,7 @@ await browserRun(
     assert(roof.players[0].pos[1] > 27 && roof.players[0].attached)
     await frames(10)
     await pad(0, [])
-    const fall = await frames(72)
+    const fall = await frames(84)
     assert(!fall.players[0].attached && fall.players[0].pos[1] < 23 && fall.players[0].velocity[1] < -10)
     await capture('gravity')
     const landed = await frames(200)
@@ -222,6 +278,13 @@ await browserRun(
     await capture('solo')
     const scoredByBot = await tick(135)
     assert.equal(scoredByBot.scores[1], 1)
+    assert.equal(scoredByBot.replay.scorer, 2)
+    const freeze = await tick(90)
+    assert.equal(freeze.clock, scoredByBot.clock)
+    assert.deepEqual(freeze.scores, scoredByBot.scores)
+    assert.equal(freeze.countdown, 3)
+    const completed = await tick(270)
+    assert(!completed.replay && completed.countdown < 3)
     const addFriend = await press(0, 1)
     assert.equal(addFriend.mode, 'coop')
     assert.equal(addFriend.players.length, 4)
@@ -229,7 +292,7 @@ await browserRun(
     await pad(1, null)
     assert.equal((await tick()).mode, 'solo')
     // Finish three minutes of regulation, confirm a result, and rematch.
-    const end = await tick(60 * 500)
+    const end = await tick(60 * 1200)
     assert.equal(end.screen, 'result')
     assert.equal(end.clock, 0)
     const rematch = await press(0)
@@ -280,6 +343,19 @@ await browserRun(
     await press(13)
     const waiting = await press(0)
     assert.equal(waiting.mode, 'match')
+    assert.equal(waiting.pads.length, 6)
+    await pad(0, [1], [1, 0, 0, 0])
+    await tick(6)
+    await pad(0, [1])
+    const approaching = await frames(96)
+    assert(approaching.players[0].charge < 0.5)
+    await capture('pad')
+    const pickup = await frames(24)
+    assert.equal(pickup.pickups, 1)
+    assert(pickup.players[0].charge > 0.97 && pickup.pads[1] > 7.9)
+    assert.equal(await page.locator('.boost label').textContent(), 'BOOST')
+    await pad(0, [])
+    console.log('PASS Match • drove through a fuel pad, refilled and started cooldown')
     await press(0, 1)
     await pad(0, [1])
     const live = await frames(230)
@@ -301,9 +377,18 @@ await browserRun(
     await shot('compact-garage')
     await press(1)
     await shot('compact')
+    await page.setViewportSize({ width: 1152, height: 648 })
+    await page.locator('[data-do="garage"]').click()
+    await page.keyboard.press('q')
+    assert.equal((await tick()).models[0], 7)
+    await page.keyboard.press('Enter')
+    await tick()
+    assert.equal(await page.locator('.badge strong').textContent(), 'Tesla Semi')
+    await tick() // Release Enter before selecting Free play.
     await page.keyboard.press('Enter')
     const keys = await tick()
     assert.equal(keys.mode, 'practice')
+    await shot('semi')
     await page.keyboard.down('w')
     assert((await tick(40)).players[0].speed > 6)
     console.log('PASS Browser • production subpath, keyboard fallback, no load or WebGL errors')

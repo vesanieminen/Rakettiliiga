@@ -1,5 +1,7 @@
 import { spawnBall, spawnCar, step, type Car, type Input } from './physics'
 import { Vector3 } from 'three'
+import { GoalRecorder, type GoalClip } from './replay'
+import { Fuel } from './fuel'
 import { updateBots } from './bots'
 export const HZ = 120
 export const neutral = (): Input => ({
@@ -24,7 +26,6 @@ export type Driver = {
   car: Car
   team: number
   charge: number
-  cool: number
   tracking: boolean
   controls: Input
   orbitX: number
@@ -46,6 +47,10 @@ export class Session {
   goals = 0
   hits = 0
   lastGoal = 0
+  readonly fuel = new Fuel()
+  private readonly tape = new GoalRecorder(HZ)
+  goalClip?: GoalClip
+  pickups = 0
   constructor(public mode: Mode) {}
   get againstBots() {
     return this.mode === 'solo' || this.mode === 'coop'
@@ -65,7 +70,6 @@ export class Session {
       car: spawnCar(id),
       team,
       charge: 1,
-      cool: 0,
       tracking: false,
       controls: neutral(),
       orbitX: 0,
@@ -124,9 +128,10 @@ export class Session {
     }
     p.controls = neutral()
     p.charge = 1
-    p.cool = 0
   }
   restart() {
+    this.tape.reset()
+    this.fuel.reset()
     this.ball = spawnBall()
     for (const p of this.drivers) this.position(p)
     this.countdown = this.mode !== 'practice' && !this.waiting ? 3 : 0
@@ -134,6 +139,7 @@ export class Session {
   practiceAction(p: Driver, action: 'car' | 'ball' | 'lob') {
     if (this.mode !== 'practice') return
     this.remaining = 0
+    this.tape.reset()
     if (action === 'car') {
       this.position(p)
       return
@@ -155,22 +161,11 @@ export class Session {
       return
     }
     const match = this.mode !== 'practice' && !this.waiting
-    if (match && this.againstBots) updateBots(this.drivers, this.ball, dt)
+    if (match && this.againstBots) updateBots(this.drivers, this.ball, dt, this.fuel)
     const before = this.ball.vel.clone()
     const inputs = this.drivers.map((p) => {
-      let boost = p.controls.boost
-      if (match) {
-        if (boost && p.charge > 0) {
-          p.charge = p.charge <= dt / 3 + 1e-8 ? 0 : p.charge - dt / 3
-          p.cool = 0.5
-        } else {
-          if (!boost && p.car.grounded) {
-            if (p.cool > 0) p.cool = p.cool <= dt + 1e-8 ? 0 : p.cool - dt
-            else p.charge = Math.min(1, p.charge + dt / 4)
-          } else p.cool = 0.5
-          boost = false
-        }
-      }
+      const boost = p.controls.boost && p.charge > 0
+      if (boost && this.mode !== 'practice') p.charge = p.charge <= dt / 3 + 1e-8 ? 0 : p.charge - dt / 3
       return { ...p.controls, boost }
     })
     const goal = step(
@@ -179,6 +174,9 @@ export class Session {
       inputs,
       dt,
     )
+    if (this.mode !== 'practice') this.pickups += this.fuel.update(this.drivers, dt)
+    const clip = this.tape.record(this.drivers, inputs, this.ball, this.fuel.times, goal)
+    if (clip) this.goalClip = clip
     if (before.distanceTo(this.ball.vel) > 4) this.hits++
     for (const p of this.drivers) p.controls.jump = false
     if (goal) {

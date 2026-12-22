@@ -28,6 +28,7 @@ export type Ball = {
   q: Quaternion
   spin: Vector3
   scored: boolean
+  lastTouch: number | null
 }
 
 const idle: Input = { throttle: 0, brake: 0, steer: 0, pitch: 0, jump: false, boost: false, slide: false }
@@ -44,8 +45,8 @@ const thrust = 32
 const maxSpeed = 36
 const coastDeceleration = 22
 const brakeDeceleration = 64
-const steeringRate = 4.1
-const sharpSteeringRate = 6.1
+const steeringRate = 3.28
+const sharpSteeringRate = 4.88
 const flipLift = 12
 const flipClearance = 0.16
 const flipDuration = 0.6
@@ -73,6 +74,7 @@ export function spawnBall(): Ball {
     q: new Quaternion(),
     spin: new Vector3(),
     scored: false,
+    lastTouch: null,
   }
 }
 
@@ -136,8 +138,8 @@ function drive(car: Car, input: Input, dt: number) {
     const decel = pedal === 0 ? coastDeceleration : Math.abs(pedal) * brakeDeceleration
     speed = Math.sign(speed) * Math.max(0, Math.abs(speed) - decel * dt)
   } else {
-    const limit = pedal > 0 ? 22 : 13
-    const accel = 32 - 16 * Math.min(1, Math.abs(speed) / limit)
+    const limit = pedal > 0 ? 28 : 13
+    const accel = (pedal > 0 ? 40 : 32) * (1 - 0.5 * Math.min(1, Math.abs(speed) / limit))
     if (Math.abs(speed) < limit) speed = clamp(speed + pedal * accel * dt, -limit, limit)
     else if (!input.boost) speed = Math.sign(speed) * Math.max(limit, Math.abs(speed) - 14 * dt)
   }
@@ -288,6 +290,7 @@ function hitBall(car: Car, ball: Ball, contactPosition: Vector3, contactVelocity
   car.flipTime = 0
   const closing = car.vel.dot(n) - contactVelocity.dot(n)
   if (closing <= 0) return
+  ball.lastTouch = car.id
   const impulse = closing * 1.64
   ball.vel.addScaledVector(n, impulse)
   car.vel.addScaledVector(n, -impulse * 0.085).clampLength(0, maxSpeed)

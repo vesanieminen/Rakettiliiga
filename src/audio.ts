@@ -67,3 +67,37 @@ export function engine(game?: Session) {
     )
   }
 }
+
+// A short pressure wave, a filtered tail and a different pitched accent per burst.
+export function explosion(effect: number, level = 1) {
+  if (!ctx || ctx.state !== 'running' || !enabled) return
+  const t = ctx.currentTime,
+    filter = ctx.createBiquadFilter(),
+    amp = ctx.createGain()
+  filter.type = 'lowpass'
+  filter.frequency.setValueAtTime(11500, t)
+  filter.frequency.exponentialRampToValueAtTime(180, t + 0.74)
+  amp.gain.setValueAtTime(0, t)
+  amp.gain.linearRampToValueAtTime(0.55 * level, t + 0.012)
+  amp.gain.exponentialRampToValueAtTime(0.0001, t + 1.12)
+  air.connect(filter).connect(amp).connect(master)
+  const sub = ctx.createOscillator(),
+    envelope = ctx.createGain()
+  sub.frequency.setValueAtTime(155, t)
+  sub.frequency.exponentialRampToValueAtTime(32, t + 0.34)
+  envelope.gain.setValueAtTime(0, t)
+  envelope.gain.linearRampToValueAtTime(0.39 * level, t + 0.014)
+  envelope.gain.exponentialRampToValueAtTime(0.0001, t + 1)
+  sub.connect(envelope).connect(master)
+  sub.onended = () => air.disconnect(filter)
+  sub.start(t)
+  sub.stop(t + 1.13)
+  const notes = [
+    [740, 1480],
+    [554, 830],
+    [277, 138],
+    [988, 1976],
+  ][effect]
+  tone(notes[0], notes[1], 0.63, 0.12 * level)
+  tone(notes[0] * 1.5, notes[1] * 1.5, 0.86, 0.075 * level)
+}
