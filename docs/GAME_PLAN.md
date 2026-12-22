@@ -1,10 +1,10 @@
 # Rakettiliiga | Game plan
 
-**v0.9.1 · Desktop and mobile browsers · One to four local players · Noncommercial**
+**v0.9.2 · Desktop and mobile browsers · One to four local players · Noncommercial**
 
 Choose one of four Finnish arenas and customise your car in the Garage. Lob the ball, jump level, pitch the nose up and boost into a volley. Watch the finish in slow motion.
 
-[Play now](https://vesanieminen.github.io/Rakettiliiga/) · [Offline HTML](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html) · [Controls](#2-controls-and-garage) · [Arenas and physics](#3-arenas-and-the-simulation) · [Playtest](#4-playtest-v091) · [Roadmap](#5-next-steps) · [Scale comparison](#7-how-the-prototype-compares-with-rocket-league)
+[Play now](https://vesanieminen.github.io/Rakettiliiga/) · [Offline HTML](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html) · [Controls](#2-controls-and-garage) · [Arenas and physics](#3-arenas-and-the-simulation) · [Playtest](#4-playtest-v092) · [Roadmap](#5-next-steps) · [Scale comparison](#7-how-the-prototype-compares-with-rocket-league)
 
 ![An airborne white Model Y lining up a volley over a dark teal court at sunset](satama-concept.png)
 
@@ -119,7 +119,7 @@ Open **Arenas** from the main menu or pause screen. Preview the courts with the 
 
 All four courts use the same physics, including tyre grip on ice. Mint and coral lights mark the goals. A curved seam shows the ball’s spin, and a ring on the floor marks the spot below it.
 
-| Element | v0.9.1 | Gameplay |
+| Element | v0.9.2 | Gameplay |
 | --- | --- | --- |
 | Court | 192 × 144 m, 36 m ceiling | The floor, four walls and ceiling flow into one continuous driving surface through 7.5 m bends. |
 | Goals | 32 m wide, 11 m high, 12 m deep | Cars and the ball can enter either goal. The curved net connects the floor, sides, back and inside roof. |
@@ -144,13 +144,13 @@ Momentum carries the car through an upper bend. On the flat ceiling, staying att
 - **Turn.** At 28 m/s and full steering, the tyres slip about 2.6° from the direction the car faces. Steering builds from zero at rest to full response at 2.5 m/s, then eases as speed increases.
 - **Powerslide.** Hold Square / X while steering to swing the tail out. Starting at 28 m/s with full throttle and steering, the car slides at about 31° after a quarter second and 46° after half a second. [Smoke](../src/skid.ts) and [tyre squeal](../src/driveAudio.ts) build with sideways speed. Release the button and centre the stick to regain grip in about a quarter second.
 - **Jump.** The first press adds 9.6 m/s away from the surface. With less than 50% directional input, a second press adds up to 9.6 m/s in the direction the roof points. It stops adding lift at 14.4 m/s and preserves faster climbs.
-- **Flip.** With at least 50% directional input, the second press adds 7 m/s in the selected direction and starts a 0.6 s rotation. Close to the ground, the game adds clearance and delays rotation by up to 0.16 s to protect the nose. A collision can interrupt the flip.
+- **Flip.** With at least 50% directional input, the second press adds 7 m/s in the selected direction and starts a 0.6 s rotation. Close to the ground, the game adds clearance and delays rotation by up to 0.16 s to protect the nose. A ball hit changes the car’s velocity without interrupting the flip. The arena or another car can still stop the rotation.
 - **Fly.** Boost adds 32 m/s² along the nose against 18 m/s² of downward gravity. Release it to coast. Poor landings roll back onto the tyres.
 - **Contact.** An oriented rounded box follows the chassis for ball hits. A pair of lengthwise capsules handles two-car contact. The ball loses speed to drag, caps at 60 m/s and keeps 67% of incoming speed perpendicular to a fixed surface on hard rebounds. Very soft contacts settle. The goal check counts each complete crossing once.
 
 A single level jump rises 2.52 m and lasts 1.06 s. A neutral second press about 0.27 s after launch raises the peak to 7.60 m without boost. On the ground at 28 m/s, releasing the throttle stops the car in 1.28 s over 17.70 m. Full braking takes 0.44 s and 6.01 m.
 
-## 4. Playtest v0.9.1
+## 4. Playtest v0.9.2
 
 ### Quick browser loop
 

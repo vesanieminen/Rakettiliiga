@@ -397,7 +397,8 @@ function hitBall(car: Car, ball: Ball, contactPosition: Vector3, contactVelocity
   else n.divideScalar(distance)
   n.applyQuaternion(car.q)
   ball.pos.addScaledVector(n, combined - distance)
-  car.flipTime = 0
+  // The ball can deflect the car, but a touch must not stop a somersault
+  // mid-rotation and leave the driver stuck on the nose or roof.
   const closing = car.vel.dot(n) - contactVelocity.dot(n)
   if (closing <= 0) return
   ball.lastTouch = car.id

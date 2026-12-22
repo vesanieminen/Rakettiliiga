@@ -442,6 +442,29 @@ test('held forward selects one full front flip, even at speed or late in the jum
   }
 })
 
+test('a forward flip continues through a ball hit and lands on the tyres', () => {
+  // Free play kickoff. Hit the ball with the roof or the nose during the turn.
+  for (const runUp of [76, 92]) {
+    const car = spawnCar(0)
+    const ball = spawnBall()
+    const forward = control({ pitch: -1, throttle: 1 })
+    const tick = (jump = false) => step([car], ball, [{ ...forward, jump }], dt)
+    for (let i = 0; i < runUp; i++) tick()
+    for (let i = 0; i < 32; i++) tick(i === 0)
+    const start = car.q.clone()
+    assert.equal(ball.lastTouch, null)
+    tick(true)
+    for (let i = 0; i < 72 && ball.lastTouch === null; i++) tick()
+    assert.equal(ball.lastTouch, car.id)
+    assert.ok(ball.vel.z < 0 && car.flipTime > 0)
+    for (let i = 0; i < 72 && car.flipTime > 0; i++) tick()
+    near(car.q.angleTo(start), 0)
+    for (let i = 0; i < 180 && !car.grounded; i++) tick()
+    assert.ok(car.grounded && car.vel.z < 0)
+    near(car.q.angleTo(new Quaternion()), 0)
+  }
+})
+
 test('the second press samples the entire current stick, including held diagonal input', () => {
   const { car, tick } = solo()
   tick({ pitch: -0.8, steer: 0.6, jump: true })

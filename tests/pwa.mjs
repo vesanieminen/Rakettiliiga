@@ -108,7 +108,8 @@ try {
   assert(files.length > 0 && files.every((url) => url.startsWith(base)))
   assert(!files.includes(base + 'Rakettiliiga.html'))
   const tab = await context.newPage()
-  const download = await tab.goto(base + 'Rakettiliiga.html', { waitUntil: 'commit' })
+  // Let Chromium finish parsing the inline game before closing its tab.
+  const download = await tab.goto(base + 'Rakettiliiga.html', { waitUntil: 'domcontentloaded' })
   assert(download.ok())
   assert.equal(download.fromServiceWorker(), false)
   await tab.close()
