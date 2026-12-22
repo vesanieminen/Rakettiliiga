@@ -37,7 +37,7 @@ const rainbow = [0xff427e, 0xffc239, 0x32f9bd, 0x48cfff, 0xa284ff, 0xff7632]
 // One instanced quad batch for everything luminous. Endpoints are in 3D. The
 // shader expands each streak across its projected path for each split screen.
 // Coincident endpoints generate soft circular sprites instead of streaks.
-class LightBatch {
+export class LightBatch {
   private geo = new T.InstancedBufferGeometry()
   // The densest burst uses nine quads per spark plus the expanding shockwave.
   private data = new T.InstancedInterleavedBuffer(new Float32Array(4096 * 12), 12).setUsage(

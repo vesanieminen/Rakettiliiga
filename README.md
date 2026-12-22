@@ -1,6 +1,6 @@
-# Rakettiliiga · v0.4.0
+# Rakettiliiga · v0.5.0
 
-[Play in your browser](https://vesanieminen.github.io/Rakettiliiga/) · [Offline HTML](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html) · [Game plan and physics comparison](docs/GAME_PLAN.md) · [Credits and licences](ASSETS.md)
+[Play in your browser](https://vesanieminen.github.io/Rakettiliiga/) · [Offline HTML](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html) · [Controls](#controls) · [Game plan](docs/GAME_PLAN.md) · [Physics comparison](docs/GAME_PLAN.md#7-how-the-prototype-compares-with-rocket-league) · [Credits and licences](ASSETS.md)
 
 A local car-soccer game for one to four players. Pick one of nine Teslas and take on friends or bots in four Finnish arenas. Drive up the wall, jump off the glass ceiling and boost into a volley.
 
@@ -10,7 +10,7 @@ Share the **Play in your browser** link for a preview of the main menu. To play 
 
 ## First drive
 
-Press a button to wake your controller. Use the D-pad to navigate and Cross / A to select. The keyboard can occupy one seat. Click inside the game if the browser blocks audio. The browser synthesizes the electric motor and boost thrusters separately.
+Press a button to wake your controller. Use the D-pad to navigate and Cross / A to select. The keyboard can occupy one seat. Click inside the game if the browser blocks audio.
 
 Choose **Free play** for untimed practice with unlimited boost, alone or with friends. Choose **Play match** for a three-minute game with sudden death on a tie.
 
@@ -22,7 +22,11 @@ Choose **Free play** for untimed practice with unlimited boost, alone or with fr
 
 Press Cross / A on a spare controller or Enter on an unused keyboard to join. Hold Create / View or Backspace for 0.8 seconds to leave. In bot matches, your team attacks the coral goal.
 
+**Kickoffs** put both drivers 24 m from the ball in 1v1. In 2v2, the teams mirror each other. Each pair starts 24 m back, with one car 7 m left of centre and one 7 m right. All four face the ball.
+
 **Boost lasts three seconds** from a full tank. In matches, look for a glowing lightning bolt near each corner and on either side of midfield. Drive over one to refill. Each pad takes eight seconds to light up again. Every kickoff restores all cars and pads.
+
+**Demolitions** take a rival out of play for 2.5 seconds. Build up at least 33 m/s (about 119 km/h) going forward and hit them nose-first while closing fast. Teammates are safe. In Free play, you can demolish any other driver.
 
 ## Arenas
 
@@ -35,7 +39,7 @@ Open **Arenas** from the main menu or pause screen. Use the D-pad, shoulder butt
 | **Louhos** | A granite quarry with towering cranes and a concrete court under the midday sun |
 | **Talvipuutarha** | A tropical garden under a rain-streaked glass roof |
 
-Court dimensions, grip, ball physics and the six boost pads stay the same in every arena.
+Court dimensions, grip, ball physics and the six boost pads stay the same in every arena. Drive through either goal at speed to loop up the back net and across its inside roof. Only the ball scores.
 
 ![Satama, Revontuli, Louhos and Talvipuutarha in the arena selector](docs/arenas.jpg)
 
@@ -43,7 +47,7 @@ Court dimensions, grip, ball physics and the six boost pads stay the same in eve
 
 Open the Garage from the main menu or pause screen. Pick a car, one of seven finishes and a goal effect for each player. The [fleet](ASSETS.md) includes the Model Y Performance, Model 3, Model S, Model X, Cybertruck, Roadster, Cybercab, Semi and **Roadster Rocket**. Rotate the car with the right stick or drag with the mouse.
 
-Select the **2026 Roadster Rocket** and press **Triangle / Y / T** to test its thrusters. Watch the rear wing deploy as the car lifts off. The Rocket and Cybercab have new, original 3D models. All nine cars share the same handling.
+Select the **2026 Roadster Rocket** and press **Triangle / Y / T** to test its thrusters. Watch the rear wing deploy as the car lifts off. The Semi now has rebuilt wheels with single front tyres and paired rear tyres. All nine cars share the same handling.
 
 | Action | PlayStation | Xbox | Keyboard |
 | --- | --- | --- | --- |
@@ -54,7 +58,7 @@ Select the **2026 Roadster Rocket** and press **Triangle / Y / T** to test its t
 | Test Roadster Rocket thrusters | Triangle | Y | T |
 | Apply / cancel | Cross / Circle | A / B | Enter / Esc |
 
-Try **Fireworks**, **Aurora**, **Supernova** or **Confetti**. After a goal, watch up to three seconds of the play at 0.8× speed or skip the replay.
+Try **Fireworks**, **Aurora**, **Supernova** or **Confetti**. A short brass and drum fanfare celebrates each goal. Watch up to three seconds of the play at 0.8× speed or skip the replay.
 
 ![Selecting a Tesla, finish and goal explosion in the Garage](docs/garage.png)
 
@@ -63,19 +67,23 @@ Try **Fireworks**, **Aurora**, **Supernova** or **Confetti**. After a goal, watc
 | Action | PlayStation | Xbox | Keyboard |
 | --- | --- | --- | --- |
 | Throttle and brake / reverse | R2 and L2 | RT and LT | W and S |
-| Steer, yaw and pitch | Left stick | Left stick | A, D and W, S |
+| Steer or yaw in flight | Left stick ← → | Left stick ← → | A / D |
+| Pitch nose down / up | Left stick ↑ ↓ | Left stick ↑ ↓ | W / S |
 | Jump or flip | Cross | A | Space |
 | Boost | Circle | B | Shift |
-| Tight turn or air roll | Hold L1 | Hold LB | Hold Q |
+| Powerslide while steering | Hold Square | Hold X | Hold X |
+| Roll instead of yaw in flight | Hold L2 or L1 | Hold LT or LB | Hold Q |
 | Orbit the car | Right stick | Right stick | Arrow keys |
 | Track the ball | Triangle | Y | E |
 | Lob, reset car, reset ball | D-pad ↑ ↓ ← | D-pad ↑ ↓ ← | T, R, F |
 | Join, pause, hold to leave | Cross, Options, Create | A, Menu, View | Enter, Esc, Backspace |
 | Skip goal replay | Cross or Square | A or X | Space, Enter or X |
 
-In **Free play**, press **D-pad up and Jump together** with the left stick centred. Pull back briefly, release the stick and hold boost. Push the stick at least halfway before jumping for a directional flip.
+**Cornering.** The tyres slip slightly in tight turns. Hold Square / X while steering at speed to swing the tail out. Watch for tyre smoke and listen for the squeal. Release to regain grip. Hold the brake after stopping to reverse at up to 90 km/h.
 
-Hold L1 / LB / Q for a tighter turn without sliding. Build speed before climbing a wall and keep it up across the ceiling. Slow down too much and the tyres lose grip. Gravity pulls you back towards the floor.
+**Flight.** In Free play, press D-pad up and Jump together with the stick centred. Pull back briefly, release the stick and hold boost. Steer to turn even with the nose raised, or hold L2 / LT / Q and steer to roll. Push the stick at least halfway *before* jumping for a directional flip.
+
+**Wall rides.** Carry speed up the wall and across the ceiling. Slow down too much and the tyres lose grip. Jump while you still have grip to launch away from the surface.
 
 ![Four local players in Free play](docs/four.png)
 
@@ -102,7 +110,7 @@ On Linux you can also set `CHROMIUM_BIN` to an installed Chromium executable. Th
 1. `npm test` exercises the 120 Hz physics and session code.
 2. `npm run build` type-checks and generates the static site in `dist/` and the standalone file `dist/Rakettiliiga.html`.
 3. `npm run playtest` serves the build under `/Rakettiliiga/`. Playwright checks gameplay, split screens, virtual controllers and keyboard input in Chromium.
-4. Review the screenshots and `drive.wav` in `test-results/` and repeat the [controller drills](docs/GAME_PLAN.md#4-playtest-v040) on hardware to check input response, sound and four-player performance.
+4. Review the screenshots and audio in `test-results/` and repeat the [controller drills](docs/GAME_PLAN.md#4-playtest-v050) on hardware to check input response, sound and four-player performance.
 
 [GitHub Actions](.github/workflows/pages.yml) runs the checks on pull requests and pushes to main. It saves playtest captures as an artifact and publishes successful main builds to GitHub Pages.
 

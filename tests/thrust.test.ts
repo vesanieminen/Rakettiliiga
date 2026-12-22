@@ -40,10 +40,11 @@ test('jump fires all lift jets, pitch and roll bias the correct pair and yaw use
   assert(ports[4] > ports[6] && ports[5] > ports[7])
   p.controls.pitch = 0
   p.controls.steer = 1
+  p.controls.slide = true
   tick(24)
   ports = outlets(p.jets)
   assert(ports[8] > 0.98 && ports[9] === 0)
-  p.controls.slide = true
+  p.controls.airRoll = true
   tick(24)
   ports = outlets(p.jets)
   assert(ports[4] > ports[5] && ports[6] > ports[7])

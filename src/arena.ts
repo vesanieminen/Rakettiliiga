@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
+import { post, bar, line, back, lip, bank, seam, insideRadius, outsideRadius } from './goal'
 import { backdrop, buildLandscape, decorateCourt } from './scenery'
 
 export const ARENAS = [
@@ -398,33 +399,80 @@ const worldVertex = `
     gl_Position = projectionMatrix * viewMatrix * vec4(p,1.);
   }`
 
-// The ball can roll straight through the opening. Taper the lower bank next
-// to the posts while preserving the original transparent shell for wall rides.
-function endSurfaces() {
-  const floors: THREE.BufferGeometry[] = []
+// Sweep the same profiles as goalSurface. The front pieces join the pitch to
+// each post. Behind the line, a continuous curved net joins the floor, side
+// walls, roof and rear wall, with no plane covering the opening.
+export function endSurfaces() {
+  const patches: THREE.BufferGeometry[] = []
+  const quarter = Math.PI / 2
   for (const end of [-1, 1]) {
-    const inset = new THREE.PlaneGeometry(24, 15.52)
-    inset.rotateX(-Math.PI / 2).translate(0, -0.002, 64.24 * end)
-    floors.push(inset)
-    const n = 28,
-      steps = 20
-    for (const side of [-1, 1]) {
-      const strip = new THREE.PlaneGeometry(1, 1, n, steps + 2)
+    function patch(nx: number, ny: number, point: (u: number, v: number) => [number, number, number]) {
+      const strip = new THREE.PlaneGeometry(1, 1, nx, ny)
       const pos = strip.getAttribute('position')
-      for (let j = 0; j <= n; j++) {
-        const x = 12 + (10.06 * j) / n
-        const r = 7.5 * THREE.MathUtils.smoothstep(x, 12, 22)
-        for (let k = 0; k <= steps + 2; k++) {
-          const a = (Math.PI * 0.5 * (k - 1)) / steps
-          const y = k === 0 ? 0 : k > steps + 1 ? 7.5 : r * (1 - Math.cos(a))
-          const z = k === 0 ? 56.48 : k > steps + 1 ? 64 : 64 - r * (1 - Math.sin(a))
-          pos.setXYZ(k * (n + 1) + j, side * x, y - 0.002, z * end)
+      for (let j = 0; j <= ny; j++) {
+        for (let i = 0; i <= nx; i++) {
+          const [x, y, z] = point(i / nx, j / ny)
+          pos.setXYZ(j * (nx + 1) + i, x, y, end * z)
         }
       }
-      floors.push(strip)
+      patches.push(strip)
     }
+    const start = 56.5
+    patch(1, 1, (u, v) => [(post - lip) * (2 * u - 1), 0, start + 7.5 * v])
+    for (const s of [-1, 1]) {
+      // The bank beside the opening tapers towards the post. A quarter
+      // torus turns that bank through 90 degrees into the side of the goal.
+      patch(32, 22, (u, v) => {
+        const x = post + 10 * u,
+          r = outsideRadius(x)
+        const a = (quarter * (22 * v - 1)) / 20
+        if (v === 0) return [s * x, 0, start]
+        if (v === 1) return [s * x, bar, line]
+        return [s * x, r * (1 - Math.cos(a)), line - r * (1 - Math.sin(a))]
+      })
+      patch(14, 1, (u, v) => [
+        s * (post - lip * Math.cos(u * quarter)),
+        0,
+        start + (7.5 - lip * Math.sin(u * quarter)) * v,
+      ])
+      patch(14, 12, (u, v) => {
+        const w = lip * (1 - Math.sin(v * quarter))
+        return [
+          s * (post - w * Math.cos(u * quarter)),
+          lip * (1 - Math.cos(v * quarter)),
+          line - w * Math.sin(u * quarter),
+        ]
+      })
+      patch(12, 1, (u, v) => [
+        s * (post - lip + lip * Math.cos(u * quarter)),
+        bar - lip * (1 - Math.sin(u * quarter)) * (1 - v),
+        line,
+      ])
+    }
+
+    // Sample matching rings along the depth of the goal. The final quarter
+    // circle rounds the whole profile into the flat centre of the back net.
+    type Profile = (u: number, r: number, arc: number) => [number, number]
+    function sweep(steps: number, profile: Profile) {
+      patch(steps, 28, (u, v) => {
+        const a = Math.max(0, 2 * v - 1) * quarter
+        const z = v <= 0.5 ? line + (seam - line) * 2 * v : seam + bank * Math.sin(a)
+        const r = insideRadius(z)
+        return [...profile(u, r, r * Math.cos(a)), z]
+      })
+    }
+    for (const s of [-1, 1]) {
+      sweep(1, (u, r, a) => [(2 * u - 1) * (post - r), 4 + s * (4 - r + a)])
+      sweep(1, (u, r, a) => [s * (post - r + a), r + u * (8 - 2 * r)])
+      for (const v of [-1, 1])
+        sweep(12, (u, r, a) => [
+          s * (post - r + a * Math.cos(u * quarter)),
+          4 + v * (4 - r + a * Math.sin(u * quarter)),
+        ])
+    }
+    patch(1, 1, (u, v) => [(2 * u - 1) * (post - bank), bank + v * (bar - 2 * bank), back])
   }
-  return mergeGeometries(floors)
+  return mergeGeometries(patches)
 }
 
 function addCourt(scene: THREE.Scene, index: number, sky: THREE.Texture) {
@@ -482,7 +530,8 @@ function addCourt(scene: THREE.Scene, index: number, sky: THREE.Texture) {
     vertexShader: worldVertex,
     fragmentShader: floor.fragmentShader,
   })
-  scene.add(new THREE.Mesh(endSurfaces(), inset))
+  const ends = endSurfaces()
+  scene.add(new THREE.Mesh(ends, inset))
   const glass = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     transparent: true,
@@ -496,6 +545,28 @@ function addCourt(scene: THREE.Scene, index: number, sky: THREE.Texture) {
       }
       void main(){
         if(p.y<1.65) discard;
+        #ifndef INSET
+          if(abs(p.z)>56.5 && abs(p.x)<22. && p.y<8.) discard;
+        #else
+          if(abs(p.z)>64.001) {
+            // Unwrap the rounded back around its flat central rectangle.
+            // Continue each cord along the same radial until the mouth, so
+            // the net never doubles up or crosses itself around a corner.
+            vec2 core=clamp(p.xy,vec2(-8.75,3.25),vec2(8.75,4.75));
+            vec2 offset=p.xy-core;
+            float radius=length(offset);
+            float depth=abs(p.z)-68.75;
+            float arc=3.25*atan(radius,max(.0001,depth))+max(0.,-depth);
+            vec2 netUV=core+offset*(arc/max(.0001,radius));
+            float mesh=max(grid(netUV.x*1.5,.018),grid(netUV.y*1.5,.018));
+            vec3 tint=p.z<0.?vec3(1.,.165,.09):vec3(.13,1.,.69);
+            vec3 ground=p.z<0.?vec3(.039,.009,.017):vec3(.004,.029,.033);
+            float shade=.68+.32*max(0.,depth/3.25);
+            gl_FragColor=vec4(ground*shade+tint*mesh,.72+.28*mesh);
+            #include <colorspace_fragment>
+            return;
+          }
+        #endif
         bool top=p.y>20.5;
         vec2 uv=vec2(abs(p.x)-32.5,abs(p.z)-56.5);
         float circ= length(max(vec2(0.),uv));
@@ -504,6 +575,10 @@ function addCourt(scene: THREE.Scene, index: number, sky: THREE.Texture) {
         float a= min(abs(p.x),32.5)+angle*7.5+max(0.,56.5-abs(p.z));
         float h=p.y;
         if(p.y<7.5)h=7.5-7.5*acos(min(1.,circ/7.5));
+        #ifdef INSET
+          // The tapered bank has a shorter arc near the posts.
+          h=mix(p.y,h,smoothstep(19.,22.,abs(p.x)));
+        #endif
         if(top)h=20.5+7.5*acos(min(1.,circ/7.5));
         vec2 net=p.y>27.999 ? p.xz : vec2(a,h);
         float threads=max(grid(net.x*.667,.004),grid(net.y*.667,.004));
@@ -514,83 +589,64 @@ function addCourt(scene: THREE.Scene, index: number, sky: THREE.Texture) {
         col=mix(col,team,min(1.,edge*2.));
         float skirt=1.-smoothstep(1.65,7.5,p.y);
         float alpha=.026+skirt*.18+threads*.37+seams*skirt*.46+edge*.46;
-        // A faint pane shows that cars can drive over the mouth of the net.
-        if(abs(p.z)>56.5 && p.y<8.)alpha*=mix(.12,1.,smoothstep(11.,16.,abs(p.x)));
         gl_FragColor=vec4(col,alpha);
         #include <colorspace_fragment>
       }`,
   })
   const panel = new THREE.Mesh(shell, glass)
   panel.renderOrder = 1
-  scene.add(panel)
+  const join = glass.clone()
+  join.side = THREE.DoubleSide
+  join.forceSinglePass = true
+  join.defines = { INSET: 1 }
+  const net = new THREE.Mesh(ends, join)
+  net.renderOrder = 1
+  scene.add(panel, net)
 }
 
 function goal(scene: THREE.Scene, end: number) {
   const home = end > 0
   const dye = home ? mint : coral
   const white = home ? '#d0fff2' : '#ffddab'
-  const frame: THREE.BufferGeometry[] = []
-  const light: THREE.BufferGeometry[] = []
-  const inner: THREE.BufferGeometry[] = []
-  const pieces: THREE.BufferGeometry[] = []
-  function bar(w: number, h: number, l: number, x: number, y: number, z: number) {
-    return new THREE.BoxGeometry(w, h, l).translate(x, y, z * end)
-  }
-  for (const s of [-1, 1]) {
-    frame.push(bar(0.72, 8.75, 0.65, 12.36 * s, 4.375, 64.22))
-    frame.push(bar(0.24, 8, 0.24, 12.1 * s, 4, 72))
-    frame.push(bar(0.23, 0.23, 8, 12.1 * s, 8.1, 68))
-    light.push(bar(0.42, 8.36, 0.33, 12.17 * s, 4.18, 63.84))
-    inner.push(bar(0.14, 8.22, 0.13, 12.11 * s, 4.11, 63.63))
-    pieces.push(new THREE.PlaneGeometry(8, 8).rotateY(Math.PI / 2).translate(12 * s, 4, 68 * end))
-  }
-  frame.push(bar(24.1, 0.72, 0.65, 0, 8.36, 64.22))
-  frame.push(bar(24, 0.23, 0.23, 0, 8.1, 72))
-  light.push(bar(24, 0.42, 0.33, 0, 8.17, 63.84))
-  inner.push(bar(24.1, 0.14, 0.13, 0, 8.11, 63.63))
-  pieces.push(new THREE.PlaneGeometry(24, 8).translate(0, 4, 72 * end))
-  pieces.push(new THREE.PlaneGeometry(24, 8).rotateX(-Math.PI / 2).translate(0, 8, 68 * end))
-  scene.add(
-    new THREE.Mesh(mergeGeometries(frame), new THREE.MeshBasicMaterial({ color: '#162335' })),
-    new THREE.Mesh(mergeGeometries(light), new THREE.MeshBasicMaterial({ color: dye })),
-    new THREE.Mesh(mergeGeometries(inner), new THREE.MeshBasicMaterial({ color: white })),
-  )
-  const net = surface(256, 256)
-  net.fillStyle = home ? 'rgba(13,47,51,.74)' : 'rgba(55,23,36,.77)'
-  net.fillRect(0, 0, 256, 256)
-  net.strokeStyle = dye
-  net.lineWidth = 3.1
-  for (let i = 0; i <= 256; i += 64) {
-    net.beginPath()
-    net.moveTo(i, 0)
-    net.lineTo(i, 256)
-    net.moveTo(0, i)
-    net.lineTo(256, i)
-    net.stroke()
-    for (let j = 0; j <= 256; j += 64) {
-      net.fillStyle = white
-      net.fillRect(i - 2, j - 2, 4, 4)
+  // The frame follows the rounded top corners of the collision opening.
+  // Its inner edge sits outside the playable volume, even at the crossbar.
+  function rim(width: number, depth: number, z: number) {
+    const pieces: THREE.BufferGeometry[] = []
+    const offset = width / 2
+    for (const s of [-1, 1]) {
+      pieces.push(
+        new THREE.BoxGeometry(width, bar - lip, depth).translate(
+          s * (post + offset),
+          (bar - lip) / 2,
+          z * end,
+        ),
+      )
+      const arc = new THREE.BoxGeometry(width, 1, depth, 1, 20, 1)
+      const pos = arc.getAttribute('position')
+      for (let i = 0; i < pos.count; i++) {
+        const a = ((pos.getY(i) + 0.5) * Math.PI) / 2
+        const r = lip + offset + pos.getX(i)
+        pos.setXYZ(i, s * (post - lip + r * Math.cos(a)), bar - lip + r * Math.sin(a), z * end + pos.getZ(i))
+      }
+      pieces.push(arc)
     }
+    pieces.push(new THREE.BoxGeometry(2 * (post - lip), width, depth).translate(0, bar + offset, z * end))
+    return mergeGeometries(pieces)
   }
-  const cords = texture(net)
-  cords.wrapS = cords.wrapT = THREE.RepeatWrapping
-  for (const g of pieces) {
-    const uv = g.getAttribute('uv')
-    for (let i = 0; i < uv.count; i++)
-      uv.setXY(i, uv.getX(i) * (g === pieces[0] || g === pieces[1] ? 3 : 9), uv.getY(i) * 3)
-  }
-  const netting = new THREE.Mesh(
-    mergeGeometries(pieces),
-    new THREE.MeshBasicMaterial({
-      map: cords,
-      side: THREE.DoubleSide,
-      transparent: true,
-      depthWrite: false,
-      forceSinglePass: true,
-    }),
+  scene.add(
+    new THREE.Mesh(
+      rim(0.72, 0.65, 64.34),
+      new THREE.MeshBasicMaterial({ color: '#162335', side: THREE.DoubleSide }),
+    ),
+    new THREE.Mesh(
+      rim(0.42, 0.18, 63.94),
+      new THREE.MeshBasicMaterial({ color: dye, side: THREE.DoubleSide }),
+    ),
+    new THREE.Mesh(
+      rim(0.14, 0.05, 63.83),
+      new THREE.MeshBasicMaterial({ color: white, side: THREE.DoubleSide }),
+    ),
   )
-  netting.renderOrder = 1
-  scene.add(netting)
   const glow = new THREE.Mesh(
     new THREE.PlaneGeometry(32, 12).translate(0, 6, end * 63.53),
     new THREE.ShaderMaterial({
@@ -600,12 +656,15 @@ function goal(scene: THREE.Scene, end: number) {
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       forceSinglePass: true,
-      uniforms: { tint: { value: new THREE.Color(home ? '#39d8b3' : '#ff411e') } },
+      uniforms: {
+        tint: { value: new THREE.Color(home ? '#39d8b3' : '#ff411e') },
+      },
       fragmentShader: `
         varying vec3 p;
         uniform vec3 tint;
         void main(){
-          float d=abs(max(abs(p.x)-12.12,p.y-8.12));
+          vec2 corner=vec2(abs(p.x)-10.2,p.y-6.2);
+          float d=abs(length(max(corner,vec2(0.)))+min(0.,max(corner.x,corner.y))-1.91);
           float intensity=.8*exp(-d*3.2)+.32*exp(-d*1.25);
           gl_FragColor=vec4(tint,intensity);
           #include <colorspace_fragment>
@@ -631,14 +690,7 @@ function beams(scene: THREE.Scene) {
   ])
   // Rectangular glulam cross-section swept along one arch. Draw both
   // sideline arrays together, with recessed light strips on their inner edge.
-  function sweep(
-    start: number,
-    stop: number,
-    width: number,
-    offset: number,
-    height: number,
-    steps: number,
-  ) {
+  function sweep(start: number, stop: number, width: number, offset: number, height: number, steps: number) {
     const position: number[] = [],
       indices: number[] = [],
       uv: number[] = []

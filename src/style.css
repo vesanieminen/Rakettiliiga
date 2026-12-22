@@ -1323,3 +1323,30 @@ h2 {
     font-size: 13px;
   }
 }
+
+.speed.fast b {
+  color: #ffe192;
+  text-shadow: 0 0 .45em #ffa42491;
+}
+.impact-label:not(:empty) {
+  position: absolute;
+  left: 50%;
+  top: 21%;
+  transform: translateX(-50%) skewX(-5deg);
+  padding: .36em .85em;
+  color: var(--paint);
+  background: #051923e8;
+  border-left: .24em solid currentColor;
+  font: italic 800 1.65em/1 var(--sport);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .045em;
+  white-space: nowrap;
+  text-transform: uppercase;
+}
+.cell.out .impact-label {
+  color: #ffc078;
+  top: 62%;
+}
+.cell.out .speed, .cell.out .arrow {
+  visibility: hidden;
+}

@@ -79,7 +79,9 @@ export function poll(dt: number) {
         steer: dead(a[0] || 0),
         pitch: dead(axis),
         jump: edge(0),
-        slide: b[4],
+        slide: b[2],
+        // The keyboard brake also pitches up. Q is its independent roll key.
+        airRoll: b[4] || (id !== 'keys' && v[6] > 0.2),
         boost: b[1],
         throttle: v[7],
         brake: v[6],

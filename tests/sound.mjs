@@ -68,6 +68,54 @@ export async function testSound(page) {
   )
   console.log('Audio levels', { rms, peak })
   assert(rms[0] === 0 && rms[1] > 0.005 && rms[2] > rms[1] * 1.7 && rms[3] < 0.0001 && peak < 0.98)
+  writeWave('drive', rate, pcm)
+  console.log('PASS Audio • silent idle, EV acceleration, thruster and release')
+  const cues = 'src/stadiumAudio.ts'
+  const { code } = await transformWithOxc(readFileSync(cues, 'utf8'), cues)
+  const sounds = await page.evaluate(
+    async ({ source, rate }) => {
+      const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }))
+      const { stadiumCue, makeAir } = await import(url)
+      URL.revokeObjectURL(url)
+      const result = []
+      for (const cue of ['goal', 'demolition']) {
+        const duration = cue === 'goal' ? 4 : 1.4
+        const context = new OfflineAudioContext(2, duration * rate, rate)
+        stadiumCue(context, makeAir(context), context.destination, cue, 0.05)
+        const buffer = await context.startRendering()
+        const data = new Int16Array(buffer.length * 2)
+        let peak = 0,
+          tail = 0,
+          energy = 0
+        for (let lane = 0; lane < 2; lane++) {
+          const channel = buffer.getChannelData(lane)
+          for (let i = 0; i < channel.length; i++) {
+            const value = channel[i]
+            data[i * 2 + lane] = Math.round(value * 32767)
+            peak = Math.max(peak, Math.abs(value))
+            if (i > channel.length - 0.15 * rate) tail = Math.max(tail, Math.abs(value))
+            if (i > rate * duration * 0.43 && i < rate * duration * 0.71) energy += value ** 2
+          }
+        }
+        const bytes = new Uint8Array(data.buffer)
+        let pcm = ''
+        for (let i = 0; i < bytes.length; i += 0x6000)
+          pcm += btoa(String.fromCharCode(...bytes.subarray(i, i + 0x6000)))
+        result.push({ cue, peak, tail, energy, pcm })
+      }
+      return result
+    },
+    { source: source + '\n' + code, rate },
+  )
+  for (const { cue, peak, tail, energy, pcm } of sounds) {
+    console.log(cue, { peak, tail, energy })
+    assert(peak > 0.1 && peak < 0.99 && tail < 0.0001 && energy > 0.01)
+    writeWave(cue, rate, pcm)
+  }
+  console.log('PASS Audio • goal fanfare, demolition impact, no clipping or stuck sound')
+}
+
+function writeWave(name, rate, pcm) {
   const data = Buffer.from(pcm, 'base64')
   const header = Buffer.alloc(44)
   header.write('RIFF', 0)
@@ -82,6 +130,5 @@ export async function testSound(page) {
   header.writeUInt16LE(16, 34)
   header.write('data', 36)
   header.writeUInt32LE(data.length, 40)
-  writeFileSync('test-results/drive.wav', Buffer.concat([header, data]))
-  console.log('PASS Audio • silent idle, EV acceleration, thruster and release')
+  writeFileSync('test-results/' + name + '.wav', Buffer.concat([header, data]))
 }

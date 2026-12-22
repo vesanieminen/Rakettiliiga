@@ -48,6 +48,7 @@ test('the support car takes over when the striker overshoots', () => {
   assert.ok(bots[0].controls.boost)
   bots[0].car.pos.z = 31
   bots[1].car.pos.set(0, 0.83, -14)
+  bots[1].car.q.set(0, 1, 0, 0) // Face the ball from the new centre lane.
   updateBots(game.drivers, game.ball, dt)
   assert.ok(!bots[0].controls.boost && bots[1].controls.boost)
 })

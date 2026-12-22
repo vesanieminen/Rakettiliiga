@@ -1,3 +1,5 @@
+import { stadiumCue } from './stadiumAudio'
+import { skidLevel } from './physics'
 import type { Session } from './session'
 import { driveVoice, makeAir } from './driveAudio'
 let ctx: AudioContext | undefined, master: GainNode, air: AudioBufferSourceNode
@@ -43,7 +45,7 @@ export function tone(hz: number, end: number, secs: number, gain = 0.14) {
 export function engine(game?: Session) {
   if (!ctx || ctx.state !== 'running') return
   // Only the local cars feed the cockpit audio. AI boost must not sound like your own.
-  const drivers = enabled && game && !game.countdown ? game.humans : []
+  const drivers = enabled && game && !game.countdown ? game.humans.filter((p) => !p.car.respawn) : []
   const mix = 1 / Math.sqrt(Math.max(1, drivers.length))
   const connected = drivers.map((p) => p.car.id)
   for (let id = 0; id < 4; id++) {
@@ -60,6 +62,7 @@ export function engine(game?: Session) {
         power: Math.max(p.controls.throttle, p.controls.brake),
         braking: p.controls.brake,
         attached: p.car.grounded,
+        skid: skidLevel(p.car, p.controls),
         boost: p.controls.boost && p.charge > 0,
       },
       drivers.length > 1 ? (slot % 2 ? 0.36 : -0.36) : 0,
@@ -113,4 +116,17 @@ export function previewGas(lift: number, rear: number, yaw: number) {
   }
   voices[0] ??= driveVoice(ctx, air, master)
   voices[0]({ speed: 0, boost: true, power: 0, attached: false, braking: 0 }, 0.4 * yaw, level)
+}
+
+let stopMusic: (() => void) | undefined
+export function endMusic() {
+  stopMusic?.()
+  stopMusic = undefined
+}
+export function stadium(cue: 'goal' | 'demolition') {
+  if (!ctx || ctx.state !== 'running' || !enabled) return
+  if (cue === 'goal') {
+    endMusic()
+    stopMusic = stadiumCue(ctx, air, master, cue)
+  } else stadiumCue(ctx, air, master, cue)
 }

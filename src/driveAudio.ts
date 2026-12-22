@@ -13,7 +13,14 @@ export function makeAir(ctx: BaseAudioContext) {
   return noise
 }
 
-type Drive = { speed: number; power: number; braking: number; attached: boolean; boost: boolean }
+type Drive = {
+  speed: number
+  power: number
+  braking: number
+  attached: boolean
+  boost: boolean
+  skid?: number
+}
 
 export function driveVoice(ctx: BaseAudioContext, noise: AudioNode, output: AudioNode) {
   const pan = ctx.createStereoPanner()
@@ -42,7 +49,9 @@ export function driveVoice(ctx: BaseAudioContext, noise: AudioNode, output: Audi
     coil = sine(),
     inverter = sine(),
     wind = band(0.72),
-    road = band(1.1)
+    road = band(1.1),
+    scrub = band(3.2),
+    squeal = band(17)
   const jet = band(1.1),
     hiss = band(1.9),
     turbine = sine(),
@@ -53,6 +62,7 @@ export function driveVoice(ctx: BaseAudioContext, noise: AudioNode, output: Audi
   ripple.frequency.value = 12.5
   depth.gain.value = 23
   ripple.connect(depth).connect(jet.pitch)
+  depth.connect(squeal.pitch)
   ripple.start()
   let boosting = false
   let active = false
@@ -100,6 +110,13 @@ export function driveVoice(ctx: BaseAudioContext, noise: AudioNode, output: Audi
     smooth(wind.gain, 0.126 * v * v)
     smooth(road.pitch, 90 + 105 * v)
     smooth(road.gain, drive?.attached ? 0.23 * v : 0)
+    // Broad tread scrub gives way to a narrow rubber squeal as the rear
+    // breaks loose. Wheels leaving the surface cut both sounds quickly.
+    const skid = drive?.attached ? Math.min(1, Math.max(0, drive.skid ?? 0)) * moving : 0
+    smooth(scrub.pitch, 380 + v * 300 + skid * 280, 0.04)
+    smooth(squeal.pitch, 910 + v * 380 + skid * 240, 0.055)
+    smooth(scrub.gain, 0.33 * skid, 0.028)
+    smooth(squeal.gain, 0.48 * skid * skid, 0.032)
     if (boost && !boosting && t - lastIgnition > 0.16) {
       flare(t)
       lastIgnition = t

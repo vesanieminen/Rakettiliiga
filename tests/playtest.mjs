@@ -190,15 +190,54 @@ await browserRun(
     await capture('gravity')
     const landed = await frames(200)
     assert(landed.players[0].attached && landed.players[0].pos[1] < 1)
-    await pad(0, [7, 4], [1, 0, 0, 0])
-    for (let turn = 0; turn < 30; turn++) {
-      const {
-        velocity: [vx, , vz],
-        rot: [, y, , w],
-      } = (await tick(3)).players[0]
-      assert(Math.abs(vx * (1 - 2 * y * y) - vz * 2 * y * w) < 1e-8)
-    }
-    console.log('PASS Climb • drive, jump, lose grip under gravity, land and turn without sliding')
+    await press(13)
+    await pad(0, [7])
+    await tick(58)
+    await pad(0, [7], [1, 0, 0, 0])
+    const regular = (await tick(14)).players[0]
+    const slip = ({ velocity: [x, , z], rot: [, y, , w] }) =>
+      Math.abs(x * (1 - 2 * y * y) - z * 2 * y * w) / Math.hypot(x, z)
+    assert(slip(regular) > 0.005 && slip(regular) < 0.065)
+    await pad(0, [7, 2], [1, 0, 0, 0])
+    await frames(10)
+    await frames(5)
+    const skid = (await frames(6)).players[0]
+    assert(slip(skid) > 0.43 && skid.skid > 0.65)
+    await capture('slide')
+    await pad(0, [7])
+    assert(slip((await tick(20)).players[0]) < 0.01)
+    console.log('PASS Handling • wall ride, gravity, light slip, held powerslide, grip recovery')
+    await pad(0, [])
+    await press(13)
+    await press(0)
+    await pad(0, [], [1, 0, 0, 0])
+    const yaw = (await tick(15)).players[0]
+    assert(Math.abs(yaw.rot[1]) > 0.2 && Math.abs(yaw.rot[2]) < 0.01)
+    await pad(0, [6], [1, 0, 0, 0])
+    const roll = (await frames(16)).players[0]
+    assert(Math.abs(roll.rot[2]) > 0.3)
+    await capture('roll')
+    await pad(0, [])
+    await press(13)
+    await pad(0, [6])
+    const reverse = (await frames(65)).players[0]
+    assert(reverse.velocity[2] > 24.9)
+    const inside = (await frames(58)).players[0]
+    assert(inside.pos[2] > 65 && inside.pos[1] < 1)
+    await capture('goal-inside')
+    for (let i = 0; i < 7; i++) await frames(4)
+    const under = (await frames(5)).players[0]
+    assert(under.pos[2] > 66 && under.pos[1] > 7 && under.attached)
+    await capture('goal-roof')
+    await pad(0, [])
+    await press(13)
+    await pad(0, [1], [1, 0, 0, 0])
+    await tick(3)
+    await pad(0, [1])
+    const attack = (await frames(164)).players[0]
+    assert(attack.pos[2] < -65 && attack.pos[1] < 1)
+    await capture('goal-away')
+    console.log('PASS Flight and goals • yaw, trigger roll, 90 km/h reverse, both goal interiors, roof')
     await pad(0, [])
     await tick()
     await press(13)
@@ -316,7 +355,16 @@ await browserRun(
     const coop = await press(0)
     assert.equal(coop.mode, 'coop')
     assert(coop.waiting && coop.clock === 180)
-    await press(0, 1)
+    const lineup = await press(0, 1)
+    for (const [i, opponent] of [
+      [0, 2],
+      [1, 3],
+    ]) {
+      const [x, y, z] = lineup.players[i].pos
+      assert.deepEqual(lineup.players[opponent].pos, [-x, y, -z])
+      assert.equal(Math.hypot(x, z), 25)
+    }
+    await shot('kickoff')
     await pad(0, [1])
     await pad(1, [7], [-0.32, 0, 0, 0])
     const teams = await frames(226)
@@ -369,6 +417,12 @@ await browserRun(
     const live = await frames(230)
     assert(live.clock < 180 && live.players[0].charge < 1)
     await capture('match')
+    const crash = await frames(50)
+    assert.equal(crash.demolitions, 1)
+    assert(crash.players[1].respawn > 2 && !crash.players[0].respawn)
+    assert.match(await page.locator('.impact-label').nth(1).textContent(), /Demolished/)
+    await capture('demolition')
+    console.log('PASS Demolition • boosted direct hit, split-screen blast and respawn timer')
     const frozen = await press(9)
     assert.equal(frozen.screen, 'pause')
     assert.equal((await tick(80)).clock, frozen.clock)

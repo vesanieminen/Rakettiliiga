@@ -1,5 +1,5 @@
 import { Vector3 } from 'three'
-import type { Ball, Input } from './physics'
+import { skidLevel, type Ball, type Input } from './physics'
 import type { Driver } from './session'
 
 const nose = new Vector3(0, 0, -1)
@@ -10,6 +10,8 @@ function capture(drivers: Driver[], inputs: Input[], ball: Ball, pads: number[])
     pads: pads.slice(),
     cars: drivers.map(({ car, bot, team, jets }, i) => ({
       id: car.id,
+      respawn: car.respawn,
+      skid: skidLevel(car, inputs[i]),
       jets: { ...jets },
       bot,
       team,

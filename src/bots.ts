@@ -107,7 +107,10 @@ function drive(driver: Driver, ball: Ball, striker: boolean, contested: boolean,
   const danger = ball.pos.z * attack < -34 && Math.abs(ball.pos.x) < 17 && ball.vel.z * attack < -4
   const nearWall = Math.abs(contact.x) > 31 || Math.abs(contact.z) > 53
   const clear = behind > 1 && Math.abs(cross) < 1.2 + 0.12 * behind
-  const shoot = striker && (nearWall || danger || clear)
+  // The outside lanes face the centre at kickoff. Take the run-up at
+  // speed, cutting in a little to put the nose squarely behind the ball.
+  const kickoff = ball.pos.x === 0 && ball.pos.z === 0 && ball.vel.lengthSq() < 0.01 && behind > 2
+  const shoot = striker && (nearWall || danger || clear || kickoff)
   const target = contact.clone()
   if (!striker) {
     // Cover the return lane between play and our goal, then rotate forward
@@ -124,13 +127,24 @@ function drive(driver: Driver, ball: Ball, striker: boolean, contested: boolean,
       target.z -= side * 9 * goal.x
     }
   } else {
-    target.addScaledVector(goal, -clamp((distance - 4) * 0.36, 0, 6))
+    target.addScaledVector(goal, -clamp((distance - 4) * (kickoff ? 0.47 : 0.36), 0, kickoff ? 8 : 6))
   }
   // Angle contested approaches away from a head-on deadlock. A teammate
   // on the back line remains free to collect a deflection.
   if (striker && contested && clear && distance < 16 && Math.abs(ball.pos.x) < 24) {
     target.x += 0.87 * attack
   }
+  // Meet a shot across its path instead of turning our back to chase a
+  // forecast that is already beyond us. Keep the nose toward midfield.
+  if (
+    striker &&
+    ball.vel.z * attack < -12 &&
+    (ball.pos.z - pos.z) * attack > 0 &&
+    Math.abs(ball.pos.x) < 13 &&
+    behind < 4 &&
+    pos.z * attack < 0
+  )
+    target.z = pos.z + attack * 1.5
   target.x = clamp(target.x, -34, 34)
   target.z = clamp(target.z, -57, 57)
   target.y = 0.83

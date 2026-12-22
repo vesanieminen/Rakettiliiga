@@ -1,10 +1,10 @@
 # Rakettiliiga | Game plan
 
-**v0.4.0 · Desktop browser · One to four local players · Noncommercial**
+**v0.5.0 · Desktop browser · One to four local players · Noncommercial**
 
 Choose one of four Finnish arenas and customise your car in the Garage. Lob the ball, jump level, pitch the nose up and boost into a volley. Watch the finish in slow motion.
 
-[Play now](https://vesanieminen.github.io/Rakettiliiga/) · [Offline HTML](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html) · [Controls](#2-controls-and-garage) · [Arenas and physics](#3-arenas-and-the-simulation) · [Playtest](#4-playtest-v040) · [Roadmap](#5-next-steps) · [Scale comparison](#7-how-the-prototype-compares-with-rocket-league)
+[Play now](https://vesanieminen.github.io/Rakettiliiga/) · [Offline HTML](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html) · [Controls](#2-controls-and-garage) · [Arenas and physics](#3-arenas-and-the-simulation) · [Playtest](#4-playtest-v050) · [Roadmap](#5-next-steps) · [Scale comparison](#7-how-the-prototype-compares-with-rocket-league)
 
 ![An airborne white Model Y lining up a volley over a dark teal court at sunset](satama-concept.png)
 
@@ -24,9 +24,13 @@ Choose one of four Finnish arenas and customise your car in the Garage. Lob the 
 
 Mint attacks the coral goal and Coral attacks the mint goal. Humans play Mint in both bot modes. The [bots](../src/bots.ts) predict rebounds and jump for low volleys. In pairs, one attacks while the other covers the route back to goal.
 
-The whole ball must cross the line inside the frame to score. A three-second countdown precedes each kickoff. A tie after three minutes goes to sudden death. Select **Rematch** to play again.
+**Kickoff.** Everyone faces the ball during the three-second countdown. In 1v1 both cars start straight down the middle, 24 m from the ball. In 2v2 the teams mirror each other at 24 m back and 7 m left or right of centre. This puts all four cars 25 m from the ball. In 2v1 the lone driver starts 25 m back in the middle.
 
-**Goal replays.** A 1.2-second celebration leads into a replay of up to three seconds of play at 0.8× speed. Everyone shares a camera showing the finish, last touch and ball speed. The [recorder](../src/replay.ts) saves the cars, ball and pad timers at 120 Hz. Playback uses those snapshots while the match clock and fuel use pause.
+**Demolitions.** Boost into a rival nose-first to knock them out of play for 2.5 seconds. You need at least 33 m/s (about 119 km/h) of forward speed and more than 10 m/s of closing speed along the impact direction. Glancing blows and bumps between teammates leave both cars in play. A full-speed head-on hit can demolish both rivals. In Free play, you can hit any other driver. A countdown shows when your car will return with full boost.
+
+**Scoring.** The whole ball must cross the line inside the frame. A tie after three minutes goes to sudden death. Select **Rematch** to play again.
+
+**Goal replays.** An original [brass and drum fanfare](../src/stadiumAudio.ts) starts with the goal. After 1.2 seconds, a shared camera replays up to three seconds at 0.8× speed and shows the last touch and ball speed. The [recorder](../src/replay.ts) captures the ball, cars, jets, skids, demolitions and pad timers at 120 Hz. The match clock and fuel use pause during playback.
 
 Press Cross / A on another controller or Enter on an unused keyboard to join. Hold Create / View or Backspace for 0.8 seconds or choose **Leave** from pause. Disconnecting frees a seat. When the last person leaves, the main menu returns.
 
@@ -43,7 +47,8 @@ Use a controller with a standard browser mapping. The keyboard can occupy one of
 | Pitch nose down / up in flight | Left stick forward / back | Left stick forward / back | W / S |
 | Jump or directional flip | Cross | A | Space |
 | Turbo boost | Circle | B | Shift |
-| Tight turn / switch yaw to air roll | Hold L1 | Hold LB | Hold Q |
+| Powerslide while steering | Hold Square | Hold X | Hold X |
+| Switch yaw to air roll | Hold L2 or L1 | Hold LT or LB | Hold Q |
 | Orbit your car | Right stick | Right stick | Arrow keys |
 | Toggle ball camera | Triangle | Y | E |
 | Free play lob / reset car / reset ball | D-pad up / down / left | D-pad up / down / left | T / R / F |
@@ -52,6 +57,8 @@ Use a controller with a standard browser mapping. The keyboard can occupy one of
 | Skip goal replay | Cross or Square | A or X | Space, Enter or X |
 
 **Jump timing.** Centre the stick, press Jump, then pull back to raise the nose. Pulling back *before* pressing Jump produces a backflip. For a level keyboard launch, release all four movement keys before pressing Space. The stick has a 15% dead zone on each axis. A combined deflection of 50% or more at takeoff selects a flip relative to the car, including diagonals. Holding Jump does not extend the jump or trigger another on landing.
+
+**Air steering.** Move the stick left or right to turn around the arena’s vertical axis, even when the car is tilted. Hold L2 / LT / Q to roll around the car’s nose instead. You can still pitch and boost while rolling. On the keyboard, S raises the nose in flight and brakes or reverses on the ground.
 
 **Camera.** Move the right stick horizontally to orbit the car through 360° and vertically to change elevation. This temporarily overrides chase or ball tracking and leaves steering and flight controls unchanged. Release the stick to ease back. The camera follows the driving surface around the walls and ceiling and stays clear of the glass.
 
@@ -69,7 +76,7 @@ Open the Garage from the main menu or pause screen. Rotate the car with the righ
 | Test Roadster Rocket thrusters | Triangle | Y | T |
 | Apply / cancel | Cross / Circle | A / B | Enter / Esc |
 
-The [fleet](../ASSETS.md) includes the Tesla Model Y Performance, Model 3, Model S, Model X, Cybertruck, Roadster, Cybercab, Semi and Roadster Rocket. All nine use the same handling, collision shape and boost capacity. Each offers the six Showroom finishes plus Solar Gold.
+The [fleet](../ASSETS.md) includes the Tesla Model Y Performance, Model 3, Model S, Model X, Cybertruck, Roadster, Cybercab, Semi and Roadster Rocket. All nine use the same handling, collision shape and boost capacity. Each offers the six Showroom finishes plus Solar Gold. The **Semi** has rebuilt wheels with single front tyres and paired rear tyres on both rear axles. Their rotation stays in sync as the camera moves between near and distant views.
 
 The **2026 Roadster Rocket** and **Cybercab** use original meshes built for the game. The Rocket has its own Garage slot alongside the 2020 Roadster concept. Select **Test thrusters** to see it lift off, spin its fans and deploy the rear wing. During play, four rear jets fire on boost. Four jets underneath respond to jumps, pitch and roll. Two front outlets fire individually to show yaw. These [animations](../src/thrust.ts) follow the controls and give the Rocket no extra thrust.
 
@@ -88,10 +95,10 @@ Open **Arenas** from the main menu or pause screen. Preview the courts with the 
 
 All four courts use the same physics, including tyre grip on ice. Mint and coral lights mark the goals. A curved seam shows the ball’s spin, and a ring on the floor marks the spot below it.
 
-| Element | v0.4.0 | Gameplay |
+| Element | v0.5.0 | Gameplay |
 | --- | --- | --- |
 | Court | 128 × 80 m, 28 m ceiling | The floor, four walls and ceiling flow into one continuous driving surface through 7.5 m bends. |
-| Goals | 24 m wide, 8 m high, 8 m deep | The ball can roll through either opening. Cars follow the glass over it. |
+| Goals | 24 m wide, 8 m high, 8 m deep | Cars and the ball can enter either goal. The curved net connects the floor, sides, back and inside roof. |
 | Ball | 3.6 m diameter | About three quarters of a Model Y length. Off-centre hits change its direction and spin. |
 | Juniper | 4.79 m long | Separate wheel pivots, brake lights, twin boost trails and a simpler mesh at distance. |
 
@@ -105,37 +112,43 @@ A full tank gives three seconds of continuous boost. Drive within 2.4 m of an ac
 
 ### Driving and flight
 
-The [physics module](../src/physics.ts) runs at 120 fixed steps per second. It calculates the distance and inward direction to a rounded box enclosing the arena. As the wheels follow a bend, the simulation turns the car and its momentum together. A vertical wall needs 8 m/s (29 km/h) and the ceiling needs 15 m/s (54 km/h). The threshold changes continuously through the banks. Jump while the tyres still grip to launch in the direction the roof points. If you slow down too much, the car loses grip and falls under gravity.
+The [physics module](../src/physics.ts) runs at 120 fixed steps per second. Each bend turns the car and its momentum together. A vertical wall needs 8 m/s (29 km/h) and a ceiling needs 15 m/s (54 km/h). These thresholds also apply inside the [goals](../src/goal.ts). Drive straight into an empty goal at speed to climb the back net, cross the inside roof upside down and emerge above the crossbar. Jump while the tyres still grip to launch away from the surface. Slow down too much and the car falls.
 
-- **Drive.** On level ground, speed tops out at 28 m/s on forward throttle, 13 m/s in reverse and 36 m/s with boost. Boost also applies forward throttle. Gravity slows a climb and speeds up a descent. While the tyres grip, the car follows its front-to-back axis without sliding sideways.
-- **Turn.** Hold L1 / LB / Q to raise the base turn rate from 3.28 to 4.88 rad/s. Steering builds from zero at rest to full response at 2.5 m/s, then eases as speed increases. At 28 m/s and full steering, this tightens the turning radius from about 13.6 m to 9.1 m.
+- **Drive.** On level ground, speed tops out at 28 m/s on forward throttle, 25 m/s in reverse and 36 m/s with boost. Boost also applies forward throttle. Gravity slows a climb and speeds up a descent.
+- **Turn.** At 28 m/s and full steering, the tyres slip about 2.6° from the direction the car faces. Steering builds from zero at rest to full response at 2.5 m/s, then eases as speed increases.
+- **Powerslide.** Hold Square / X while steering to swing the tail out. Starting at 28 m/s with full throttle and steering, the car slides at about 31° after a quarter second and 46° after half a second. [Smoke](../src/skid.ts) and [tyre squeal](../src/driveAudio.ts) build with sideways speed. Release the button and centre the stick to regain grip in about a quarter second.
 - **Launch.** A level jump adds 9.6 m/s away from the surface. A flip uses 12 m/s of lift and adds 7 m/s in the selected direction, limiting forward and lateral speed as needed to preserve clearance at the speed cap. Rotation starts 0.16 s after launch and takes 0.6 s. Contact with the enclosure, ball or another car can interrupt it.
 - **Fly.** Boost adds 32 m/s² along the nose against 18 m/s² of downward gravity. Release it to coast. Poor landings roll back onto the tyres.
 - **Contact.** An oriented rounded box follows the chassis for ball hits. A pair of lengthwise capsules handles two-car contact. The ball loses speed to drag, caps at 60 m/s and keeps 67% of incoming speed perpendicular to a fixed surface on hard rebounds. Very soft contacts settle. The goal check counts each complete crossing once.
 
 The fixed-step simulation gives a level jump about 2.52 m of rise and 1.06 s aloft. From 28 m/s on level ground, releasing the throttle stops the car in 1.28 s over 17.70 m. Full braking takes 0.44 s and 6.01 m.
 
-## 4. Playtest v0.4.0
+## 4. Playtest v0.5.0
 
 ### Quick browser loop
 
-Use Node 24 and run `npm ci` once from the repository root. Start a live build with `npm run dev` and open the local address it prints. Choose **Free play** and try the same short sequence after each change. WebGL 2 and a physical controller on the player’s computer give the most useful check of handling and responsiveness.
+Use Node 24 and run `npm ci` once from the repository root. Start the game with `npm run dev` and open the local address it prints. Begin in **Free play** with a physical controller. Switch to a match for the kickoff, team and fuel drills.
 
 | Try | What to watch for |
 | --- | --- |
 | Press D-pad up and jump together with the stick centred, pull back for a quarter second, then hold Circle / B | The car starts at 11 m/s with a lob 20 m ahead. The ball rises and then descends through about 5.8 m after 1.1 s if untouched. Repeat to practise an aerial. |
 | Jump in all eight directions | Check front and rear clearance, diagonal rotation and recovery after hitting a bank. |
-| Repeat a turn with and without L1 / LB / Q | Check that the car follows its nose without drifting. Compare coasting and hard braking, then listen for the separate thruster sound during boost. |
+| Repeat a tight turn with and without Square / X | Compare slight tyre slip with a sustained powerslide. Look for smoke and listen for tyre scrub only during a slide. Release and check how quickly grip returns. |
+| Brake to a stop and keep holding the trigger | Check that reverse reaches 90 km/h in under a second from rest. Steer both ways in reverse. |
+| Raise the nose and steer, then hold L2 / LT / Q and steer again | The first input turns the car around the vertical axis. The second rolls it around its nose. Try boosting and pitching during the roll. |
+| Drive into each goal without the ball | Keep the throttle down through the back net and inside roof. Check the camera near both posts and above the crossbar. Driving in alone must leave the score unchanged. |
 | Boost up a wall and across the ceiling | Check that the car follows each bend at speed. Jump off while moving, then repeat and release the controls on the wall or ceiling. The car should lose grip as it slows and fall towards the floor. |
 | Orbit while driving and in flight | Check that the right stick moves only your camera. Release it near a wall with ball tracking on. |
 | Join, leave and rejoin during a rally | Check the layout at each player count, separate views, shared ball and unaffected controls for remaining players. |
 | Start Solo vs bot, then join and leave mid-rally | Check that 1v1 becomes 2v2 and returns to 1v1. Watch for a continuous ball path and clock, with a split screen only for the two humans. |
-| Start Co-op vs bots and Local versus | Verify the wait for a teammate or rival. Check countdowns, overtime and rematch. Try a controller disconnect. |
+| Start Co-op vs bots and Local versus | Check the mirrored kickoff positions, then try a countdown, a controller disconnect, overtime and rematch. |
+| Boost nose-first into a stationary rival, then repeat against a teammate | Look for a burst of debris and listen for the impact. Only the rival should disappear and return after 2.5 seconds with full boost. Try a mutual head-on hit in Free play. |
 | Empty a tank and drive through a lightning bolt | Check that only one car gets a refill, the pad returns after eight seconds and the next kickoff restores every pad. |
 | Change cars, paint and effects for two players | Preview each effect. Check apply, cancel and saved choices after reopening the Garage. |
+| Drive the Semi past a second player | Watch the front wheels steer and the paired rear tyres roll. Check for wobble or a jump in rotation as the Semi moves away. |
 | Select the Roadster Rocket and press Triangle / Y / T | Watch the lift, fans, rear jets and wing. In Free play, try yaw and roll separately to see different jets fire. |
 | Preview all four arenas, cancel, then switch from pause | Verify that cancelling restores the previous court and applying a change preserves the rally. Check ball visibility and the six pad positions in each setting. |
-| Score twice | Watch the first replay through and skip the second. Verify the last touch, ball path and single point per goal. |
+| Score twice | Listen for one fanfare per goal. Watch the first replay through and skip the second. Verify that the music fades on skip, the last touch is correct and each goal adds one point. |
 
 ### Automated checks
 
@@ -151,7 +164,7 @@ Review bot positioning and passing lanes before adding difficulty settings. Onli
 
 ## 6. Build and credits
 
-The [project](https://github.com/vesanieminen/Rakettiliiga) uses TypeScript, Three.js, the Gamepad API and WebGL 2. A single renderer draws each view into a separate rectangle and adjusts resolution as frame times change. Web Audio synthesizes the electric motor and boost thrusters separately.
+The [project](https://github.com/vesanieminen/Rakettiliiga) uses TypeScript, Three.js, the Gamepad API and WebGL 2. A single renderer draws each view into a separate rectangle and adjusts resolution as frame times change. Web Audio synthesizes the motor, boost thrusters, tyre scrub, impacts and goal music.
 
 `npm run build` creates the site in `dist/` and a standalone `dist/Rakettiliiga.html`. GitHub Actions publishes both. Share the [game link](https://vesanieminen.github.io/Rakettiliiga/) for a preview of the [main menu](../public/social/main-menu.png). For offline play, right-click [Rakettiliiga.html](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html), choose **Save link as** and open the saved file in a WebGL 2 browser.
 

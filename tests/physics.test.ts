@@ -59,7 +59,8 @@ test('crosses all four walls, ceiling and triple corners smoothly at sustained d
   for (const yaw of [0, Math.PI / 2, Math.atan2(32.5, 56.5)]) {
     for (const speed of [16, 28, 36]) {
       const { car, tick } = solo()
-      car.pos.set(0, 0.83, 0)
+      // Drive beside the goal so the longitudinal route uses the main bank.
+      car.pos.set(yaw === 0 ? -25 : 0, 0.83, 0)
       car.q.setFromAxisAngle(up, yaw)
       let ceiling = false,
         firstWall = false,
@@ -127,7 +128,7 @@ test('wall and ceiling grip use different speeds and still allow an intentional 
 test('normal throttle reaches the roof, coasting detaches, and braking mid-climb drops the car', () => {
   for (const ceiling of [false, true]) {
     const { car, tick } = solo()
-    car.pos.z = 0
+    car.pos.set(-25, 0.83, 0)
     for (let i = 0; i < 800 && car.pos.y < (ceiling ? 27.169 : 11); i++) {
       tick({ throttle: 1 })
       assertNoSlip(car)
@@ -167,53 +168,85 @@ test('throttle, braking, reverse, nose steering and boost without throttle', () 
   assert.ok(car.vel.x > 0)
 })
 
-test('full-lock turns stay aligned with the nose in forward, reverse and boost on every surface', () => {
+test('reverse reaches 25 m/s in under a second, steers in reverse and brakes to a stop', () => {
+  const { car, tick } = solo()
+  for (let i = 0; i < 115; i++) tick({ brake: 1 })
+  near(car.vel.z, 25)
+  for (let i = 0; i < 24; i++) tick({ brake: 1, steer: 1 })
+  near(car.vel.length(), 25)
+  assert.ok(nose.clone().applyQuaternion(car.q).x < -0.3)
+  assert.ok(car.vel.x > 6)
+  for (let i = 0; i < 47; i++) tick({ throttle: 1 })
+  near(car.vel.length(), 0)
+})
+
+const right = new Vector3(1, 0, 0)
+const sideSpeed = (car: Car) => car.vel.dot(right.clone().applyQuaternion(car.q))
+
+test('ordinary steering slips slightly and stays tangent on all driving surfaces', () => {
   const corner = new Vector3(32.5, 20.5, 56.5).addScalar(6.67 / Math.sqrt(3))
   for (const pos of [...flatSurfaces, corner]) {
-    for (const speed of pos.y === 0.83 ? [28, -13, 36] : [28, 36]) {
+    for (const speed of [28, -25, 36]) {
       const { car, ball, tick } = solo()
       ball.pos.set(-22, 1.8, -51)
       car.pos.copy(pos)
       car.q.setFromUnitVectors(up, surface(pos).normal)
       car.vel.copy(nose).applyQuaternion(car.q).multiplyScalar(speed)
-      for (let i = 0; i < 180; i++) {
-        tick({
-          throttle: speed > 0 ? 1 : 0,
-          brake: speed < 0 ? 1 : 0,
-          boost: speed === 36,
-          steer: i < 90 ? 1 : -1,
-          slide: i % 60 < 30,
-        })
-        assertNoSlip(car)
-        assert.ok(Math.sign(speed) * car.vel.dot(nose.clone().applyQuaternion(car.q)) > Math.abs(speed) - 5)
+      for (let i = 0; i < 20; i++) {
+        tick({ throttle: +(speed > 0), brake: +(speed < 0), boost: speed === 36, steer: 1 })
+        assert.ok(car.grounded)
+        near(car.vel.dot(surface(car.pos).normal), 0)
+        assert.ok(Math.abs(sideSpeed(car)) < 0.065 * car.vel.length())
       }
+      assert.ok(sideSpeed(car) < -0.8)
+      assert.ok(car.vel.dot(nose.clone().applyQuaternion(car.q)) * Math.sign(speed) > 20)
     }
   }
 })
 
-test('L1 tightens a full-speed turn without sliding, losing speed or delaying the steering', () => {
-  function quarterTurn(slide: boolean) {
-    const { car, tick } = solo()
-    car.vel.z = -36
-    for (let i = 1; i <= 120; i++) {
-      const start = car.pos.clone()
-      tick({ boost: true, steer: 1, slide })
-      const forward = nose.clone().applyQuaternion(car.q)
-      near(
-        car.pos
-          .clone()
-          .sub(start)
-          .distanceTo(forward.clone().multiplyScalar(36 * dt)),
-        0,
-      )
-      if (forward.z >= 0) return i * dt
+test('holding powerslide lets momentum lag the nose, releasing it restores grip progressively', () => {
+  for (const speed of [28, -25, 36]) {
+    for (const steer of [1, -1]) {
+      const { car, ball, tick } = solo()
+      ball.pos.set(-30, 1.8, -40)
+      car.pos.z = 0
+      car.vel.z = -speed
+      const pedals = { throttle: +(speed > 0), brake: +(speed < 0), boost: speed === 36 }
+      for (let i = 0; i < 12; i++) tick({ ...pedals, slide: true })
+      near(car.vel.z, -speed)
+      let early = 0
+      for (let i = 1; i <= 105; i++) {
+        const last = car.pos.clone()
+        tick({ ...pedals, steer, slide: true })
+        near(car.pos.distanceTo(last.addScaledVector(car.vel, dt)), 0)
+        assert.ok(car.vel.length() <= 36 + 1e-8 && car.vel.length() > 19)
+        if (i === 15) early = -steer * sideSpeed(car)
+        if (i > 55) assert.ok(-steer * sideSpeed(car) > 13)
+      }
+      const sliding = -steer * sideSpeed(car)
+      assert.ok(early > 5 && sliding > early * 1.8)
+      assert.ok(nose.clone().applyQuaternion(car.q).z > 0.7)
+      tick(pedals)
+      assert.ok(-steer * sideSpeed(car) > sliding * 0.8)
+      for (let i = 0; i < 29; i++) tick(pedals)
+      assert.ok(Math.abs(sideSpeed(car)) < 0.05)
+      near(car.vel.length(), Math.abs(speed))
     }
-    assert.fail('Full lock should turn the car through 90° in less than a second')
   }
-  const normal = quarterTurn(false)
-  const sharp = quarterTurn(true)
-  near(normal, 0.84, dt)
-  near(sharp, 0.57, dt)
+})
+
+test('a neutral jump carries the current skid without forcing a flip', () => {
+  const { car, tick } = solo()
+  car.vel.z = -28
+  for (let i = 0; i < 48; i++) tick({ throttle: 1, slide: true, steer: 1 })
+  const before = car.vel.clone()
+  assert.ok(sideSpeed(car) < -10)
+  tick({ jump: true, slide: true })
+  assert.equal(car.grounded, false)
+  near(car.flipTime, 0)
+  near(car.vel.x, before.x)
+  near(car.vel.z, before.z)
+  assert.ok(car.vel.y > 9)
 })
 
 test('releasing the trigger stops the car promptly, braking stops it sooner and then reverses', () => {
@@ -234,7 +267,7 @@ test('releasing the trigger stops the car promptly, braking stops it sooner and 
   }
 })
 
-test('landing and side impacts leave no lateral velocity on the contact tick', () => {
+test('landing and side impacts keep a brief tangent skid without throwing the car off the track', () => {
   for (const pos of flatSurfaces) {
     const frame = new Quaternion().setFromUnitVectors(up, surface(pos).normal)
     const local = (x: number, y: number, z: number) => new Vector3(x, y, z).applyQuaternion(frame)
@@ -260,11 +293,14 @@ test('landing and side impacts leave no lateral velocity on the contact tick', (
         other.q.copy(frame).multiply(new Quaternion().setFromAxisAngle(up, Math.PI / 2))
         other.vel.copy(local(-22, 0, 0))
         step([car, other], ball, [control(), control()], dt)
-        if (other.grounded) assertNoSlip(other)
+        if (other.grounded) near(other.vel.dot(surface(other.pos).normal), 0)
         else assert.ok(pos.y > 1)
         assert.ok(other.vel.length() < 10)
       }
-      assertNoSlip(car)
+      assert.ok(car.grounded && Math.abs(sideSpeed(car)) > 1)
+      near(car.vel.dot(surface(car.pos).normal), 0)
+      for (let i = 0; i < 30; i++) tick({ throttle: 1 })
+      assert.ok(Math.abs(sideSpeed(car)) < 0.1)
     }
   }
 })
@@ -347,26 +383,39 @@ test('pulling back after launch produces sustained climb, releasing boost preser
   near(car.vel.y, velocity.y - 1.5)
 })
 
-test('horizontal stick changes yaw until the roll modifier is held', () => {
-  for (const slide of [false, true]) {
+test('air steering yaws about world up even on a pitched, banked car', () => {
+  for (const steer of [1, -1]) {
     const { car, tick } = solo()
-    tick({ jump: true })
-    for (let i = 0; i < 30; i++) tick({ steer: 1, slide })
+    car.grounded = false
+    car.pos.y = 12
+    car.q.setFromAxisAngle(right, 0.74).multiply(new Quaternion().setFromAxisAngle(nose, 1.1))
+    const initial = nose.clone().applyQuaternion(car.q)
+    for (let i = 0; i < 30; i++) tick({ steer, slide: true, boost: true })
     const forward = nose.clone().applyQuaternion(car.q)
-    const top = up.clone().applyQuaternion(car.q)
-    if (slide) {
-      near(forward.x, 0)
-      assert.ok(top.x > 0.5)
-    } else {
-      near(top.x, 0)
-      assert.ok(forward.x > 0.45)
-    }
+    near(forward.y, initial.y)
+    assert.ok(forward.x * steer > 0.35)
+    assert.ok(car.vel.y > 0 && car.vel.x * steer > 0)
   }
+})
+
+test('air roll rotates around the current nose with boost, and allows simultaneous pitch', () => {
+  const { car, tick } = solo()
+  car.grounded = false
+  car.pos.y = 12
+  car.q.setFromAxisAngle(right, 0.74)
+  const initial = nose.clone().applyQuaternion(car.q)
+  for (let i = 0; i < 30; i++) tick({ steer: 1, airRoll: true, boost: true })
+  near(nose.clone().applyQuaternion(car.q).distanceTo(initial), 0)
+  assert.ok(up.clone().applyQuaternion(car.q).x > 0.7)
+  assert.ok(car.vel.y > 0)
+  for (let i = 0; i < 12; i++) tick({ steer: 1, airRoll: true, pitch: 1 })
+  assert.ok(nose.clone().applyQuaternion(car.q).distanceTo(initial) > 0.1)
+  assert.ok(car.angular.x > 1 && car.angular.z < -3)
 })
 
 test('a bank can interrupt a flip and a bad landing rolls back onto the tyres smoothly', () => {
   const { car, tick } = solo()
-  car.pos.z = -50
+  car.pos.set(-25, 0.83, -50)
   car.vel.z = -25
   tick({ jump: true, pitch: -1 })
   assert.ok(car.flipTime > 0)

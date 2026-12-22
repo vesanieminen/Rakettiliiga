@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { makeRocket } from './rocket'
+import { makeSkid } from './skid'
 import type { JetState } from './thrust'
 import { vehicleUrl } from './assets'
 
@@ -212,7 +213,7 @@ export function createVehicle(index: number) {
     const panels: THREE.Mesh[] = []
     const hubs: THREE.Object3D[] = []
     model.traverse((part) => {
-      if (/^(Front|Middle|Rear)[LR]$/.test(part.name)) hubs.push(part)
+      if (/^(Front|Middle|Rear)[LR](?:Far)?$/.test(part.name)) hubs.push(part)
       if (!(part instanceof THREE.Mesh)) return
       if (part.material.name === 'body') panels.push(part)
       else part.material = materials[part.material.name]
@@ -224,10 +225,14 @@ export function createVehicle(index: number) {
     lod.addLevel(model.getObjectByName('far')!, 22)
     const rocket = VEHICLES[modelIndex].file === 'newroadster' ? makeRocket() : undefined
     if (rocket) lod.add(rocket.root)
-    return { lod, panels, hubs, rocket }
+    // Both detail levels of the Semi share the same rolling radius and phase.
+    const wheelRadius: number = hubs[0]?.userData.wheelRadius ?? 0.3685
+    const rear = near.getObjectByName('RearR')!.position
+    return { lod, panels, hubs, rocket, wheelRadius, rear }
   }
 
   const cache: ReturnType<typeof prepare>[] = []
+  const smoke = makeSkid(root)
   let active: ReturnType<typeof prepare>
   let selected = -1
   let finish = index === 3 ? 6 : index
@@ -238,6 +243,7 @@ export function createVehicle(index: number) {
   function setModel(index: number) {
     if (!templates[index]) index = 0
     if (selected === index) return
+    smoke.reset()
     if (active) root.remove(active.lod)
     selected = index
     active = cache[index] ??= prepare(index)
@@ -252,8 +258,16 @@ export function createVehicle(index: number) {
     root,
     setFinish,
     setModel,
-    update(dt: number, speed: number, steer: number, boost: boolean, brake: boolean, jets?: JetState) {
-      spin = (spin - (speed * dt) / 0.3685) % (2 * Math.PI)
+    update(
+      dt: number,
+      speed: number,
+      steer: number,
+      boost: boolean,
+      brake: boolean,
+      jets?: JetState,
+      skid?: number,
+    ) {
+      spin = (spin - (speed * dt) / active.wheelRadius) % (2 * Math.PI)
       yaw = THREE.MathUtils.damp(yaw, (-steer * 0.45) / (1 + Math.abs(speed) * 0.028), 19, dt)
       for (const hub of active.hubs)
         hub.rotation.set(spin, hub.name.startsWith('Front') ? yaw : 0, 0, 'YXZ')
@@ -261,6 +275,7 @@ export function createVehicle(index: number) {
       tail.emissiveIntensity = brake ? 4.5 : 2.2
       if (active.rocket) active.rocket.update(jets)
       updateBoost(active.rocket ? 1 : dt, boost && !active.rocket)
+      smoke.update(dt, speed, active.rear, skid)
     },
   }
 }

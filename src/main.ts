@@ -8,7 +8,19 @@ import { World } from './world'
 import { poll, type Device } from './input'
 import { Session, HZ, PAINT, TEAM, neutral, modeNames, type Mode } from './session'
 import { splitRects } from './positions'
-import { previewGas, engine, soundOn, toggle, tone, unlock, audioLocked, explosion } from './audio'
+import { atRammingSpeed, skidLevel } from './physics'
+import {
+  stadium,
+  endMusic,
+  previewGas,
+  engine,
+  soundOn,
+  toggle,
+  tone,
+  unlock,
+  audioLocked,
+  explosion,
+} from './audio'
 
 const ui = document.querySelector<HTMLElement>('#ui')!
 const loading = document.getElementById('loading')!
@@ -62,7 +74,8 @@ const guide = [
   ['Steer · pitch in air', 'Left stick', 'A D · W S'],
   ['Jump · flip', 'Cross / A', 'Space'],
   ['Boost', 'Circle / B', 'Shift'],
-  ['Tight turn · air roll', 'L1 / LB', 'Q'],
+  ['Powerslide (hold)', 'Square / X', 'X'],
+  ['Air roll (hold)', 'L2 / LT', 'Q'],
   ['Orbit camera', 'Right stick', 'Arrows'],
   ['Ball camera', 'Triangle / Y', 'E'],
   ['Lob · reset car', 'D-pad up · down', 'T · R'],
@@ -99,6 +112,7 @@ function select(idx: number) {
   buttons[focus].scrollIntoView?.({ block: 'nearest' })
 }
 function resumePlay() {
+  endMusic()
   highlight = undefined
   if (game) {
     for (const p of game.drivers) p.controls = neutral()
@@ -158,7 +172,7 @@ function hud() {
           PAINT[match ? p.team : p.car.id] +
           '"><div class="name">' +
           name +
-          ' <span></span></div><div class="speed"><b></b><span>KM/H</span><div class="boost"><label><svg viewBox="0 0 24 24"><path fill="currentColor" d="M14 2 4 14h7l-2 8 11-13h-7z"/></svg>BOOST</label><i></i><div class="gauge"></div></div></div><div class="arrow"></div>' +
+          ' <span></span></div><div class="speed"><b></b><span>KM/H</span><div class="boost"><label><svg viewBox="0 0 24 24"><path fill="currentColor" d="M14 2 4 14h7l-2 8 11-13h-7z"/></svg>BOOST</label><i></i><div class="gauge"></div></div></div><div class="arrow"></div><div class="impact-label"></div>' +
           tags +
           '</div>'
         )
@@ -170,7 +184,10 @@ function hud() {
 }
 function setScreen(s: Screen) {
   screen = s
-  if (s !== 'game') engine()
+  if (s !== 'game') {
+    engine()
+    endMusic()
+  }
   if (s === 'arenas') {
     ui.innerHTML = venues.markup()
     buttons = []
@@ -226,7 +243,7 @@ function setScreen(s: Screen) {
         guide
           .map((row, i) => row.map((t) => (i ? '<span>' + t + '</span>' : '<b>' + t + '</b>')).join(''))
           .join('') +
-        '</div><p>Centre the stick and jump, then pull back and boost to fly. Push the stick first for a flip. Keep your speed up on walls and the ceiling. Slow down to fall or jump to detach.</p><p>Hold L1 / LB for tighter turns on the ground. Join during play with a new controller. In solo, a friend can join to turn the match into 2v2. Drive over a gold bolt in any corner or on either side of midfield to refill boost. Pads recharge after 8 seconds. Free play has unlimited boost and no opponents.</p>' +
+        '</div><p>Centre the stick and jump, then pull back and boost to fly. Push the stick first for a flip. Keep your speed up on walls and the ceiling. Slow down to fall or jump to detach.</p><p>Hold Square / X to swing the tail out. In the air, steer to turn or hold L2 / LT and steer to roll. Hit a rival nose-first when your speed turns gold (119 km/h) to demolish them for 2.5 seconds. Teammates are safe. Join during play with a spare controller. Drive over a gold bolt in any corner or on either side of midfield to refill boost. Pads recharge after 8 seconds. Free play has unlimited boost and no opponents.</p>' +
         action('back', 'Back', 'back')
     }
     if (s === 'credits') {
@@ -557,6 +574,19 @@ function updateHUD(g: Session, views: ReturnType<World['draw']>) {
     set(speed.querySelector('i')!, g.mode === 'practice' ? '∞' : String(Math.round(p.charge * 100)))
     speed.style.setProperty('--charge', String(p.charge))
     speed.classList.toggle('low', p.charge <= 0.2)
+    const impact = el.querySelector<HTMLElement>('.impact-label')!
+    const victim = g.drivers.find((d) => d.car.demolishedBy === p.car.id && d.car.respawn > 1)
+    const back = p.car.respawn
+    el.classList.toggle('out', back > 0)
+    speed.classList.toggle('fast', atRammingSpeed(p.car))
+    set(
+      impact,
+      back
+        ? 'Demolished · Back in ' + (Math.ceil(back * 10 - 1e-8) / 10).toFixed(1) + ' s'
+        : victim
+          ? 'Demolished ' + (victim.bot ? 'Bot ' + (victim.car.id - 1) : 'P' + (victim.car.id + 1))
+          : '',
+    )
     el.querySelectorAll<HTMLElement>('.tag').forEach((tag, j) => {
       const loc = views[i].tags[j]
       tag.hidden = !loc
@@ -599,6 +629,7 @@ function update(dt: number) {
     }
     const prevGoals = game.goals,
       prevPickups = game.pickups,
+      prevDemolitions = game.demolitions,
       prevHits = game.hits
     hint -= dt
     accumulator += dt
@@ -610,11 +641,13 @@ function update(dt: number) {
         highlight = new Highlight(game.goalClip, scorer?.bot ? scorer.id : effectIds[scorer?.id ?? 0])
         engine()
         explosion(highlight.effect)
+        stadium('goal')
         accumulator = 0
         hud()
         return
       }
     }
+    if (prevDemolitions !== game.demolitions) stadium('demolition')
     if (prevPickups !== game.pickups) tone(660, 1550, 0.24, 0.15)
     if (prevHits !== game.hits) tone(160, 44, 0.16, 0.22)
     if (game.ended) setScreen('result')
@@ -683,6 +716,7 @@ async function boot() {
           vehicles: VEHICLES.map((v) => v.name),
           pads: game?.fuel.times,
           pickups: game?.pickups,
+          demolitions: game?.demolitions,
           replay: highlight && {
             live: highlight.live,
             age: highlight.age,
@@ -710,6 +744,8 @@ async function boot() {
               speed: p.car.vel.length(),
               tracking: p.tracking,
               charge: p.charge,
+              respawn: p.car.respawn,
+              skid: skidLevel(p.car, p.controls),
               jets: p.jets,
             })) || [],
         }),

@@ -1,4 +1,4 @@
-import { spawnBall, spawnCar, step, type Car, type Input } from './physics'
+import { RESPAWN_TIME, spawnBall, spawnCar, step, type Car, type Input } from './physics'
 import { Vector3 } from 'three'
 import { GoalRecorder, type GoalClip } from './replay'
 import { advanceJets, idleJets, type JetState } from './thrust'
@@ -53,6 +53,7 @@ export class Session {
   private readonly tape = new GoalRecorder(HZ)
   goalClip?: GoalClip
   pickups = 0
+  demolitions = 0
   constructor(public mode: Mode) {}
   get againstBots() {
     return this.mode === 'solo' || this.mode === 'coop'
@@ -102,6 +103,7 @@ export class Session {
       }
     }
     if (waiting && !this.waiting) this.restart()
+    else if (this.countdown) this.lineUp()
     return p
   }
   leave(device: string) {
@@ -114,34 +116,63 @@ export class Session {
       else this.mode = 'solo'
     }
     if (this.waiting) this.countdown = 0
+    else if (this.countdown) this.lineUp()
   }
-  position(p: Driver) {
-    const c = (p.car = spawnCar(p.car.id))
-    const end = this.mode !== 'practice' && p.team === 1 ? -1 : 1
-    c.pos.set(this.mode === 'practice' ? [0, 9, -9, 18][c.id] : 0, 0.83, 24 * end)
-    c.q.setFromAxisAngle(new Vector3(0, 1, 0), end < 0 ? Math.PI : 0)
-    // Keep occupied spawn lanes free, even when someone joins during a rally.
-    for (const x of [c.pos.x, 9, -9, 18, -18, 27, -27]) {
-      c.pos.x = x
-      if (
-        this.ball.pos.distanceTo(c.pos) > 5 &&
-        !this.drivers.some((d) => d !== p && d.car.pos.distanceTo(c.pos) < 6)
-      )
-        break
-    }
+  private resetCar(p: Driver) {
+    const car = (p.car = spawnCar(p.car.id))
+    if (this.mode !== 'practice') car.team = p.team
     p.controls = neutral()
     p.charge = 1
     p.jets = idleJets()
+    return car
+  }
+
+  // At kickoff both teams get a half-turn of the same formation. Assign
+  // every spot at once so the previous rally cannot block a starting lane.
+  private lineUp() {
+    const teams = [0, 1].map((team) => this.drivers.filter((p) => p.team === team))
+    const depth = teams.some((t) => t.length > 1) ? 25 : 24
+    for (const [team, players] of teams.entries()) {
+      const side = team ? -1 : 1
+      for (const [i, p] of players.entries()) {
+        const c = this.resetCar(p)
+        const x = players.length === 2 ? (i ? 7 : -7) : 0
+        // 7-24-25 triangle. A lone car in a 2v1 is also 25 m from centre.
+        const z = x ? 24 : depth
+        c.pos.set(x ? side * x : 0, 0.83, side * z)
+        c.q.setFromAxisAngle(new Vector3(0, 1, 0), Math.atan2(c.pos.x, c.pos.z))
+      }
+    }
+  }
+
+  position(p: Driver, returning = false) {
+    const c = this.resetCar(p)
+    const practice = this.mode === 'practice'
+    const end = !practice && p.team === 1 ? -1 : 1
+    const lane = practice ? [0, 9, -9, 18][c.id] : 0
+    // A demolished car returns in its own half, away from the tackle.
+    const lanes = returning ? [18, -18, 9, -9, 27, -27, 0] : [lane, 9, -9, 18, -18, 27, -27]
+    for (const x of lanes) {
+      c.pos.set(end * x, 0.83, (returning ? 40 : 24) * end)
+      if (
+        this.ball.pos.distanceTo(c.pos) > 5 &&
+        !this.drivers.some((d) => d !== p && !d.car.respawn && d.car.pos.distanceTo(c.pos) < 6)
+      )
+        break
+    }
+    const angle = returning ? Math.atan2(c.pos.x, c.pos.z) : end < 0 ? Math.PI : 0
+    c.q.setFromAxisAngle(new Vector3(0, 1, 0), angle)
   }
   restart() {
     this.tape.reset()
     this.fuel.reset()
     this.ball = spawnBall()
-    for (const p of this.drivers) this.position(p)
+    if (this.mode === 'practice') for (const p of this.drivers) this.position(p)
+    else this.lineUp()
     this.countdown = this.mode !== 'practice' && !this.waiting ? 3 : 0
   }
   practiceAction(p: Driver, action: 'car' | 'ball' | 'lob') {
-    if (this.mode !== 'practice') return
+    if (this.mode !== 'practice' || p.car.respawn) return
     this.remaining = 0
     this.tape.reset()
     if (action === 'car') {
@@ -165,9 +196,21 @@ export class Session {
       return
     }
     const match = this.mode !== 'practice' && !this.waiting
-    if (match && this.againstBots) updateBots(this.drivers, this.ball, dt, this.fuel)
+    for (const p of this.drivers) {
+      if (!p.car.respawn) continue
+      if (p.car.respawn <= dt + 1e-8) this.position(p, true)
+      else p.car.respawn -= dt
+    }
+    if (match && this.againstBots)
+      updateBots(
+        this.drivers.filter((d) => !d.car.respawn),
+        this.ball,
+        dt,
+        this.fuel,
+      )
     const before = this.ball.vel.clone()
     const inputs = this.drivers.map((p) => {
+      if (p.car.respawn) return neutral()
       const boost = p.controls.boost && p.charge > 0
       if (boost && this.mode !== 'practice') p.charge = p.charge <= dt / 3 + 1e-8 ? 0 : p.charge - dt / 3
       const input = { ...p.controls, boost }
@@ -180,6 +223,7 @@ export class Session {
       inputs,
       dt,
     )
+    for (const p of this.drivers) if (p.car.respawn === RESPAWN_TIME) this.demolitions++
     if (this.mode !== 'practice') this.pickups += this.fuel.update(this.drivers, dt)
     const clip = this.tape.record(this.drivers, inputs, this.ball, this.fuel.times, goal)
     if (clip) this.goalClip = clip

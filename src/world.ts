@@ -2,12 +2,14 @@ import * as T from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { buildArena } from './arena'
 import { createVehicle, loadVehicle, VEHICLES } from './vehicle'
+import { Impacts } from './impact'
 import { Celebration } from './celebration'
 import { PADS } from './fuel'
 import { Pads } from './pads'
 import type { Highlight } from './replay'
 import { paintIds, modelIds, type Garage } from './garage'
-import { surface } from './physics'
+import { surface, skidLevel } from './physics'
+import { clipCamera } from './goal'
 import type { Driver, Session } from './session'
 import { splitRects, type Rect } from './positions'
 const V = T.Vector3,
@@ -139,17 +141,24 @@ class Chase {
       .copy(c.pos)
       .addScaledVector(forward, -Math.cos(elevation) * distance)
       .addScaledVector(up, Math.sin(elevation) * distance)
-    const clip = surface(cam.position)
-    if (clip.distance < 0.65) cam.position.addScaledVector(clip.normal, 0.65 - clip.distance)
+    clipCamera(cam.position, c.pos, 0.65, surface)
     const target = c.pos.clone().addScaledVector(forward, 4.8).addScaledVector(up, 1.06)
     if (ballDistance > 0.01)
       target.lerp(c.pos.clone().addScaledVector(aim, Math.min(0.5, 6 / ballDistance)), this.targetBlend)
+    // Inside the net the rear panel can shorten the chase arm to a few
+    // metres. Ease the aim back and widen the view to keep the bumper in shot.
+    const net =
+      T.MathUtils.smoothstep(Math.abs(c.pos.z), 60, 64) *
+      (1 - T.MathUtils.smoothstep(Math.abs(c.pos.x), 12, 14)) *
+      (1 - T.MathUtils.smoothstep(c.pos.y, 8, 10)) *
+      (1 - T.MathUtils.smoothstep(cam.position.distanceTo(c.pos), 4.5, 9.6))
+    target.lerp(c.pos, net * 0.92)
     cam.up.copy(up)
     cam.lookAt(target)
     cam.aspect = r.w / r.h
     cam.fov =
       clamp((2 * Math.atan(Math.tan(0.78) / cam.aspect) * 180) / Math.PI, 46, 87) +
-      (3 * c.vel.length()) / 36
+      (3 * c.vel.length()) / 36 + net * 20
     cam.updateProjectionMatrix()
     this.wasAttached = c.grounded
     this.ready = true
@@ -161,6 +170,7 @@ export class World {
   private renderer: T.WebGLRenderer
   private scene = new T.Scene()
   private celebration = new Celebration(this.scene)
+  private impacts = new Impacts(this.scene)
   private previewPads = PADS.map(() => 0)
   private pads = new Pads(this.scene)
   private broadcast = new T.PerspectiveCamera(48, 1, 0.12, 700)
@@ -262,8 +272,7 @@ export class World {
       if (scorer) focus.add(scorer.pos.clone().sub(aim).multiplyScalar(0.35).clampLength(0, 4))
       target.lerp(focus, chase)
       cam.position.lerp(focus.clone().add(new V(-12, 6, -14 * side)), chase)
-      const clip = surface(cam.position)
-      if (clip.distance < 1) cam.position.addScaledVector(clip.normal, 1 - clip.distance)
+      clipCamera(cam.position, focus, 1, surface)
     }
     cam.lookAt(target)
     cam.fov = clamp(75 / (w / h), 48, 96)
@@ -321,6 +330,7 @@ export class World {
     const botPaint = game?.againstBots
       ? [1, 6, 2, 3, 5, 0, 4].filter((finish) => finish !== paintIds[0] && finish !== paintIds[1])
       : []
+    this.impacts.begin()
     for (let i = 0; i < 4; i++) {
       const view = this.models[i],
         shade = this.shadows[i],
@@ -328,6 +338,12 @@ export class World {
         snapshot = frame?.cars.find((c) => c.id === i)
       view.root.visible = shade.visible = demo ? i === 0 && !preview && !browse : frame ? !!snapshot : !!p
       if (!view.root.visible) continue
+      const body = snapshot ?? p?.car
+      if (body?.respawn) {
+        this.impacts.burst(body.pos, body.respawn)
+        view.root.visible = shade.visible = false
+        continue
+      }
       const bot = snapshot?.bot ?? p?.bot
       view.setModel(garage ? garage.model : bot ? (i === 2 ? 2 : 4) : modelIds[i])
       view.setFinish(garage ? garage.finish : bot ? botPaint[i - 2] : paintIds[i])
@@ -341,6 +357,7 @@ export class World {
           snapshot.boost,
           snapshot.brake,
           snapshot.jets,
+          highlight!.age >= 0 ? undefined : snapshot.skid,
         )
       } else if (p) {
         const c = p.car
@@ -354,6 +371,7 @@ export class World {
           p.controls.boost && p.charge > 0 && !game!.countdown,
           p.controls.brake > 0.1,
           p.jets,
+          skidLevel(c, p.controls),
         )
       } else {
         const demo = garage?.inspection
@@ -368,6 +386,7 @@ export class World {
       shade.material.opacity = clamp(1.2 - 0.15 * pos.y, 0.08, 0.98)
       shade.scale.setScalar(clamp(pos.y * 0.08 + 0.92, 0.98, 1.4))
     }
+    this.impacts.end()
     renderer.setScissorTest(false)
     renderer.clear()
     if (browse) {
@@ -424,6 +443,7 @@ export class World {
       const tags = game.drivers
         .filter((d) => d !== p)
         .map(({ car, bot }) => {
+          if (car.respawn) return null
           const anchor = car.pos.clone().applyMatrix4(camera.matrixWorldInverse)
           if (anchor.z >= -2) return null
           anchor.y += VEHICLES[modelIds[car.id]].file === 'semi' && !bot ? 2.85 : 1.75
