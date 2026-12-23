@@ -774,8 +774,9 @@ function readDevices(dt: number) {
     }
     if (game.spectating) {
       if (d.menu) return command('pause')
-      if (d.launch) return command('join', d.id)
-      if (d.tracker || d.model || d.side) game.cycleView(d.model || d.side || 1)
+      // Keep reading other pads when several spectators join on the same frame.
+      if (d.launch) command('join', d.id)
+      else if (d.tracker || d.model || d.side) game.cycleView(d.model || d.side || 1)
       continue
     }
     const p = game.drivers.find((p) => p.device === d.id)

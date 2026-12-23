@@ -714,6 +714,14 @@ async function teamMatches({ click, soundChoice, press, capture, frames, page, s
   await click('restart')
   const restarted = await tick()
   assert.ok(restarted.spectating && restarted.size === 4 && restarted.difficulty === 'Hard')
+  for (let i = 0; i < 4; i++) await pad(i, [0])
+  const together = await tick()
+  assert.deepEqual(
+    together.players.filter((p) => !p.bot).map((p) => p.device),
+    ['pad0', 'pad1', 'pad2', 'pad3'],
+  )
+  for (let i = 0; i < 4; i++) await pad(i, null)
+  assert.ok((await tick()).spectating)
   await click('pause')
   await click('home')
   await click('matches')
