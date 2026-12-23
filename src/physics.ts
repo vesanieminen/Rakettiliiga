@@ -362,15 +362,18 @@ function carContact(a: Car, b: Car, dt: number) {
   if (distance >= 1.92) return
   if (distance < 1e-8) n.copy(X).applyQuaternion(a.q)
   else n.divideScalar(distance)
-  // Test both noses before modifying either velocity. Two full-speed
-  // head-on hits are mutual, while sideswipes and tailgating are bumps.
+  // Qualify a direct, hard impact first, then compare the incoming speeds,
+  // not the velocities after the collision impulse. Ignore numerical noise.
   const closing = a.vel.dot(n) - b.vel.dot(n)
   if (closing > 10 && (a.team === undefined || a.team !== b.team)) {
-    const ramA = atRammingSpeed(a, u) && u.dot(n) > 0.72
-    const ramB = atRammingSpeed(b, v) && v.dot(n) < -0.72
-    if (ramA) demolish(b, a)
-    if (ramB) demolish(a, b)
-    if (ramA || ramB) return
+    const frontA = u.dot(n) > 0.72
+    const frontB = v.dot(n) < -0.72
+    if ((frontA && atRammingSpeed(a, u)) || (frontB && atRammingSpeed(b, v))) {
+      const difference = a.vel.length() - b.vel.length()
+      if (difference >= -1e-6) demolish(b, a)
+      if (difference <= 1e-6) demolish(a, b)
+      return
+    }
   }
   a.pos.addScaledVector(n, -(1.92 - distance) / 2)
   b.pos.addScaledVector(n, (1.92 - distance) / 2)

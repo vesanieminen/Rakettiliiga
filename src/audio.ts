@@ -124,9 +124,21 @@ export function engine(game?: Session) {
   // Stop existing voices on pause even if the device has interrupted audio.
   if (!ctx || ctx.state === 'closed' || (game && ctx.state !== 'running')) return
   // Only the local cars feed the cockpit audio. AI boost must not sound like your own.
-  const drivers = enabled && game && !game.countdown ? game.humans.filter((p) => !p.car.respawn) : []
-  const mix = 1 / Math.sqrt(Math.max(1, drivers.length))
-  const connected = drivers.map((p) => p.car.id)
+  const watch = game?.spectating
+  const audible = watch
+    ? game.follow < 0
+      ? game.drivers
+          .filter((d) => !d.car.respawn)
+          .sort(
+            (a, b) =>
+              a.car.pos.distanceToSquared(game.ball.pos) - b.car.pos.distanceToSquared(game.ball.pos),
+          )
+          .slice(0, 2)
+      : [game.drivers[game.follow]]
+    : game?.humans
+  const drivers = enabled && !game?.countdown && audible ? audible.filter((p) => !p.car.respawn) : []
+  const mix = (watch ? 0.45 : 1) / Math.sqrt(Math.max(1, drivers.length))
+  const connected = drivers.map((p, i) => (watch ? i : p.car.id))
   for (let id = 0; id < 4; id++) {
     const slot = connected.indexOf(id)
     if (slot < 0) {

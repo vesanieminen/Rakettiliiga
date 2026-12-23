@@ -8,6 +8,7 @@ const glyph = {
   boost: '<path d="M14 2 4 14h7l-2 8 11-13h-7z" fill="currentColor" stroke-width="1"/>',
   slide:
     '<g transform="rotate(-18 12 8)"><rect x="5" y="3" width="14" height="9" rx="3"/><path d="M8 9h1m6 0h1"/></g><path d="M7 16c-7 3 7 2 0 6m8-7c-7 3 7 2 0 6"/>',
+  magnet: '<path d="M4 4h5v9a3 3 0 0 0 6 0V4h5v9a8 8 0 0 1-16 0ZM4 8h5m6 0h5"/>',
   track: '<circle cx="12" cy="12" r="7"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/>',
   reset: '<path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/>',
   lob: '<circle cx="17" cy="6" r="3"/><path d="M3 20h18M5 17l1-4m2-4 2-2"/>',
@@ -19,11 +20,12 @@ function key(id: Key, label: string, title = label) {
   return `<button data-touch="${id}" type="button" aria-label="${title}">${icon(id)}<span>${label}</span></button>`
 }
 
-const pad = (practice: boolean) => `
+const pad = (practice: boolean, magnet: boolean) => `
   <div id="touch-pad" role="group" aria-label="Touch controls">
     <div data-touch="look" aria-label="Drag to look around"></div>
     <div class="touch-tools">
       ${key('track', 'Cam', 'Toggle ball camera')}
+      ${magnet ? key('magnet', 'Magnet', 'Toggle ball magnet') : ''}
       ${practice ? key('lob', 'Lob', 'Lob ball') + key('ball', 'Ball', 'Reset ball') + key('reset', 'Reset', 'Reset car') : ''}
     </div>
     <div data-touch="stick" aria-label="Steer and pitch">
@@ -61,8 +63,8 @@ export class TouchPad {
     this.root = undefined
   }
 
-  mount(parent: HTMLElement, practice: boolean) {
-    parent.insertAdjacentHTML('beforeend', pad(practice))
+  mount(parent: HTMLElement, practice: boolean, magnet: boolean) {
+    parent.insertAdjacentHTML('beforeend', pad(practice, magnet))
     const root = (this.root = parent.querySelector<HTMLElement>('#touch-pad')!)
     const knob = root.querySelector<HTMLElement>('[data-touch="stick"] i')!
     const move = (e: PointerEvent) => {
@@ -125,7 +127,7 @@ export class TouchPad {
     root.querySelector('[data-touch="track"]')!.setAttribute('aria-pressed', 'false')
   }
 
-  update(airborne: boolean, tracking: boolean, extraJump: boolean) {
+  update(airborne: boolean, tracking: boolean, extraJump: boolean, magnet: boolean) {
     const root = this.root
     if (!root) return
     if (this.airborne !== airborne) {
@@ -138,6 +140,9 @@ export class TouchPad {
       this.tracking = tracking
       root.querySelector('[data-touch="track"]')!.setAttribute('aria-pressed', String(tracking))
     }
+    const button = root.querySelector('[data-touch="magnet"]')
+    if (button && button.getAttribute('aria-pressed') !== String(magnet))
+      button.setAttribute('aria-pressed', String(magnet))
     root.classList.toggle('extra-jump', extraJump)
   }
 
@@ -171,6 +176,7 @@ export class TouchPad {
       x,
       y,
       tracker: this.pressed.has('track'),
+      magnet: this.pressed.has('magnet'),
       car: this.pressed.has('reset'),
       lob: this.pressed.has('lob'),
       ball: this.pressed.has('ball'),

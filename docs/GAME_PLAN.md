@@ -1,10 +1,10 @@
 # Rakettiliiga | Game plan
 
-**v0.9.2 · Desktop and mobile browsers · One to four local players · Noncommercial**
+**v0.10.0 · Desktop and mobile browsers · One to four local players · Noncommercial**
 
 Choose one of four Finnish arenas and customise your car in the Garage. Lob the ball, jump level, pitch the nose up and boost into a volley. Watch the finish in slow motion.
 
-[Play now](https://vesanieminen.github.io/Rakettiliiga/) · [Offline HTML](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html) · [Controls](#2-controls-and-garage) · [Arenas and physics](#3-arenas-and-the-simulation) · [Playtest](#4-playtest-v092) · [Roadmap](#5-next-steps) · [Scale comparison](#7-how-the-prototype-compares-with-rocket-league)
+[Play now](https://vesanieminen.github.io/Rakettiliiga/) · [Offline HTML](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html) · [Controls](#2-controls-and-garage) · [Arenas and physics](#3-arenas-and-the-simulation) · [Playtest](#4-playtest-v0100) · [Roadmap](#5-next-steps) · [Scale comparison](#7-how-the-prototype-compares-with-rocket-league)
 
 ![An airborne white Model Y lining up a volley over a dark teal court at sunset](satama-concept.png)
 
@@ -14,25 +14,31 @@ Choose one of four Finnish arenas and customise your car in the Garage. Lob the 
 
 **Free play** starts immediately with one to four local players, one shared ball and unlimited boost. There is no clock or opposing bot. After a goal, the ball returns to midfield. Reset your own car independently, reset the shared ball, or launch a repeatable lob for a teammate.
 
-**Play match** offers three ways to compete on one screen.
+**Play match** lets you drive or watch. Select the team size and bot difficulty before kickoff. Left and right on the first two menu options cycle team size.
 
 | Mode | Players | Kickoff and changes during play |
 | --- | --- | --- |
+| Play vs bots | 2v2, 3v3, 4v4 | The first driver joins Mint. Bots fill each vacant position and take over as people leave. |
+| Spectate | 2–8 bots | Watch in broadcast view or follow any car. **Join Mint** takes over a bot without changing the ball, clock, score, car position or charge. |
 | Solo vs bot | 1v1 | Start immediately. When a friend joins, a second bot enters too. The game becomes 2v2 without resetting the ball, clock or score. |
 | Co-op vs bots | 2v2 | Warm up until a teammate joins, then face two bots. If either player leaves, one bot leaves too. The rally continues 1v1. |
 | Local versus | 2–4 people | Wait for a rival. New players join the smaller team. If one side empties, the clock stops until a rival joins and the next kickoff ends. |
 
-Mint attacks the coral goal and Coral attacks the mint goal. Humans play Mint in both bot modes. The [bots](../src/bots.ts) predict rebounds and jump for low volleys. In pairs, one attacks while the other covers the route back to goal.
+Mint attacks the coral goal and Coral attacks the mint goal. Humans play Mint in bot matches. Stripes, underglow and boost trails identify the team while the car retains its Garage paint.
 
-**Kickoff.** Everyone faces the ball during the three-second countdown. In 1v1 both cars start in the middle, 36 m from the ball. In 2v2 the teams mirror each other at 36 m back and 10.5 m left or right of centre. This puts all four cars 37.5 m from the ball. In 2v1 the lone driver starts 37.5 m back in the middle.
+**Bot difficulty.** [Bots](../src/bots.ts) rotate between attacking, covering, moving wide and keeping goal. Easy bots aim less precisely and drive without boost. Normal bots predict bounces and jump for low volleys. Hard bots plan further ahead, aim for the far post and boost back to defend. The same setting applies to both teams.
 
-**Demolitions.** Boost into a rival nose-first to knock them out of play for 2.5 seconds. You need at least 33 m/s (about 119 km/h) of forward speed and more than 10 m/s of closing speed along the impact direction. Glancing blows and bumps between teammates leave both cars in play. A full-speed head-on hit can demolish both rivals. In Free play, you can hit any other driver. A countdown shows when your car will return with full boost.
+**Ball magnet.** This assist starts off. The match setting determines how each human starts against bots. Use D-pad right, M, Numpad 6 or the touch Magnet button to toggle it individually. A spiral shows the pull on a ball within 54 m. Attraction falls off over the outer 22 m. All magnets together can accelerate the ball by up to 32 m/s². Using the magnet does not count as a touch. The assist pauses during countdowns and respawns.
+
+**Kickoff.** Everyone faces the ball during the three-second countdown. In 1v1 both cars start in the middle, 36 m from the ball. In 2v2 the teams mirror each other at 36 m back and 10.5 m left or right of centre. This puts all four cars 37.5 m from the ball. In 2v1 the lone driver starts 37.5 m back in the middle. In 3v3 a third car covers the centre 52 m back. In 4v4 a pair starts 52 m back at offsets of ±25 m. Every slot has a mirrored opponent in even matches.
+
+**Demolitions.** Boost into a rival nose-first to knock them out of play for 2.5 seconds. You need at least 33 m/s (about 119 km/h) of forward speed and more than 10 m/s of closing speed along the impact direction. Glancing blows and bumps between teammates leave both cars in play. The faster car survives the hit. At equal speeds both cars explode. The blast leaves a team-coloured shockwave, flying debris and smoke. In Free play, you can hit any other driver. A countdown shows when your car will return with full boost.
 
 **Scoring.** The whole ball must cross the line inside the frame. A tie after three minutes goes to sudden death. Select **Rematch** to play again.
 
 **Goal replays.** An original [brass and drum fanfare](../src/stadiumAudio.ts) starts with the goal. After 1.2 seconds, a shared camera replays up to three seconds at 0.8× speed and shows the last touch and ball speed. The [recorder](../src/replay.ts) captures the ball, cars, jets, skids, demolitions and pad timers at 120 Hz. The match clock and fuel use pause during playback.
 
-Press Cross / A on another controller or Enter on an unused keyboard to join. Hold Create / View or Backspace for 0.8 seconds or choose **Leave** from pause. Disconnecting frees a seat unless the touch controller takes over. When the last person leaves, the main menu returns.
+Press Cross / A on another controller or Enter on an unused keyboard to join. Hold Create / View or Backspace for 0.8 seconds or choose **Leave** from pause. Disconnecting frees a seat unless the touch controller takes over. When the last person leaves a fixed-size bot match, the broadcast resumes with all cars under bot control. Other modes return to the main menu.
 
 Only human players get a camera, ball indicator, speed and boost display. Two players share stacked views, switching to side by side on very wide screens. With three players, one wide view sits above two smaller views. Four players use a two-by-two grid.
 
@@ -69,7 +75,8 @@ Use a controller with a standard browser mapping. The keyboard can occupy one of
 | Powerslide while steering | Hold Square | Hold X | Hold X |
 | Switch yaw to air roll | Hold L2 or L1 | Hold LT or LB | Hold Q |
 | Orbit your car | Right stick | Right stick | Arrow keys |
-| Toggle ball camera | Triangle | Y | E |
+| Toggle ball camera or cycle spectator view | Triangle | Y | E |
+| Toggle magnet against bots | D-pad right | D-pad right | M or Numpad 6 |
 | Free play lob / reset car / reset ball | D-pad up / down / left | D-pad up / down / left | T / R / F |
 | Join / pause | Cross / Options | A / Menu | Enter / Esc |
 | Leave | Hold Create | Hold View | Hold Backspace |
@@ -119,7 +126,7 @@ Open **Arenas** from the main menu or pause screen. Preview the courts with the 
 
 All four courts use the same physics, including tyre grip on ice. Mint and coral lights mark the goals. A curved seam shows the ball’s spin, and a ring on the floor marks the spot below it.
 
-| Element | v0.9.2 | Gameplay |
+| Element | v0.10.0 | Gameplay |
 | --- | --- | --- |
 | Court | 192 × 144 m, 36 m ceiling | The floor, four walls and ceiling flow into one continuous driving surface through 7.5 m bends. |
 | Goals | 32 m wide, 11 m high, 12 m deep | Cars and the ball can enter either goal. The curved net connects the floor, sides, back and inside roof. |
@@ -150,7 +157,7 @@ Momentum carries the car through an upper bend. On the flat ceiling, staying att
 
 A single level jump rises 2.52 m and lasts 1.06 s. A neutral second press about 0.27 s after launch raises the peak to 7.60 m without boost. On the ground at 28 m/s, releasing the throttle stops the car in 1.28 s over 17.70 m. Full braking takes 0.44 s and 6.01 m.
 
-## 4. Playtest v0.9.2
+## 4. Playtest v0.10.0
 
 ### Quick browser loop
 
@@ -176,6 +183,8 @@ Use Node 24 and run `npm ci` once from the repository root. Start the game with 
 | Orbit while driving, rolling and crossing the ceiling | Check that the horizon stays level and the right stick moves only your camera. Release it near a wall with ball tracking on. |
 | Join, leave and rejoin during a rally | Check the layout at each player count, separate views, shared ball and unaffected controls for remaining players. |
 | Start Solo vs bot, then join and leave mid-rally | Check that 1v1 becomes 2v2 and returns to 1v1. Watch for a continuous ball path and clock, with a split screen only for the two humans. |
+| Spectate 4v4, switch views, join with four controllers, then leave | All eight cars remain in play. The view switches between one broadcast, individual cars and local split screen. The match continues through each change. |
+| Start 3v3 on Easy, Normal and Hard | Watch the different approaches to boost, shots and recovery. Try switching the magnet on and off as the ball moves within range. |
 | Start Co-op vs bots and Local versus | Check the mirrored kickoff positions, then try a countdown, a controller disconnect, overtime and rematch. |
 | Boost nose-first into a stationary rival, then repeat against a teammate | Look for a burst of debris and listen for the impact. Only the rival should disappear and return after 2.5 seconds with full boost. Try a mutual head-on hit in Free play. |
 | Empty a tank and drive through a lightning bolt | Check that only one car gets a refill, the pad returns after eight seconds and the next kickoff restores every pad. |
@@ -195,7 +204,7 @@ The browser checks use virtual gamepads and [multi-touch input](../tests/mobile.
 
 Compare four-player frame rates and ball visibility in the same aerial drill across all four arenas. Check whether drivers can reach the corner pads and turn back towards goal before the opposing team shoots.
 
-Review bot positioning and passing lanes before adding difficulty settings. Online matches remain a possible extension and would need networking services beyond the static site.
+Compare positioning and scoring rates across all three bot difficulties. Online matches remain a possible extension and would need networking services beyond the static site.
 
 ## 6. Build and credits
 

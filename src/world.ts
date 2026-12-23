@@ -10,7 +10,8 @@ import type { Highlight } from './replay'
 import { paintIds, modelIds, type Garage } from './garage'
 import { surface, skidLevel } from './physics'
 import { bar, clipCamera, halfWidth, height, line, post } from './goal'
-import type { Driver, Session } from './session'
+import { MAX_CARS, type Driver, type Session } from './session'
+import { MagnetTrails } from './magnet'
 import { splitRects, type Rect } from './positions'
 const V = T.Vector3,
   UP = new V(0, 1, 0),
@@ -132,7 +133,7 @@ export class Chase {
     this.ready = true
 
     const forward = FORWARD.clone().applyAxisAngle(UP, this.azimuth)
-    const tall = VEHICLES[modelIds[c.id]].file === 'semi'
+    const tall = !player.bot && VEHICLES[modelIds[c.id]].file === 'semi'
     const speed = c.vel.length() / 36
     // Pull out and flatten the camera arm for a ball directly overhead or
     // beneath the car. Approach the ceiling from below with world up intact.
@@ -212,11 +213,53 @@ export class Chase {
   }
 }
 
+// A wide opening shot shows both formations. As play approaches the
+// camera rail, move along the sideline to keep high rebounds in view.
+export class Sideline {
+  readonly camera = new T.PerspectiveCamera(54, 1, 0.12, 700)
+  private focus = new V()
+  private ball?: Session['ball']
+  private rail = 1
+  adjust(game: Session, w: number, h: number, dt: number) {
+    const cam = this.camera
+    const ball = game.ball.pos
+    if (this.ball !== game.ball) this.focus.copy(ball)
+    this.ball = game.ball
+    this.focus.lerp(ball, 1 - Math.exp(-7 * dt))
+    this.focus.sub(ball).clampLength(0, 4).add(ball)
+    const { x, y, z } = this.focus
+    const near = T.MathUtils.smoothstep(x, 33, 59)
+    // Pick the open end of the rail on approach. Hold it across midfield
+    // so small bounces cannot alternate the camera from side to side.
+    if (!near || z * this.rail > 60) this.rail = z < 0 ? 1 : -1
+    const wide = T.MathUtils.smoothstep(game.countdown, 0, 1)
+    cam.position.set(
+      Math.min(66, x + 37 + 29 * wide),
+      Math.min(height - 4, 20 + 10 * near + 11 * wide + y * 0.6),
+      T.MathUtils.lerp(z * 0.79, z + 24 * this.rail, near),
+    )
+    clipCamera(cam.position, ball, 1, surface)
+    const aim = this.focus.clone().lerp(ball, near * 0.7)
+    cam.lookAt(aim)
+    cam.aspect = w / h
+    const field = clamp(73 / cam.aspect, 48, 96) + 10 * near
+    const kickoff = T.MathUtils.radToDeg(2 * Math.atan(1.24 / cam.aspect))
+    cam.fov = T.MathUtils.lerp(field, Math.max(field, kickoff), wide)
+    cam.updateProjectionMatrix()
+    return cam
+  }
+}
+
+const botModels = [2, 4, 0, 5, 1, 3, 6, 8]
+const botColours = [1, 6, 0, 2, 3, 4, 5, 0]
+
 export class World {
   private renderer: T.WebGLRenderer
   private scene = new T.Scene()
   private celebration = new Celebration(this.scene)
   private impacts = new Impacts(this.scene)
+  private magnets = new MagnetTrails(this.scene)
+  private sideline = new Sideline()
   private previewPads = PADS.map(() => 0)
   private pads = new Pads(this.scene)
   private broadcast = new T.PerspectiveCamera(48, 1, 0.12, 700)
@@ -260,7 +303,7 @@ export class World {
     pmrem.dispose()
     await prepare
     this.scene.add(this.ball, this.ballShadow, this.ring)
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < MAX_CARS; i++) {
       const m = createVehicle(i),
         s = shadow(4.5, 8.4)
       this.models.push(m)
@@ -384,12 +427,8 @@ export class World {
     this.ring.position.y = 0.039
     this.ring.visible = !demo && this.ball.visible
     const humans = game?.humans ?? []
-    // Reserve both human finishes up front, so the first bot keeps its paint when a friend joins.
-    const botPaint = game?.againstBots
-      ? [1, 6, 2, 3, 5, 0, 4].filter((finish) => finish !== paintIds[0] && finish !== paintIds[1])
-      : []
     this.impacts.begin()
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < MAX_CARS; i++) {
       const view = this.models[i],
         shade = this.shadows[i],
         p = game?.drivers.find((p) => p.car.id === i),
@@ -397,14 +436,18 @@ export class World {
       view.root.visible = shade.visible = demo ? i === 0 && !preview && !browse : frame ? !!snapshot : !!p
       if (!view.root.visible) continue
       const body = snapshot ?? p?.car
+      const team = game && game.mode !== 'practice' ? (snapshot?.team ?? p?.team) : undefined
       if (body?.respawn) {
-        this.impacts.burst(body.pos, body.respawn)
+        this.impacts.burst(body.pos, body.respawn, team)
         view.root.visible = shade.visible = false
         continue
       }
       const bot = snapshot?.bot ?? p?.bot
-      view.setModel(garage ? garage.model : bot ? (i === 2 ? 2 : 4) : modelIds[i])
-      view.setFinish(garage ? garage.finish : bot ? botPaint[i - 2] : paintIds[i])
+      const slot = game?.mode === 'teams' ? i : i - 2
+      view.setModel(garage ? garage.model : bot ? botModels[slot] : modelIds[i])
+      view.setFinish(garage ? garage.finish : bot ? botColours[slot] : paintIds[i], team, body?.grounded)
+      if (body && (snapshot?.magnet ?? p?.magnet) && (frame || !game?.countdown) && this.ball.visible)
+        this.magnets.draw(ball.position, body.pos, highlight?.age ?? this.elapsed)
       if (snapshot) {
         view.root.position.copy(snapshot.pos)
         view.root.quaternion.copy(snapshot.q)
@@ -446,6 +489,7 @@ export class World {
       shade.scale.setScalar(clamp(pos.y * 0.08 + 0.92, 0.98, 1.4))
     }
     this.impacts.end()
+    this.magnets.upload()
     renderer.setScissorTest(false)
     renderer.clear()
     if (browse) {
@@ -487,10 +531,15 @@ export class World {
     }
     const views = splitRects(humans.length, w, h)
     renderer.setScissorTest(true)
-    const viewsHUD = humans.map((p, i) => {
-      const r = views[i]
-      if (!this.cameras.has(p.car)) this.cameras.set(p.car, new Chase())
-      const camera = this.cameras.get(p.car)!.adjust(p, game, r, dt)
+    const viewsHUD = views.map((r, i) => {
+      const p = humans[i]
+      const subject = p ?? game.drivers[game.follow]
+      let camera: T.PerspectiveCamera
+      if (subject) {
+        if (!this.cameras.has(subject.car)) this.cameras.set(subject.car, new Chase())
+        const driver = p ?? { ...subject, tracking: true }
+        camera = this.cameras.get(subject.car)!.adjust(driver, game, r, dt)
+      } else camera = this.sideline.adjust(game, w, h, dt)
       renderer.setScissor(r.left, h - r.top - r.h, r.w, r.h)
       renderer.setViewport(r.left, h - r.top - r.h, r.w, r.h)
       renderer.render(this.scene, camera)
@@ -502,10 +551,10 @@ export class World {
       const tags = game.drivers
         .filter((d) => d !== p)
         .map(({ car, bot }) => {
-          if (car.respawn) return null
+          if (car.respawn || car === subject?.car) return null
           const anchor = car.pos.clone().applyMatrix4(camera.matrixWorldInverse)
           if (anchor.z >= -2) return null
-          anchor.y += VEHICLES[modelIds[car.id]].file === 'semi' && !bot ? 2.85 : 1.75
+          anchor.y += !bot && VEHICLES[modelIds[car.id]].file === 'semi' ? 2.85 : 1.75
           anchor.applyMatrix4(camera.projectionMatrix)
           if (Math.abs(anchor.x) > 0.95 || Math.abs(anchor.y) > 0.94) return null
           // Keep the opponent visible at kickoff, above the ball instead of behind it.
@@ -519,6 +568,18 @@ export class World {
           }
           return { x: (1 + anchor.x) * 50, y: (1 - anchor.y) * 50 }
         })
+      // Stack nearby labels instead of obscuring one with another.
+      const taken: { x: number; y: number }[] = []
+      for (const tag of tags) {
+        if (!tag) continue
+        while (
+          taken.some(
+            (other) => Math.abs(tag.x - other.x) * r.w < 5600 && Math.abs(tag.y - other.y) * r.h < 2250,
+          )
+        )
+          tag.y -= 2300 / r.h
+        taken.push(tag)
+      }
       return { arrow, tags }
     })
     renderer.setScissorTest(false)

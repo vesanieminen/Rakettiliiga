@@ -97,3 +97,20 @@ test('Free play supports demolitions, and a goal preserves the impact in replay'
   assert.equal(g.goalClip!.frames[0].cars[0].respawn, 0)
   assert.equal(a.charge, 1)
 })
+
+test('the faster of two boosted opponents survives regardless of driver order', () => {
+  for (const reverse of [false, true])
+    for (const secondWins of [false, true]) {
+      const { g, a, b } = collision()
+      a.car.vel.z = secondWins ? -34 : -36
+      b.car.vel.z = secondWins ? 36 : 34
+      b.controls.boost = true
+      if (reverse) g.drivers.reverse()
+      run(g, 1)
+      assert.equal(g.demolitions, 1)
+      const [faster, slower] = secondWins ? [b, a] : [a, b]
+      assert.equal(faster.car.respawn, 0)
+      assert.equal(slower.car.respawn, RESPAWN_TIME)
+      assert.equal(slower.car.demolishedBy, faster.car.id)
+    }
+})

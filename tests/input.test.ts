@@ -44,4 +44,17 @@ test('gamepad and keyboard keep slide, roll, pitch, jump and boost independent',
   const [shoulder, cleared] = read()
   assert.ok(shoulder.airRoll && !shoulder.slide)
   assert.ok(!cleared.slide && !cleared.boost && !cleared.airRoll && !cleared.brake)
+  // Hard steering must never switch the magnet. Only the button edge toggles it.
+  const magnets = () => poll(1 / 120).map((d) => d.magnet)
+  pad.axes[0] = 1
+  assert.deepEqual(magnets(), [false, false])
+  for (const code of ['KeyM', 'Numpad6']) {
+    pad.buttons[15].value = 1
+    events.dispatchEvent(Object.assign(new Event('keydown'), { code }))
+    assert.deepEqual(magnets(), [true, true])
+    assert.deepEqual(magnets(), [false, false])
+    pad.buttons[15].value = 0
+    events.dispatchEvent(Object.assign(new Event('keyup'), { code }))
+    assert.deepEqual(magnets(), [false, false])
+  }
 })

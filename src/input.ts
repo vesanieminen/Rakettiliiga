@@ -8,6 +8,7 @@ export type Device = {
   menu: boolean
   back: boolean
   tracker: boolean
+  magnet: boolean
   exit: boolean
   car: boolean
   ball: boolean
@@ -43,6 +44,8 @@ const controlKeys = [
   'KeyA',
   'KeyD',
   'KeyX',
+  'KeyM',
+  'Numpad6',
   'Enter',
   'Escape',
   'Backspace',
@@ -106,6 +109,7 @@ export function poll(dt: number) {
       menu: edge(9),
       back: edge(1),
       tracker: edge(3),
+      magnet: edge(15),
       exit: b[8] && held < 0.8 && held + dt >= 0.8,
       car: edge(13),
       ball: edge(14),
@@ -143,7 +147,7 @@ export function poll(dt: number) {
       k('KeyT'),
       k('KeyR'),
       k('KeyF'),
-      0,
+      k('KeyM') || k('Numpad6'),
       0,
       0,
       k('Enter'),

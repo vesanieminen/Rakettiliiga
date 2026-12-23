@@ -1,6 +1,7 @@
 import './style.css'
 import './mobile.css'
 import './display.css'
+import './matches.css'
 import { version } from '../package.json'
 import { applyUpdate, registerGame } from './updates'
 import {
@@ -21,7 +22,9 @@ import { FINISHES, VEHICLES } from './vehicle'
 import { Venues } from './venue'
 import { World } from './world'
 import { poll, gamepads, type Device } from './input'
-import { Session, HZ, PAINT, TEAM, neutral, modeNames, type Mode } from './session'
+import { Session, HZ, PAINT, TEAM, neutral, modeNames, defaults, type TeamSize, type Mode } from './session'
+import { difficulties } from './bots'
+import { EFFECTS } from './celebration'
 import { splitRects } from './positions'
 import { atRammingSpeed, canJump, skidLevel } from './physics'
 import {
@@ -59,6 +62,8 @@ function preferredDevice() {
 }
 let audioPreview = 0
 const icons = {
+  watch: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
+  magnet: '<path d="M4 4h5v9a3 3 0 0 0 6 0V4h5v9a8 8 0 0 1-16 0ZM4 8h5m6 0h5"/>',
   arenas: '<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zm6-3v15m6-12v15"/>',
   solo: '<rect x="4" y="7" width="16" height="13" rx="4"/><path d="M12 7V3M10 3h4M9 12v1m6-1v1m-6 3h6M2 12v3m20-3v3"/>',
   garage: '<path d="M3 19V9l9-5 9 5v10M6 17v-6h12v6M6 14h12M6 17h12"/>',
@@ -116,13 +121,60 @@ const guide = [
   ['Powerslide (hold)', 'Square / X', 'X'],
   ['Air roll (hold)', 'L2 / LT', 'Q'],
   ['Orbit camera', 'Right stick', 'Arrows'],
-  ['Ball camera', 'Triangle / Y', 'E'],
+  ['Ball camera · spectator view', 'Triangle / Y', 'E'],
+  ['Magnet vs bots', 'D-pad right', 'M · Numpad 6'],
   ['Lob · reset car', 'D-pad up · down', 'T · R'],
   ['Reset ball', 'D-pad left', 'F'],
   ['Join · pause', 'Cross / A · Menu', 'Enter · Esc'],
   ['Skip replay', 'Cross · Square / A · X', 'Space · X'],
   ['Leave (hold)', 'Create / View', 'Backspace'],
 ]
+const settings = { ...defaults }
+const sizes = ['1v1', '2v2', '3v3', '4v4']
+function matchMenu() {
+  const size = settings.size
+  const side = sizes[size - 1]
+  const formation = [
+    [85, 48],
+    [76, 69],
+    [46, 27],
+    [38, 61],
+  ]
+  const teams = [0, 1]
+    .map((team) => {
+      const dots = formation.slice(0, size).map(
+        ([x, y], i) =>
+          `<g transform="translate(${x} ${i === 0 && size > 1 ? 30 : y})">
+        <circle r="10" opacity=".14" fill="currentColor"/><circle r="5" fill="currentColor"/>
+        <path d="M-1.5 -2 2 0 -1.5 2Z" fill="#062732" stroke="none"/></g>`,
+      )
+      return `<g style="color:${PAINT[team]}" transform="rotate(${team * 180} 135 48)">${dots.join('')}</g>`
+    })
+    .join('')
+  const option = (mode: string, icon: Icon, label: string, detail: string, count: string) =>
+    `<button data-do="${mode}" class="action match-option">${svg(icon)}<span>${label}<small>${detail}</small></span><b>${count}</b>${svg('arrow')}</button>`
+  return `<div class="match-grid"><div class="match-actions">
+    ${option(size === 1 ? 'solo' : 'teams', 'play', size === 1 ? 'Solo vs bot' : 'Play vs bots', size === 1 ? 'Take on one AI opponent.' : 'Join Mint. Bots fill open seats.', side)}
+    ${option('spectate', 'watch', 'Spectate', 'Watch a bot match or jump in.', 2 * size + ' bots')}
+    <div class="local-label">Local play</div>
+    ${option('coop', 'players', 'Co-op vs bots', 'Wait for a friend before kickoff.', '2v2')}
+    ${option('match', 'match', 'Local versus', 'Play with friends, no bots.', '2–4P')}
+    ${action('home', 'Back', 'back')}
+    </div><div class="match-settings">
+    <svg class="lineup" viewBox="0 0 270 96" aria-label="${side} lineup" role="img">
+      <g stroke="currentColor" stroke-width="1" opacity=".32">
+        <rect x="11" y="6" width="248" height="84" rx="18"/>
+        <path d="M135 6v84M11 26h23v44H11m248-44h-23v44h23"/><circle cx="135" cy="48" r="20"/>
+      </g>
+      <path d="M8 36v24" stroke="var(--mint)" stroke-width="4"/><path d="M262 36v24" stroke="#ff896f" stroke-width="4"/>
+      <circle cx="135" cy="48" r="4" fill="white"/>${teams}
+    </svg>
+    ${choices('size', 'Team size', sizes, size - 1)}
+    ${choices('difficulty', 'Bot difficulty', difficulties, difficulties.indexOf(settings.difficulty))}
+    <button class="magnet-switch" data-do="magnet" aria-pressed="${settings.magnet}">${svg('magnet')}Ball magnet <strong>${settings.magnet ? 'On' : 'Off'}</strong></button>
+    <div class="magnet-note">Vs bots · Toggle with D-pad → or M</div>
+    </div></div>`
+}
 let world: World, game: Session | undefined
 let garage: Garage | undefined
 let highlight: Highlight | undefined
@@ -177,7 +229,7 @@ function hud() {
     const { side, speed, scorer } = highlight.clip
     const team = side < 0 ? 0 : 1
     const match = game.mode !== 'practice' && !game.waiting
-    const who = scorer ? (scorer.bot ? 'BOT ' + (scorer.id - 1) : 'P' + (scorer.id + 1)) : ''
+    const who = scorer ? game.label(scorer.id, scorer.bot) : ''
     const own = match && scorer && scorer.team !== team
     ui.innerHTML = `<section class="reel" style="--label:${PAINT[match ? team : (scorer?.id ?? 0)]}">
       <div class="goal-title"><strong>${match ? TEAM[team] + ' scores' : 'Goal!'}</strong>${match ? '<span>' + game.scores.join(' – ') + '</span>' : ''}</div>
@@ -194,10 +246,9 @@ function hud() {
     '<section class="game ' +
     (n > 1 ? 'split' : '') +
     '">' +
-    game.humans
+    (n ? game.humans : [undefined])
       .map((p, i) => {
         const r = rects[i],
-          name = 'P' + (p.car.id + 1),
           match = game!.mode !== 'practice'
         const tags = game!.drivers
           .filter((d) => d !== p)
@@ -206,12 +257,22 @@ function hud() {
               '<div class="tag" hidden style="--label:' +
               PAINT[match ? d.team : d.car.id] +
               '">' +
-              (d.bot ? 'BOT ' + (d.car.id - 1) : 'P' + (d.car.id + 1)) +
+              game!.label(d.car.id, d.bot) +
               '</div>',
           )
           .join('')
+        if (!p)
+          return `<div class="cell audience">${tags}
+          <div class="live-badge"><i></i>Live <span>${sizes[game!.size - 1]} · ${game!.settings.difficulty}</span></div>
+          <div class="view-controls">
+            <button data-do="view">${svg('watch')}<span>Broadcast</span><small>△ / Y</small></button>
+            <button data-do="join">${svg('gamepad')}Join Mint <small>✕ / A</small></button>
+          </div></div>`
+        const name = game!.label(p.car.id, false)
         return (
-          '<div class="cell" style="left:' +
+          '<div class="cell' +
+          (match && r.left > 0 && !r.top ? ' top-right' : '') +
+          '" style="left:' +
           r.left +
           'px;top:' +
           r.top +
@@ -223,7 +284,9 @@ function hud() {
           PAINT[match ? p.team : p.car.id] +
           '"><div class="name">' +
           name +
-          ' <span></span><i hidden>2nd jump</i></div><div class="speed"><b></b><span>KM/H</span><div class="boost"><label><svg viewBox="0 0 24 24"><path fill="currentColor" d="M14 2 4 14h7l-2 8 11-13h-7z"/></svg>BOOST</label><i></i><div class="gauge"></div></div></div><div class="arrow"></div><div class="impact-label"></div>' +
+          ' <span></span><i hidden>2nd jump</i></div><div class="magnet-on" hidden>' +
+          svg('magnet') +
+          'Magnet</div><div class="speed"><b></b><span>KM/H</span><div class="boost"><label><svg viewBox="0 0 24 24"><path fill="currentColor" d="M14 2 4 14h7l-2 8 11-13h-7z"/></svg>BOOST</label><i></i><div class="gauge"></div></div></div><div class="arrow"></div><div class="impact-label"></div>' +
           tags +
           '</div>'
         )
@@ -236,7 +299,7 @@ function hud() {
     const field = ui.querySelector<HTMLElement>('.game')!
     field.classList.add('touch-game')
     field.classList.toggle('practice', game.mode === 'practice')
-    touch.mount(field, game.mode === 'practice')
+    touch.mount(field, game.mode === 'practice', game.againstBots)
   }
 }
 function fullscreenTool() {
@@ -317,13 +380,7 @@ function setScreen(s: Screen) {
     if (s === 'matches') {
       kicker = venues.name + ' · 3 minutes · Sudden death on ties'
       title = 'Play match'
-      const option = (mode: Mode, icon: Icon, detail: string, count: string) =>
-        `<button data-do="${mode}" class="action match-option">${svg(icon)}<span>${modeNames[mode]}<small>${detail}</small></span><b>${count}</b>${svg('arrow')}</button>`
-      content =
-        option('solo', 'solo', 'Take on one AI opponent.', '1v1') +
-        option('coop', 'players', 'Team up locally against two bots.', '2v2') +
-        option('match', 'match', 'Play against friends on this screen.', '2–4P') +
-        action('home', 'Back', 'back')
+      content = matchMenu()
     }
     if (s === 'install') {
       kicker = 'Rakettiliiga'
@@ -356,7 +413,7 @@ function setScreen(s: Screen) {
         guide
           .map((row, i) => row.map((t) => (i ? '<span>' + t + '</span>' : '<b>' + t + '</b>')).join(''))
           .join('') +
-        '</div><p>Jump once to lift off. Use the left stick to angle the nose up or down. Tap Jump again with the stick centred for extra height or hold a direction to flip that way. Hold forward or W through both jumps for a front flip. Pull back and boost to fly. Carry speed up walls and keep boosting across the ceiling. Release boost to drop.</p><p>Hold Square / X to swing the tail out. In the air, steer to turn or hold L2 / LT and steer to roll. Hit a rival nose-first when your speed turns gold (119 km/h) to demolish them for 2.5 seconds. Teammates are safe. Join during play with a spare controller. Drive over a gold bolt in any corner or on either side of midfield to refill boost. Pads recharge after 8 seconds. Free play has unlimited boost and no opponents.</p>' +
+        '</div><p>Jump once to lift off. Use the left stick to angle the nose up or down. Tap Jump again with the stick centred for extra height or hold a direction to flip that way. Hold forward or W through both jumps for a front flip. Pull back and boost to fly. Carry speed up walls and keep boosting across the ceiling. Release boost to drop.</p><p>Hold Square / X to swing the tail out. In the air, steer to turn or hold L2 / LT and steer to roll. A direct hit at gold speed (119 km/h) demolishes the slower rival for 2.5 seconds. Equal speeds destroy both cars. Teammates are safe. Join during play with a spare controller. Drive over a gold bolt in any corner or on either side of midfield to refill boost. Pads recharge after 8 seconds. Free play has unlimited boost and no opponents.</p><p>In bot matches, press D-pad right, M or the Magnet button to pull the ball from up to 54 m away. Press again to switch off. When spectating, use Triangle / Y or E to cycle views and Cross / A or Enter to take the wheel.</p>' +
         action('back', 'Back', 'back')
     }
     if (s === 'credits') {
@@ -368,37 +425,56 @@ function setScreen(s: Screen) {
         action('back', 'Back', 'back')
     }
     if (s === 'pause' && game) {
-      const p = game.drivers.find((p) => p.device === owner) || game.drivers[0]
+      const p = game.humans.find((p) => p.device === owner) || game.humans[0]
       title = 'Paused'
-      kicker = 'P' + (p.car.id + 1) + ' · ' + modeNames[game.mode]
+      kicker =
+        (p ? 'P' + (p.car.id + 1) : 'Spectating') +
+        ' · ' +
+        (game.againstBots ? sizes[game.size - 1] + ' · ' + game.settings.difficulty : modeNames[game.mode])
       content =
         action('resume', 'Resume', 'play') +
-        action('garage', 'Garage', 'garage') +
+        (p ? action('garage', 'Garage', 'garage') : action('join', 'Join Mint', 'gamepad')) +
         action('arenas', 'Arenas', 'arenas') +
         action('controls', 'Controls', 'gamepad') +
         action('audio', 'Sound settings', soundOn() ? 'sound' : 'muted') +
         action('restart', 'Restart session') +
-        action('leave', 'Leave as P' + (p.car.id + 1)) +
+        (p
+          ? action(
+              'leave',
+              game.mode === 'teams' && game.humans.length === 1
+                ? 'Spectate'
+                : 'Leave as P' + (p.car.id + 1),
+            )
+          : '') +
         action('home', 'End session') +
         `<div class="pause-tools">${fullscreenTool()}</div>`
     }
     if (s === 'result' && game) {
       kicker = 'Full time · ' + game.scores.join(' – ')
       const won = game.scores[0] > game.scores[1]
-      title = game.againstBots
-        ? won
-          ? game.mode === 'coop'
-            ? 'Team victory'
-            : 'You win'
-          : game.mode === 'coop'
-            ? 'Bots win'
+      title =
+        game.mode === 'solo'
+          ? won
+            ? 'You win'
             : 'Bot wins'
-        : TEAM[won ? 0 : 1] + ' wins'
+          : game.mode === 'coop'
+            ? won
+              ? 'Team victory'
+              : 'Bots win'
+            : TEAM[won ? 0 : 1] + ' wins'
       content = action('restart', 'Rematch', 'match') + action('home', 'Main menu', 'back')
     }
     ui.innerHTML =
       '<section class="shade"><div class="panel ' +
-      (s === 'controls' ? 'help' : s === 'audio' ? 'sound-panel' : s === 'install' ? 'install-panel' : '') +
+      (s === 'matches'
+        ? 'match-panel'
+        : s === 'controls'
+          ? 'help'
+          : s === 'audio'
+            ? 'sound-panel'
+            : s === 'install'
+              ? 'install-panel'
+              : '') +
       '">' +
       (s === 'install' && canInstall() ? '<img src="./icons/volley-192.png" alt="">' : '') +
       '<div class="kicker">' +
@@ -415,7 +491,7 @@ function setScreen(s: Screen) {
 }
 function start(mode: Mode, ids: string[]) {
   highlight = undefined
-  game = new Session(mode)
+  game = new Session(mode, settings)
   for (const id of ids) game.join(id)
   accumulator = 0
   hint = 6
@@ -428,12 +504,12 @@ function leave(id: string) {
   if (!p) return
   game.leave(id)
   notice('P' + (p.car.id + 1) + ' left')
-  if (!game.humans.length) {
+  if (!game.humans.length && !game.spectating) {
     garage = undefined
     setScreen('home')
   } else if (screen === 'game') hud()
   else if (owner === id) {
-    owner = game.drivers[0].device
+    owner = game.humans[0]?.device ?? ''
     garage = undefined
     setScreen('game')
   }
@@ -475,10 +551,27 @@ function command(which: string, id = '') {
     setScreen(returnTo)
   }
   if (which === 'matches') setScreen('matches')
+  if (screen === 'matches' && /^(size|difficulty|magnet)/.test(which)) {
+    const index = Number(which.slice(-1))
+    if (which.startsWith('size')) settings.size = (index + 1) as TeamSize
+    else if (which.startsWith('difficulty')) settings.difficulty = difficulties[index]
+    else settings.magnet = !settings.magnet
+    setScreen('matches')
+    select(buttons.findIndex((b) => b.dataset.do === which))
+    return
+  }
+  if (which === 'spectate') return start('teams', [])
+  if (which === 'teams') return start('teams', [id || preferredDevice()])
+  if (which === 'view' && game?.spectating) game.cycleView()
+  if (which === 'join' && game?.spectating) {
+    game.join(id || preferredDevice())
+    setScreen('game')
+    return
+  }
   if (which === 'practice' || which === 'match' || which === 'solo' || which === 'coop')
     start(which, [id || preferredDevice()])
   if (which === 'pause' && game) {
-    owner = id || game.drivers[0].device
+    owner = id || game.humans[0]?.device || ''
     for (const p of game.drivers) p.controls = neutral()
     setScreen('pause')
   }
@@ -617,7 +710,17 @@ function readDevices(dt: number) {
       continue
     }
     if (screen !== 'game' || !game) {
-      if (screen === 'audio' && d.side && buttons[focus]?.closest('.sound-levels')) {
+      if (screen === 'matches' && d.side && focus < 2) {
+        const previous = focus
+        command('size' + ((settings.size - 1 + d.side + 4) % 4))
+        select(previous)
+        return
+      }
+      if (
+        (screen === 'audio' || screen === 'matches') &&
+        d.side &&
+        buttons[focus]?.closest('.sound-levels')
+      ) {
         const adjacent = buttons[focus + d.side]
         if (adjacent?.parentElement === buttons[focus].parentElement) command(adjacent.dataset.do!)
         return
@@ -627,7 +730,7 @@ function readDevices(dt: number) {
       else if (d.nav) {
         // Treat each segmented setting as a single D-pad row.
         let next = focus + d.nav
-        if (screen === 'audio') {
+        if (screen === 'audio' || screen === 'matches') {
           const row = buttons[focus]?.closest('.sound-levels')
           if (row) while (buttons[next]?.parentElement === row) next += d.nav
           const current = buttons[next]
@@ -669,6 +772,12 @@ function readDevices(dt: number) {
       }
       continue
     }
+    if (game.spectating) {
+      if (d.menu) return command('pause')
+      if (d.launch) return command('join', d.id)
+      if (d.tracker || d.model || d.side) game.cycleView(d.model || d.side || 1)
+      continue
+    }
     const p = game.drivers.find((p) => p.device === d.id)
     if (!p) {
       if (d.launch || (d.menu && d.id !== 'keys')) {
@@ -677,7 +786,7 @@ function readDevices(dt: number) {
           hud()
           notice('P' + (joined.car.id + 1) + ' joined')
           tone(330, 690, 0.18)
-        } else notice(game.againstBots ? 'Both co-op seats are taken' : 'Four players already connected')
+        } else notice(game.againstBots ? 'All teammate seats are taken' : 'Four players already connected')
       } else if (d.menu && d.id === 'keys') command('pause')
       continue
     }
@@ -686,6 +795,11 @@ function readDevices(dt: number) {
       return
     }
     if (d.tracker) p.tracking = !p.tracking
+    if (d.magnet && game.againstBots) {
+      game.toggleMagnet(p)
+      tone(p.magnet ? 420 : 700, p.magnet ? 880 : 360, 0.13)
+      notice(game.label(p.car.id, false) + ' · Magnet ' + (p.magnet ? 'on' : 'off'))
+    }
     if (d.car || d.ball || d.lob) game.practiceAction(p, d.car ? 'car' : d.ball ? 'ball' : 'lob')
     if (d.input.jump && canJump(p.car) && !game.countdown) {
       if (p.car.grounded) tone(185, 550, 0.14)
@@ -729,12 +843,16 @@ function updateHUD(g: Session, views: ReturnType<World['draw']>) {
   }
   const stat = ui.querySelector('.status')!
   const humans = g.humans
-  const keyboard = humans[0].device === 'keys'
+  const keyboard = humans[0]?.device === 'keys'
   const join =
     'Cross / A to join' + (!humans.some((p) => p.device === 'keys') ? ' · Enter for keyboard' : '')
   let tips = ''
   if (g.waiting) tips = (g.againstBots ? 'Waiting for teammate' : 'Waiting for a rival') + ' · ' + join
-  else if (g.againstBots) {
+  else if (g.mode === 'teams') {
+    if (!g.spectating && hint > 0)
+      tips = sizes[g.size - 1] + ' · Attack the coral goal · ' + (keyboard ? 'M' : 'D-pad →') + ' magnet'
+    else if (!g.spectating && humans.length < g.size) tips = join
+  } else if (g.againstBots) {
     if (g.mode === 'solo')
       tips = hint > 0 ? '1v1 · Attack the coral goal' : 'Add teammate for 2v2 · ' + join
     else if (hint > 0) tips = '2v2 · Attack the coral goal'
@@ -748,7 +866,7 @@ function updateHUD(g: Session, views: ReturnType<World['draw']>) {
   }
   const finger = humans.find((p) => p.device === 'touch')
   if (finger) {
-    touch.update(!finger.car.grounded, finger.tracking, finger.car.airJump)
+    touch.update(!finger.car.grounded, finger.tracking, finger.car.airJump, finger.magnet)
     if (g.waiting) tips = 'Waiting for player 2 · Connect a keyboard or two controllers'
     else if (hint > 0 && g.mode === 'practice') tips = 'Drag to look around'
     else if (hint > 0 && g.againstBots) tips = 'Attack the coral goal'
@@ -756,7 +874,23 @@ function updateHUD(g: Session, views: ReturnType<World['draw']>) {
   }
   set(stat, tips)
   ui.querySelectorAll<HTMLElement>('.cell').forEach((el, i) => {
+    el.querySelectorAll<HTMLElement>('.tag').forEach((tag, j) => {
+      const loc = views[i].tags[j]
+      tag.hidden = !loc
+      if (loc) {
+        tag.style.left = loc.x + '%'
+        tag.style.top = loc.y + '%'
+      }
+    })
     const p = humans[i]
+    if (!p) {
+      set(
+        el.querySelector('[data-do="view"] span')!,
+        g.follow < 0 ? 'Broadcast' : 'Follow · ' + g.label(g.follow, true),
+      )
+      return
+    }
+    el.querySelector<HTMLElement>('.magnet-on')!.hidden = !p.magnet || p.car.respawn > 0
     set(
       el.querySelector('.name span')!,
       (g.mode === 'practice' ? 'FREE PLAY' : TEAM[p.team].toUpperCase()) +
@@ -778,17 +912,9 @@ function updateHUD(g: Session, views: ReturnType<World['draw']>) {
       back
         ? 'Demolished · Back in ' + (Math.ceil(back * 10 - 1e-8) / 10).toFixed(1) + ' s'
         : victim
-          ? 'Demolished ' + (victim.bot ? 'Bot ' + (victim.car.id - 1) : 'P' + (victim.car.id + 1))
+          ? 'Demolished ' + g.label(victim.car.id, victim.bot)
           : '',
     )
-    el.querySelectorAll<HTMLElement>('.tag').forEach((tag, j) => {
-      const loc = views[i].tags[j]
-      tag.hidden = !loc
-      if (loc) {
-        tag.style.left = loc.x + '%'
-        tag.style.top = loc.y + '%'
-      }
-    })
     const angle = views[i].arrow,
       arrow = el.querySelector<HTMLElement>('.arrow')!
     set(arrow, angle == null ? '' : '➤')
@@ -837,7 +963,10 @@ function update(dt: number) {
       accumulator -= 1 / HZ
       if (game.goals !== prevGoals && game.goalClip) {
         const { scorer } = game.goalClip
-        highlight = new Highlight(game.goalClip, scorer?.bot ? scorer.id : effectIds[scorer?.id ?? 0])
+        highlight = new Highlight(
+          game.goalClip,
+          scorer?.bot ? scorer.id % EFFECTS.length : effectIds[scorer?.id ?? 0],
+        )
         engine()
         explosion(highlight.effect)
         stadium('goal')
@@ -925,6 +1054,10 @@ async function boot() {
             ball: highlight.frame.ball.pos.toArray(),
           },
           mode: game?.mode,
+          spectating: game?.spectating,
+          follow: game?.follow,
+          difficulty: game?.settings.difficulty,
+          size: game?.size,
           scores: game?.scores,
           waiting: game?.waiting,
           countdown: game?.countdown,
@@ -938,6 +1071,7 @@ async function boot() {
               device: p.device,
               controls: p.controls,
               bot: p.bot,
+              magnet: p.magnet,
               team: p.team,
               velocity: p.car.vel.toArray(),
               pos: p.car.pos.toArray(),

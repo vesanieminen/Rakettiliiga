@@ -1,8 +1,8 @@
-# Rakettiliiga · v0.9.2
+# Rakettiliiga · v0.10.0
 
 [Play in your browser](https://vesanieminen.github.io/Rakettiliiga/) · [Offline HTML](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html) · [Controls](#controls) · [Game plan](docs/GAME_PLAN.md) · [Physics comparison](docs/GAME_PLAN.md#7-how-the-prototype-compares-with-rocket-league) · [Credits and licences](ASSETS.md)
 
-A local car-soccer game for one to four players. Pick one of nine Teslas and take on friends or bots in four Finnish arenas. Drive up the wall, jump off the glass ceiling and boost into a volley.
+Play car soccer with up to four local drivers, or watch up to eight bots compete. Pick one of nine Teslas and take on friends or bots in four Finnish arenas. Drive up the wall, jump off the glass ceiling and boost into a volley.
 
 [![Rakettiliiga main menu at Satama](public/social/main-menu.png)](https://vesanieminen.github.io/Rakettiliiga/)
 
@@ -32,17 +32,23 @@ Choose **Free play** for untimed practice with unlimited boost, alone or with fr
 
 | Match | Who plays |
 | --- | --- |
+| **Play vs bots** | Pick 2v2, 3v3 or 4v4. Up to four local drivers share the Mint team. Bots fill every vacant slot, even mid-match. |
+| **Spectate** | Watch 1v1 through 4v4 with two to eight bots. Cycle between broadcast and individual cars with Triangle / Y or E. Choose **Join Mint** to take over a car. |
 | **Solo vs bot** | Start 1v1. A friend can join mid-rally to make it 2v2. When either player leaves, play continues 1v1. |
 | **Co-op vs bots** | Warm up until your teammate joins, then take on two bots together. |
 | **Local versus** | Two to four people on one screen. New players join the smaller team. |
 
-Press Cross / A on a spare controller or Enter on an unused keyboard to join. Hold Create / View or Backspace for 0.8 seconds to leave. In bot matches, your team attacks the coral goal.
+Press Cross / A on a spare controller or Enter on an unused keyboard to join. Hold Create / View or Backspace for 0.8 seconds to leave. In bot matches, your team attacks the coral goal. Each side has matching stripes, underglow and boost trails. Your Garage paint stays visible. In team matches, the last driver can select **Pause → Spectate** to keep watching.
 
-**Kickoffs** put both drivers 36 m from the ball in 1v1. In 2v2, each pair starts 36 m back, with one car 10.5 m left of centre and one 10.5 m right. All four face the ball.
+**Bot difficulty** sets how soon bots react and how far ahead they plan. Easy bots drive more slowly and save their boost. Normal bots predict rebounds and jump for shots. Hard bots also boost to recover on defence and aim across the goalkeeper.
+
+**Ball magnet** starts off. Enable it in **Play match** or toggle it during a bot match with D-pad right, M, Numpad 6 or the touch Magnet button. Each human can switch their own pull on or off. The effect reaches 54 m and weakens near the edge.
+
+**Kickoffs** put both drivers 36 m from the ball in 1v1. In 2v2, each pair starts 36 m back, with one car 10.5 m left of centre and one 10.5 m right. In 3v3 a third car starts 52 m back in the centre. In 4v4 the two rear cars start 52 m back and 25 m either side of centre. Every car faces the ball.
 
 **Boost lasts three seconds** from a full tank. In matches, look for a glowing lightning bolt near each corner and on either side of midfield. Drive over one to refill. Each pad takes eight seconds to light up again. Every kickoff restores all cars and pads.
 
-**Demolitions** take a rival out of play for 2.5 seconds. Build up at least 33 m/s (about 119 km/h) going forward and hit them nose-first while closing fast. Teammates are safe. In Free play, you can demolish any other driver.
+**Demolitions** take a rival out of play for 2.5 seconds. Build up at least 33 m/s (about 119 km/h) going forward and hit them nose-first while closing fast. The faster car survives. At equal speeds both cars explode. Teammates are safe. In Free play, you can demolish any other driver.
 
 ## Arenas
 
@@ -98,6 +104,7 @@ Tap once to start audio if you launched with a controller. Returning from anothe
 | Tap Jump twice | Hold Drive with the stick centred for extra lift. Hold the stick forward through both taps for a forward flip. |
 | Hold Boost, Slide or Roll | Accelerate in the direction the car faces, powerslide, or roll in the air. Brake becomes Roll during flight. |
 | Drag the field or tap Cam | Orbit while dragging or toggle ball tracking |
+| Tap Magnet in a bot match | Toggle attraction to your car |
 | Tap Lob, Ball or Reset in Free play | Set up an aerial shot, centre the ball or reset your car |
 
 **Gamepad and keyboard**
@@ -112,7 +119,8 @@ Tap once to start audio if you launched with a controller. Returning from anothe
 | Powerslide while steering | Hold Square | Hold X | Hold X |
 | Roll instead of yaw in flight | Hold L2 or L1 | Hold LT or LB | Hold Q |
 | Orbit the car | Right stick | Right stick | Arrow keys |
-| Track the ball | Triangle | Y | E |
+| Track the ball or cycle spectator view | Triangle | Y | E |
+| Toggle magnet against bots | D-pad right | D-pad right | M or Numpad 6 |
 | Lob, reset car, reset ball | D-pad ↑ ↓ ← | D-pad ↑ ↓ ← | T, R, F |
 | Join, pause, hold to leave | Cross, Options, Create | A, Menu, View | Enter, Esc, Backspace |
 | Skip goal replay | Cross or Square | A or X | Space, Enter or X |
@@ -155,7 +163,7 @@ On Linux you can also set `CHROMIUM_BIN` to an installed Chromium executable. Th
 1. `npm test` exercises the 120 Hz physics and session code.
 2. `npm run build` type-checks and generates the static site in `dist/` and the standalone file `dist/Rakettiliiga.html`.
 3. `npm run playtest` serves the build under `/Rakettiliiga/`. Playwright checks gameplay, split screens, virtual gamepads, keyboard input, touch gestures and controller handoff in Chromium. It also checks fullscreen, installation eligibility, offline driving with audio after an interruption and automatic updates before and during a match.
-4. Review the screenshots and audio in `test-results/` and repeat the [controller drills](docs/GAME_PLAN.md#4-playtest-v092) on hardware to check input response, sound and four-player performance.
+4. Review the screenshots and audio in `test-results/` and repeat the [controller drills](docs/GAME_PLAN.md#4-playtest-v0100) on hardware to check input response, sound and four-player performance.
 
 The production build generates a versioned service worker from the game files in `dist/`. Use `npm run preview` on localhost or serve the build over HTTPS to test installation. To regenerate the app icons from [the master artwork](docs/icon.png), run `sh scripts/icons.sh` with ImageMagick installed.
 

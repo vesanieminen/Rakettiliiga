@@ -4,7 +4,7 @@ import { Vector3 } from 'three'
 import { GoalRecorder, type GoalClip } from './replay'
 import { advanceJets, idleJets, type JetState } from './thrust'
 import { Fuel } from './fuel'
-import { updateBots } from './bots'
+import { updateBots, resetBot, type Difficulty } from './bots'
 export const HZ = 120
 const kickoff = (line * 3) / 8
 const flank = (kickoff * 7) / 24
@@ -18,12 +18,18 @@ export const neutral = (): Input => ({
   boost: false,
   slide: false,
 })
-export type Mode = 'practice' | 'match' | 'solo' | 'coop'
+export type Mode = 'practice' | 'match' | 'solo' | 'coop' | 'teams'
+export type TeamSize = 1 | 2 | 3 | 4
+export type MatchSettings = { size: TeamSize; difficulty: Difficulty; magnet: boolean }
+export const defaults: MatchSettings = { size: 1, difficulty: 'Normal', magnet: false }
+export const MAX_CARS = 8
+export const MAGNET_RANGE = 54
 export const modeNames: Record<Mode, string> = {
   practice: 'Free play',
   match: 'Local versus',
   solo: 'Solo vs bot',
   coop: 'Co-op vs bots',
+  teams: 'Team match',
 }
 export type Driver = {
   device: string
@@ -32,6 +38,7 @@ export type Driver = {
   team: number
   charge: number
   jets: JetState
+  magnet: boolean
   tracking: boolean
   controls: Input
   orbitX: number
@@ -58,9 +65,38 @@ export class Session {
   goalClip?: GoalClip
   pickups = 0
   demolitions = 0
-  constructor(public mode: Mode) {}
+  readonly settings: MatchSettings
+  private kickoffSide = 1
+  follow = -1
+  cycleView(direction = 1) {
+    if (!this.spectating) return
+    this.follow = ((this.follow + 1 + direction + this.drivers.length + 1) % (this.drivers.length + 1)) - 1
+  }
+  constructor(
+    public mode: Mode,
+    settings: Partial<MatchSettings> = {},
+  ) {
+    this.settings = { ...defaults, ...settings }
+    if (mode === 'teams') {
+      // Fixed teams keep the same cars in the same lanes throughout a match.
+      // People can take the wheel of a Mint car or give it back to its bot.
+      const size = this.settings.size
+      for (let i = 0; i < size * 2; i++) this.addDriver('bot' + (i + 1), i, +(i >= size), true)
+      this.kickoffSide = Math.random() < 0.5 ? -1 : 1
+      this.restart()
+    }
+  }
+  get spectating() {
+    return this.mode === 'teams' && this.drivers.every((p) => p.bot)
+  }
+  get size() {
+    return this.mode === 'teams' ? this.settings.size : this.mode === 'coop' ? 2 : 1
+  }
+  label(id: number, bot: boolean) {
+    return bot ? 'BOT ' + (this.mode === 'teams' ? id + 1 : id - 1) : 'P' + (id + 1)
+  }
   get againstBots() {
-    return this.mode === 'solo' || this.mode === 'coop'
+    return this.mode === 'solo' || this.mode === 'coop' || this.mode === 'teams'
   }
   get humans() {
     return this.againstBots ? this.drivers.filter((d) => !d.bot) : this.drivers
@@ -79,6 +115,7 @@ export class Session {
       charge: 1,
       jets: idleJets(),
       tracking: false,
+      magnet: !bot && this.againstBots && this.settings.magnet,
       controls: neutral(),
       orbitX: 0,
       orbitY: 0,
@@ -90,8 +127,25 @@ export class Session {
     return p
   }
 
+  private handover(p: Driver, device?: string) {
+    this.follow = -1
+    p.device = device ?? 'bot' + (p.car.id + 1)
+    p.bot = !device
+    p.controls = neutral()
+    p.magnet = !p.bot && this.settings.magnet
+    p.tracking = false
+    p.orbitX = p.orbitY = 0
+    resetBot(p.car)
+    return p
+  }
   join(device: string) {
-    if (this.drivers.length >= 4 || this.drivers.some((p) => p.device === device)) return
+    if (this.drivers.some((p) => p.device === device)) return
+    if (this.mode === 'teams') {
+      const seat = this.drivers.find((p) => p.team === 0 && p.bot)
+      if (seat) return this.handover(seat, device)
+      return
+    }
+    if (this.drivers.length >= 4) return
     const id = [0, 1, 2, 3].find((i) => !this.drivers.some((p) => p.car.id === i))!
     const waiting = this.waiting
     const balance = this.drivers.reduce((n, p) => n + (p.team === 0 ? 1 : -1), 0)
@@ -111,7 +165,12 @@ export class Session {
     return p
   }
   leave(device: string) {
-    if (!this.humans.some((p) => p.device === device)) return
+    const player = this.humans.find((p) => p.device === device)
+    if (!player) return
+    if (this.mode === 'teams') {
+      this.handover(player)
+      return
+    }
     this.drivers = this.drivers.filter((d) => d.device !== device)
     if (this.againstBots) {
       // Dropping back to 1v1 preserves both remaining cars and the ball.
@@ -140,9 +199,21 @@ export class Session {
       const side = team ? -1 : 1
       for (const [i, p] of players.entries()) {
         const c = this.resetCar(p)
-        const x = players.length === 2 ? (i ? flank : -flank) : 0
-        // Give the lone car in a 2v1 the same run-up as a flank starter.
-        const z = x ? kickoff : depth
+        // The extra pair in 3v3/4v4 covers midfield. Every slot has a
+        // corresponding opponent with exactly the same run-up.
+        const x =
+          players.length === 1
+            ? 0
+            : i < 2
+              ? i
+                ? flank
+                : -flank
+              : players.length === 3
+                ? 0
+                : i === 2
+                  ? -25
+                  : 25
+        const z = i >= 2 ? kickoff + 16 : x ? kickoff : depth
         c.pos.set(x ? side * x : 0, 0.83, side * z)
         c.q.setFromAxisAngle(new Vector3(0, 1, 0), Math.atan2(c.pos.x, c.pos.z))
       }
@@ -155,7 +226,9 @@ export class Session {
     const end = !practice && p.team === 1 ? -1 : 1
     const lane = practice ? [0, 9, -9, 18][c.id] : 0
     // A demolished car returns in its own half, away from the tackle.
-    const lanes = returning ? [18, -18, 9, -9, 27, -27, 0] : [lane, 9, -9, 18, -18, 27, -27]
+    const lanes = returning
+      ? [18, -18, 9, -9, 27, -27, 0, 36, -36, 45, -45]
+      : [lane, 9, -9, 18, -18, 27, -27]
     for (const x of lanes) {
       c.pos.set(end * x, 0.83, (returning ? returnDepth : practice ? 24 : kickoff) * end)
       if (
@@ -169,6 +242,7 @@ export class Session {
   }
   restart() {
     this.tape.reset()
+    if (this.mode === 'teams') this.kickoffSide = -Math.sign(this.kickoffSide) * (0.7 + Math.random() * 0.6)
     this.fuel.reset()
     this.ball = spawnBall()
     if (this.mode === 'practice') for (const p of this.drivers) this.position(p)
@@ -191,6 +265,26 @@ export class Session {
       this.ball.vel.set(0, 13.8, 0)
     }
   }
+  toggleMagnet(p: Driver) {
+    if (this.againstBots && !p.bot) p.magnet = !p.magnet
+  }
+  private attract(dt: number) {
+    // All pulls see the same incoming velocity and share one acceleration
+    // budget. The ball remains free to bounce, be intercepted or fly past.
+    let pull: Vector3 | undefined
+    for (const p of this.drivers) {
+      if (!p.magnet || p.bot || p.car.respawn) continue
+      const toCar = p.car.pos.clone().sub(this.ball.pos)
+      const distance = toCar.length()
+      if (distance < 0.01 || distance >= MAGNET_RANGE) continue
+      toCar.divideScalar(distance)
+      const approach = this.ball.vel.dot(toCar) - p.car.vel.dot(toCar)
+      const strength = Math.min(1, (MAGNET_RANGE - distance) / 22)
+      pull ??= new Vector3()
+      pull.addScaledVector(toCar, strength * Math.max(0, 30 - approach))
+    }
+    if (pull) this.ball.vel.addScaledVector(pull.clampLength(0, 32), dt)
+  }
   tick(dt: number) {
     if (this.ended) return
     this.remaining = Math.max(0, this.remaining - dt)
@@ -211,7 +305,10 @@ export class Session {
         this.ball,
         dt,
         this.fuel,
+        this.settings.difficulty,
+        this.kickoffSide,
       )
+    if (match && this.againstBots) this.attract(dt)
     const before = this.ball.vel.clone()
     const inputs = this.drivers.map((p) => {
       if (p.car.respawn) return neutral()

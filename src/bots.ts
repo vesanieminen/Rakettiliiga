@@ -4,6 +4,13 @@ import { PADS, type Fuel } from './fuel'
 import { step, type Ball, type Car } from './physics'
 import type { Driver } from './session'
 
+export const difficulties = ['Easy', 'Normal', 'Hard'] as const
+export type Difficulty = (typeof difficulties)[number]
+const skills = {
+  Easy: { interval: 0.26, horizon: 10, pace: 21, steering: 3, aim: 2.8 },
+  Normal: { interval: 0.06, horizon: 36, pace: 36, steering: 4.1, aim: 0 },
+  Hard: { interval: 0.032, horizon: 47, pace: 36, steering: 5.2, aim: 0 },
+}
 const { clamp } = MathUtils
 const memory = new WeakMap<
   Car,
@@ -17,6 +24,10 @@ const memory = new WeakMap<
   }
 >()
 
+export function resetBot(car: Car) {
+  memory.delete(car)
+}
+
 // A new car is spawned on each kickoff, clearing any previous reversing or shot plan.
 function state(car: Car) {
   let brain = memory.get(car)
@@ -29,12 +40,12 @@ function state(car: Car) {
 
 // Forecast a free ball, including rebounds off the curved walls. Only this
 // disposable copy is simulated. Real cars and charge advance in Session.tick.
-function predict(car: Car, ball: Ball, target: Vector3) {
+function predict(car: Car, ball: Ball, target: Vector3, horizon: number) {
   target.copy(ball.pos)
   if (ball.vel.lengthSq() < 0.1 && ball.pos.y < 2) return
   const future = { ...ball, pos: target, vel: ball.vel.clone(), spin: ball.spin.clone(), q: ball.q.clone() }
   const pace = clamp(car.vel.length() + 6, 18, 35)
-  for (let i = 0; i < 36; i++) {
+  for (let i = 0; i < horizon; i++) {
     if (target.y < 5.7 && Math.hypot(target.x - car.pos.x, target.z - car.pos.z) < 4 + (pace * i) / 24)
       break
     if (step([], future, [], 1 / 24)) break
@@ -76,7 +87,23 @@ function nearbyPad(fuel: Fuel, pos: Vector3, forward: Vector3, target: Vector3) 
   return best
 }
 
-function drive(driver: Driver, ball: Ball, striker: boolean, contested: boolean, dt: number, fuel?: Fuel) {
+type Role = 'striker' | 'cover' | 'wing' | 'keeper'
+
+function drive(
+  driver: Driver,
+  ball: Ball,
+  role: Role,
+  contested: boolean,
+  dt: number,
+  fuel: Fuel | undefined,
+  difficulty: Difficulty,
+  kickoffSide: number,
+) {
+  const skill = skills[difficulty]
+  const striker = role === 'striker'
+  const hard = difficulty === 'Hard'
+  const easy = difficulty === 'Easy'
+
   const { car, controls: input, charge } = driver
   const brain = state(car)
   const attack = driver.team === 0 ? -1 : 1
@@ -95,8 +122,8 @@ function drive(driver: Driver, ball: Ball, striker: boolean, contested: boolean,
 
   brain.rethink -= dt
   if (brain.rethink <= 0 || striker !== brain.striker) {
-    predict(car, ball, brain.intercept)
-    brain.rethink = 0.06
+    predict(car, ball, brain.intercept, skill.horizon)
+    brain.rethink = skill.interval
   }
   brain.striker = striker
   const contact = brain.intercept
@@ -114,7 +141,16 @@ function drive(driver: Driver, ball: Ball, striker: boolean, contested: boolean,
   const kickoff = ball.pos.x === 0 && ball.pos.z === 0 && ball.vel.lengthSq() < 0.01 && behind > 2
   const shoot = striker && (nearWall || danger || clear || kickoff)
   const target = contact.clone()
-  if (!striker) {
+  if (role === 'wing') {
+    // Offer a passing lane on the far side instead of chasing our striker.
+    const side = Math.abs(contact.x) > 5 ? -Math.sign(contact.x) : attack
+    target.x = side * 22 + contact.x * 0.16
+    target.z = attack * clamp(attack * contact.z - 10, -line + 23, line - 20)
+  } else if (role === 'keeper') {
+    // Shade the near post. A better placed defender can take the next shot.
+    target.x = clamp(contact.x * 0.56, -post + 2, post - 2)
+    target.z = -attack * (line - 10 - clamp(attack * contact.z * 0.35, 0, 25))
+  } else if (!striker) {
     // Cover the return lane between play and our goal, then rotate forward
     // when the first car overshoots a pass or takes itself up a wall.
     target.x = clamp(contact.x * 0.46, -post - 2, post + 2)
@@ -134,7 +170,14 @@ function drive(driver: Driver, ball: Ball, striker: boolean, contested: boolean,
   // Angle contested approaches away from a head-on deadlock. A teammate
   // on the back line remains free to collect a deflection.
   if (striker && contested && clear && distance < 16 && Math.abs(ball.pos.x) < 24) {
-    target.x += 0.87 * attack
+    // Two bots aiming for exactly opposite points can trap the ball on
+    // the centre spot forever. Aim across the same flank on contested starts.
+    target.x += kickoff && kickoffSide ? 1.35 * kickoffSide : 0.87 * attack
+  }
+  if (shoot && easy && distance < 20) target.x += skill.aim * Math.sin(pos.z * 0.06 + car.id)
+  if (shoot && hard && !kickoff && distance < 12 && !nearWall) {
+    // Cut across the ball to aim at the far side of the goal.
+    target.x += clamp(contact.x / 16, -1, 1) * 0.65
   }
   // Meet a shot across its path instead of turning our back to chase a
   // forecast that is already beyond us. Keep the nose toward midfield.
@@ -181,14 +224,21 @@ function drive(driver: Driver, ball: Ball, striker: boolean, contested: boolean,
   }
 
   input.slide = turn > 0.3
-  input.steer = clamp(error * 4.1, -1, 1)
+  input.steer = clamp(error * skill.steering, -1, 1)
   const cornerSpeed = turn > 0.95 ? 7 : turn > 0.48 ? 12 : turn > 0.2 ? 21 : 36
-  const limit = shoot || pad ? cornerSpeed : Math.min(cornerSpeed, Math.sqrt(44 * gap))
+  const limit = Math.min(
+    skill.pace,
+    shoot || pad ? cornerSpeed : Math.min(cornerSpeed, Math.sqrt(44 * gap)),
+  )
   input.brake = speed > limit + 2 ? 1 : 0
   input.throttle = speed < limit ? 1 : 0
-  if (pad) return
+  if (pad || easy) return
+  const recovery = hard && !striker && defending && gap > 22 && charge > 0.3
   input.boost =
-    striker && charge > 0.04 && turn < 0.14 && pos.y < 1.6 && (shoot || gap > 24) && (behind > 1 || danger)
+    charge > 0.04 &&
+    turn < (hard ? 0.19 : 0.14) &&
+    pos.y < 1.6 &&
+    (recovery || (striker && (shoot || gap > (hard ? 16 : 24)) && (behind > 1 || danger)))
   if (striker && turn < 0.14 && contact.y > 3.1 && contact.y < 5.7 && pos.y < 1.2 && speed > 7) {
     const arrival = (distance - 4) / speed
     if (arrival > 0.18 && arrival < 0.36) {
@@ -199,17 +249,42 @@ function drive(driver: Driver, ball: Ball, striker: boolean, contested: boolean,
   }
 }
 
-export function updateBots(drivers: Driver[], ball: Ball, dt: number, fuel?: Fuel): void {
-  const bots = drivers.filter((driver) => driver.bot)
-  const leaders: Driver[] = []
-  for (const driver of bots) {
-    const incumbent = leaders[driver.team]
-    if (!incumbent || cost(driver, ball) < cost(incumbent, ball)) leaders[driver.team] = driver
-  }
-  for (const driver of bots) {
-    const contested = drivers.some(
-      (other) => other.team !== driver.team && other.car.pos.distanceToSquared(ball.pos) < 225,
-    )
-    drive(driver, ball, leaders[driver.team] === driver, contested, dt, fuel)
+export function updateBots(
+  drivers: Driver[],
+  ball: Ball,
+  dt: number,
+  fuel?: Fuel,
+  difficulty: Difficulty = 'Normal',
+  kickoffSide = 0,
+) {
+  for (const team of [0, 1]) {
+    const allies = drivers.filter((d) => d.team === team)
+    const bots = allies.filter((d) => d.bot)
+    if (!bots.length) continue
+    const opponents = drivers.filter((d) => d.team !== team)
+    const contested = opponents.some((d) => d.car.pos.distanceToSquared(ball.pos) < 225)
+    const aiKickoff = opponents.some((d) => d.bot) && !allies.some((d) => !d.bot)
+    // Let a human with a good approach take the shot. Resume attacking when
+    // they pass the ball, stop short or rotate out of position.
+    bots.sort((a, b) => cost(a, ball) - cost(b, ball))
+    const attacking = allies.some((d) => {
+      if (d.bot || cost(d, ball) > cost(bots[0], ball) + 7) return false
+      return ball.pos.clone().sub(d.car.pos).normalize().dot(d.car.vel) > 7
+    })
+    const striker = attacking ? undefined : bots.shift()
+    // Assign the deepest remaining car to goal and keep the wide player
+    // separate from the central return lane. Roles rotate with possession.
+    const sign = team ? -1 : 1
+    const keeper =
+      allies.length >= 3 && bots.length > 1
+        ? bots.reduce((a, b) => (sign * a.car.pos.z >= sign * b.car.pos.z ? a : b))
+        : undefined
+    const wing = allies.length >= 3 && bots.length > 1 ? bots.find((d) => d !== keeper) : undefined
+    if (striker)
+      drive(striker, ball, 'striker', contested, dt, fuel, difficulty, aiKickoff ? kickoffSide : 0)
+    for (const driver of bots) {
+      const role = driver === keeper ? 'keeper' : driver === wing ? 'wing' : 'cover'
+      drive(driver, ball, role, contested, dt, fuel, difficulty, 0)
+    }
   }
 }

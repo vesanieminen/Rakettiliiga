@@ -4,7 +4,7 @@ import { PerspectiveCamera, Vector3 } from 'three'
 import { bar, back, halfWidth, height, line, radius } from '../src/goal.ts'
 import { step, surface } from '../src/physics.ts'
 import { neutral, Session } from '../src/session.ts'
-import { Chase } from '../src/world.ts'
+import { Chase, Sideline } from '../src/world.ts'
 
 const viewport = { left: 0, top: 0, w: 1280, h: 720 }
 const dt = 1 / 120
@@ -115,5 +115,28 @@ test('right-stick orbit near the wall and goal roof stays clear of the car', () 
       checkView(camera, pos)
       assert.ok(camera.position.distanceTo(pos) > 2.5, 'lens crosses the vehicle')
     }
+  }
+})
+
+test('broadcast frames all eight cars at kickoff and follows high balls and corners', () => {
+  const g = new Session('teams', { size: 4 })
+  for (const [w, h] of [
+    [1280, 720],
+    [390, 844],
+    [844, 390],
+  ]) {
+    const camera = new Sideline()
+    g.restart()
+    checkView(camera.adjust(g, w, h, dt), g.ball.pos, ...g.drivers.map((d) => d.car.pos))
+    g.countdown = 0
+    for (const x of [-68, 0, 28, 37, 40, 48, 52, 64, 69])
+      for (const y of [2, 18, 30, 32, 33])
+        for (const z of [-92, -86, -80, -70, -42, 0, 55, 80, 92]) {
+          g.ball.pos.set(x, y, z)
+          if (surface(g.ball.pos).distance < 1.8) continue
+          const cam = camera.adjust(g, w, h, 1)
+          checkView(cam, g.ball.pos)
+          assert.ok(cam.position.distanceTo(g.ball.pos) > 8, 'camera too close at ' + [x, y, z])
+        }
   }
 })
