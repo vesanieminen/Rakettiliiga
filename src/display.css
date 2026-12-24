@@ -3,6 +3,69 @@
   align-items: center;
   gap: 6px;
 }
+/* One reading for the shared canvas, including split screen and replays. */
+#fps:not([hidden]) {
+  position: fixed;
+  z-index: 3;
+  pointer-events: none;
+  top: max(16px, var(--inset-top) + 8px);
+  right: max(16px, var(--inset-right) + 8px);
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 5px;
+  padding: 7px 10px;
+  border-radius: 7px;
+  background: #071e2de6;
+  color: #d3ebe9;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1;
+}
+#fps b {
+  color: var(--mint);
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+#fps[data-screen='home'] {
+  top: calc(var(--tools-top) + 52px);
+  right: max(3.2vw, var(--inset-right) + 10px);
+}
+#ui:has(.game) + #fps {
+  top: max(18px, var(--inset-top) + 8px);
+  right: max(62px, var(--inset-right) + 54px);
+}
+#ui:has(.game .unlock:not([hidden])) + #fps {
+  top: max(60px, var(--inset-top) + 54px);
+  right: max(16px, var(--inset-right) + 8px);
+}
+@media (max-width: 650px) {
+  #ui:has(.game) + #fps {
+    top: max(54px, var(--inset-top) + 50px);
+    right: max(8px, var(--inset-right) + 8px);
+  }
+  #ui:has(.game .unlock:not([hidden])) + #fps {
+    top: max(86px, var(--inset-top) + 83px);
+  }
+}
+#ui:has(.touch-game) + #fps {
+  top: max(62px, var(--inset-top) + 58px);
+  right: max(clamp(12px, 3vw, 42px), var(--inset-right) + 8px);
+}
+#ui:has(.touch-game .unlock:not([hidden])) + #fps {
+  top: max(108px, var(--inset-top) + 104px);
+}
+@media (max-width: 650px), (max-height: 450px) {
+  #fps:not([hidden]) {
+    padding: 5px 7px;
+    font-size: 10px;
+  }
+  #fps b {
+    font-size: 15px;
+  }
+}
 .install-link svg {
   color: var(--mint);
 }
@@ -63,5 +126,19 @@
   }
   .home .version {
     padding-left: 10px;
+  }
+}
+#ui:has(.pause-tools button) + #fps {
+  right: max(75px, var(--inset-right) + 72px);
+}
+#ui:has(.garage .demo-jets) + #fps[data-screen='garage'] {
+  top: calc(var(--tools-top) + 56px);
+}
+@media (max-aspect-ratio: 1/1), (max-width: 540px) {
+  #ui:has(.touch-game) + #fps {
+    top: max(114px, var(--inset-top) + 110px);
+  }
+  #ui:has(.touch-game .unlock:not([hidden])) + #fps {
+    top: max(164px, var(--inset-top) + 160px);
   }
 }

@@ -1,10 +1,10 @@
 # Rakettiliiga | Game plan
 
-**v0.13.0 · Desktop and mobile browsers · One to four local players · Noncommercial**
+**v0.13.1 · Desktop and mobile browsers · One to four local players · Noncommercial**
 
 Choose one of twelve arenas and customise your car in the Garage. Lob the ball, jump level, pitch the nose up and boost into a volley. Watch the finish in slow motion.
 
-[Play now](https://vesanieminen.github.io/Rakettiliiga/) · [Offline HTML](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html) · [Controls](#2-controls-and-garage) · [Arenas and physics](#3-arenas-and-the-simulation) · [Playtest](#4-playtest-v0130) · [Roadmap](#5-next-steps) · [Scale comparison](#7-how-the-prototype-compares-with-rocket-league)
+[Play now](https://vesanieminen.github.io/Rakettiliiga/) · [Offline HTML](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html) · [Controls](#2-controls-and-garage) · [Arenas and physics](#3-arenas-and-the-simulation) · [Playtest](#4-playtest-v0131) · [Roadmap](#5-next-steps) · [Scale comparison](#7-how-the-prototype-compares-with-rocket-league)
 
 ![An airborne white Model Y lining up a volley over a dark teal court at sunset](satama-concept.png)
 
@@ -26,7 +26,7 @@ Choose one of twelve arenas and customise your car in the Garage. Lob the ball, 
 
 Mint attacks the coral goal and Coral attacks the mint goal. Humans play Mint in bot matches. Stripes, underglow and boost trails identify the team while the car retains its Garage paint.
 
-**Bot difficulty.** [Bots](../src/bots.ts) rotate between attacking, covering, moving wide and keeping goal. Easy bots aim less precisely and drive without boost. Normal bots predict bounces and jump for low volleys. Hard bots plan further ahead, aim for the far post and boost back to defend. The same setting applies to both teams.
+**Bot difficulty.** In 2v2, the supporting car follows the ball across midfield and rotates behind the attacker. Two bot teammates alternate the lead on tied kickoffs after goals. [Bots](../src/bots.ts) rotate between attacking, covering, moving wide and keeping goal. Easy bots aim less precisely and drive without boost. Normal bots predict bounces and jump for low volleys. Hard bots plan further ahead, aim for the far post and boost back to defend. The same setting applies to both teams.
 
 **Ball magnet.** This assist starts off. The match setting determines how each human starts against bots. Use D-pad right, M, Numpad 6 or the touch Magnet button to toggle it individually. A spiral shows the pull on a ball within 54 m. Attraction falls off over the outer 22 m. All magnets together can accelerate the ball by up to 32 m/s². Using the magnet does not count as a touch. The assist pauses during countdowns and respawns.
 
@@ -103,7 +103,9 @@ Open the camera icon on the main menu or **Camera settings** while paused for a 
 
 ### Garage
 
-Open the Garage from the main menu or pause screen. Rotate the car with the right stick or drag with the mouse. Choose **Apply** to save each player’s choices in this browser when local storage is available. Team labels identify each side independently of paint.
+During local multiplayer, open **Pause → Garage** to see each local driver’s car. Select a pane or use ↑ / ↓ to switch between the active players. The highlighted car receives the edits. Each view keeps its own rotation. Apply saves all changes together and Cancel discards them.
+
+The main menu Garage lets you set up all four slots before play. Rotate the car with the right stick or drag with the mouse. Choose **Apply** to save each player’s choices in this browser when local storage is available. Team labels identify each side independently of paint.
 
 | Action | PlayStation | Xbox | Keyboard |
 | --- | --- | --- | --- |
@@ -124,6 +126,8 @@ The **2026 Roadster Rocket** and **Cybercab** use original meshes built for the 
 ## 3. Arenas and the simulation
 
 Choose **Graphics** on the main menu or while paused. **High detail** is the default, with clear-coat highlights, physically based court materials, arena lighting, shadows and reflections on polished surfaces. Choose **Performance** to use the lighter lighting and effects. The ball has 32 curved panels in both modes. High detail adds relief, variable roughness and glowing insets.
+
+Enable **Graphics → FPS counter → On** to see how many frames the game renders per second. One counter covers all split-screen views. It updates twice a second and starts off. The browser remembers the setting separately from rendering quality.
 
 The browser remembers your choice, including an earlier selection of Performance. Both settings adjust resolution as you play. High detail also turns off the extra reflection pass in split screen or under heavy load. You can switch back mid-match without losing your score or resetting the cars.
 
@@ -146,7 +150,7 @@ Open **Arenas** from the main menu or pause screen. Preview the courts with the 
 
 All twelve courts use the same physics, including tyre grip on ice. Mint and coral lights mark the goals. The ball’s stitched panels and luminous badges show its spin, and a ring on the floor marks the spot below it.
 
-| Element | v0.13.0 | Gameplay |
+| Element | v0.13.1 | Gameplay |
 | --- | --- | --- |
 | Court | 192 × 144 m, 36 m ceiling | The floor, four walls and ceiling flow into one continuous driving surface through 7.5 m bends. |
 | Goals | 32 m wide, 11 m high, 12 m deep | Cars and the ball can enter either goal. The curved net connects the floor, sides, back and inside roof. |
@@ -157,9 +161,9 @@ The [Showroom preset](https://github.com/vesanieminen/showroom/blob/ce9c1e592cd9
 
 ### Boost pads
 
-Matches and warm-ups use six [shared pads](../src/fuel.ts). The two rows sit at **x = ±62 m**, each with pads at **z = −86, 0 and +86 m**. The four corner pads and two midfield pads sit on the flat floor before the banks.
+Each arena has 32 [shared pads](../src/fuel.ts) during matches and warm-ups. The 26 blue bolts add 12 percentage points up to a full tank. Each has a 1.5 m radius and a four-second cooldown. The six gold bolts at **x = ±62 m** and **z = −86, 0 and +86 m** fill the tank. Each has a 2.4 m radius and an eight-second cooldown.
 
-A full tank gives three seconds of continuous boost. Drive within 2.4 m of an active pad on the floor to refill. A full car leaves the pad available. If two eligible cars arrive together, the closer one gets it. The lightning bolt disappears and the ring fills over eight seconds. Kickoff restores all pads and tanks. Free play always has unlimited boost.
+A full tank gives three seconds of continuous boost. Drive over an active pad on the floor to collect it. A full car leaves the pad available. If two eligible cars arrive together, the closer one gets it. The lightning bolt disappears and the ring fills during the cooldown. Kickoff restores all pads and tanks. Free play always has unlimited boost.
 
 ### Driving and flight
 
@@ -168,8 +172,8 @@ The [physics module](../src/physics.ts) runs at 120 fixed steps per second. It c
 Momentum carries the car through an upper bend. On the flat ceiling, staying attached takes more than 34 m/s. At the normal throttle limit of 28 m/s, the car falls as soon as the bend ends. Boost sustains 54 m/s. Coasting from that speed releases the car in about 0.91 s. The same rules apply to the [goal roofs](../src/goal.ts).
 
 - **Drive.** On level ground, speed tops out at 28 m/s on forward throttle, 25 m/s in reverse and 54 m/s with boost. Speed streaks appear along the edge of each driver’s view above 12 m/s. Boost also applies forward throttle. Gravity slows a climb and speeds up a descent.
-- **Turn.** Full steering turns the nose about 47° per second at 28 m/s and 35° per second at 54 m/s. Steering builds from zero at rest to full response at 2.5 m/s. The additional reduction starts at 6 m/s and reaches 60% at 28 m/s. Powerslide keeps its own steering rate.
-- **Powerslide.** Hold Square / X while steering to swing the tail out. Starting at 28 m/s with full throttle and steering, the car slides at about 31° after a quarter second and 46° after half a second. [Smoke](../src/skid.ts) and [tyre squeal](../src/driveAudio.ts) build with sideways speed. Release the button and centre the stick to regain grip in about a quarter second.
+- **Turn.** Full steering gives 1.312 rad/s (75.2°/s) at every driving speed, including boost. This is the earlier 3.28 rad/s base divided by 2.5. Reverse changes the direction of rotation and a parked car stays still. Powerslide has its own constant rate of 3.5 rad/s.
+- **Powerslide.** Hold Square / X while steering to swing the tail out. Starting at 28 m/s with full throttle and steering, the car slides at about 34° after a quarter second and 49° after half a second. [Smoke](../src/skid.ts) and [tyre squeal](../src/driveAudio.ts) build with sideways speed. Release the button and centre the stick to regain grip in about a quarter second.
 - **Jump.** The first press adds 11.4 m/s away from the surface. A neutral second press adds 10.8 m/s towards the roof of the car. Holding the button supplies 30 m/s² along the launch axis for up to 0.26 s on the first press and 0.18 s on the second. Releasing stops that extra force.
 - **Flip.** With at least 50% directional input, the second press adds 7 m/s in the selected direction and applies torque about the corresponding pitch and roll axes for 0.15 s. Angular braking brings the car through roughly one turn in 0.6 s. Near the launch surface, a short upward impulse gives the nose clearance. Countersteering cuts the torque and increases braking. A ball hit changes the car’s velocity without interrupting the flip. The arena or another car can still stop the rotation.
 - **Fly.** Boost adds 48 m/s² along the nose against 18 m/s² of downward gravity. Pitch rates reach 5.3 rad/s up and 2.1 rad/s down. Roll reaches 9 rad/s. Holding forward throttle and pitch through launch eases the initial nose dip. Centre and push again for full authority. Release it to coast. Poor landings roll back onto the tyres.
@@ -177,7 +181,7 @@ Momentum carries the car through an upper bend. On the flat ceiling, staying att
 
 A level tap rises 3.56 m. Holding for the full burn raises the peak to 9.11 m. Two short neutral taps 0.27 s apart reach 10.72 m without boost. On the ground at 28 m/s, releasing the throttle stops the car in 1.28 s over 17.70 m. Full braking takes 0.44 s and 6.01 m.
 
-## 4. Playtest v0.13.0
+## 4. Playtest v0.13.1
 
 ### Quick browser loop
 
@@ -210,7 +214,7 @@ Use Node 24 and run `npm ci` once from the repository root. Start the game with 
 | Start 3v3 on Easy, Normal and Hard | Watch the different approaches to boost, shots and recovery. Try switching the magnet on and off as the ball moves within range. |
 | Start Co-op vs bots and Local versus | Check the mirrored kickoff positions, then try a countdown, a controller disconnect, overtime and rematch. |
 | Boost nose-first into a stationary rival, then repeat against a teammate | Look for a burst of debris and listen for the impact. Only the rival should disappear and return after 2.5 seconds with full boost. Try a mutual head-on hit in Free play. |
-| Empty a tank and drive through a lightning bolt | Check that only one car gets a refill, the pad returns after eight seconds and the next kickoff restores every pad. |
+| Empty a tank and drive through a lightning bolt | Check that only one car gets charge, the small blue bolts return in four seconds, gold in eight, and the next kickoff restores every pad. |
 | Change cars, paint and effects for two players | Preview each effect. Check apply, cancel and saved choices after reopening the Garage. |
 | Drive the Semi past a second player | Watch the front wheels steer and the paired rear tyres roll. Check for wobble or a jump in rotation as the Semi moves away. |
 | Select the Roadster Rocket and press Triangle / Y / T | Watch the lift, fans, rear jets and wing. In Free play, try yaw and roll separately to see different jets fire. |

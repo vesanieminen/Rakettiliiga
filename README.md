@@ -1,4 +1,4 @@
-# Rakettiliiga · v0.13.0
+# Rakettiliiga · v0.13.1
 
 [Play in your browser](https://vesanieminen.github.io/Rakettiliiga/) · [Offline HTML](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html) · [Controls](#controls) · [Game plan](docs/GAME_PLAN.md) · [Physics comparison](docs/GAME_PLAN.md#7-how-the-prototype-compares-with-rocket-league) · [Credits and licences](ASSETS.md)
 
@@ -40,13 +40,15 @@ Choose **Free play** for untimed practice with unlimited boost, alone or with fr
 
 Press Cross / A on a spare controller or Enter on an unused keyboard to join. Hold Create / View or Backspace for 0.8 seconds to leave. In bot matches, your team attacks the coral goal. Each side has matching stripes, underglow and boost trails. Your Garage paint stays visible. In team matches, the last driver can select **Pause → Spectate** to keep watching.
 
+In 2v2, the second bot follows the play in a passing lane. When both opponents have an equal run to the ball, they alternate who takes kickoff after each goal.
+
 **Bot difficulty** sets how soon bots react and how far ahead they plan. Easy bots drive more slowly and save their boost. Normal bots predict rebounds and jump for shots. Hard bots also boost to recover on defence and aim across the goalkeeper.
 
 **Ball magnet** starts off. Enable it in **Play match** or toggle it during a bot match with D-pad right, M, Numpad 6 or the touch Magnet button. Each human can switch their own pull on or off. The effect reaches 54 m and weakens near the edge.
 
 **Kickoffs** put both drivers 36 m from the ball in 1v1. In 2v2, each pair starts 36 m back, with one car 10.5 m left of centre and one 10.5 m right. In 3v3 a third car starts 52 m back in the centre. In 4v4 the two rear cars start 52 m back and 25 m either side of centre. Every car faces the ball.
 
-**Boost lasts three seconds** from a full tank. Top speed is 54 m/s (194 km/h) with boost and 28 m/s (101 km/h) without it. Light streaks move past the edges of the view as speed builds. In matches, look for a glowing lightning bolt near each corner and on either side of midfield. Drive over one to refill. Each pad takes eight seconds to light up again. Every kickoff restores all cars and pads.
+**Boost lasts three seconds** from a full tank. Top speed is 54 m/s (194 km/h) with boost and 28 m/s (101 km/h) without it. Light streaks move past the edges of the view as speed builds. Small blue bolts add **12%** of a tank and return after four seconds. Gold bolts in the four corners and on either side of midfield restore **100%** and return after eight seconds. Every kickoff restores all cars and pads.
 
 **Demolitions** take a rival out of play for 2.5 seconds. Build up at least 33 m/s (about 119 km/h) going forward and hit them nose-first while closing fast. The faster car survives. At equal speeds both cars explode. Teammates are safe. In Free play, you can demolish any other driver.
 
@@ -59,6 +61,8 @@ Open the camera icon on the main menu or **Camera settings** while paused. Use t
 ## Arenas
 
 Choose **Graphics** on the main menu or while paused. **High detail** is the default, with clear-coat highlights, physically based court materials, arena lighting, shadows and reflections on polished surfaces. Choose **Performance** to use the lighter lighting and effects. The ball has 32 curved panels in both modes. High detail adds relief, variable roughness and glowing insets.
+
+Enable **Graphics → FPS counter → On** to see how many frames the game renders per second. One counter covers all split-screen views. It updates twice a second and starts off. The browser remembers the setting separately from rendering quality.
 
 The browser remembers your choice, including an earlier selection of Performance. Both settings adjust resolution as you play. High detail also turns off the extra reflection pass in split screen or under heavy load. You can switch back mid-match without losing your score or resetting the cars.
 
@@ -85,7 +89,9 @@ The ball is 5.4 m across. Every pitch measures 192 × 144 m with a 36 m ceiling.
 
 ## Garage
 
-Open the Garage from the main menu or pause screen. Pick a car, one of seven finishes and a goal effect for each player. The [fleet](ASSETS.md) includes the Model Y Performance, Model 3, Model S, Model X, Cybertruck, Roadster, Cybercab, Semi and **Roadster Rocket**. Rotate the car with the right stick or drag with the mouse.
+During local multiplayer, open **Pause → Garage** to see each local driver’s car. Select a pane or use ↑ / ↓ to switch between the active players. The highlighted car receives the edits. Each view keeps its own rotation. Apply saves all changes together and Cancel discards them.
+
+The main menu Garage lets you set up all four slots before play. Pick a car, one of seven finishes and a goal effect for each player. The [fleet](ASSETS.md) includes the Model Y Performance, Model 3, Model S, Model X, Cybertruck, Roadster, Cybercab, Semi and **Roadster Rocket**. Rotate the car with the right stick or drag with the mouse.
 
 Select the **2026 Roadster Rocket** and press **Triangle / Y / T** to test its thrusters. Watch the rear wing deploy as the car lifts off. The Semi now has rebuilt wheels with single front tyres and paired rear tyres. All nine cars share the same handling.
 
@@ -149,7 +155,7 @@ Tap once to start audio if you launched with a controller. Returning from anothe
 | Join, pause, hold to leave | Cross, Options, Create | A, Menu, View | Enter, Esc, Backspace |
 | Skip goal replay | Cross or Square | A or X | Right click, Enter or X |
 
-**Cornering.** The tyres slip slightly in tight turns. Hold Square / X while steering at speed to swing the tail out. Watch for tyre smoke and listen for the squeal. Release to regain grip. Hold the brake after stopping to reverse at up to 90 km/h.
+**Cornering.** Full steering turns a moving car about 75° per second at every speed, including full boost. The tyres slip slightly in tight turns. Hold Square / X while steering at speed to swing the tail out. Watch for tyre smoke and listen for the squeal. Release to regain grip. Hold the brake after stopping to reverse at up to 90 km/h.
 
 **First jump.** Tap Jump for a short hop or hold it for up to 0.26 seconds for a higher launch. Release to cut the extra thrust. The first jump always pushes away from the surface. As soon as you’re airborne, pushing forward gently lowers the nose and pulling back raises it. This works even if you were holding the stick or W / S at takeoff.
 
@@ -187,7 +193,7 @@ On Linux you can also set `CHROMIUM_BIN` to an installed Chromium executable. Th
 1. `npm test` exercises the 120 Hz physics and session code.
 2. `npm run build` type-checks and generates the static site in `dist/` and the standalone file `dist/Rakettiliiga.html`.
 3. `npm run playtest` serves the build under `/Rakettiliiga/`. Playwright checks gameplay, split screens, virtual gamepads, mouse and keyboard input, both rendering modes, touch gestures and controller handoff in Chromium. It also checks fullscreen, installation eligibility, offline driving with audio after an interruption and automatic updates before and during a match.
-4. Review the screenshots and audio in `test-results/` and repeat the [controller drills](docs/GAME_PLAN.md#4-playtest-v0130) on hardware to check input response, sound and four-player performance.
+4. Review the screenshots and audio in `test-results/` and repeat the [controller drills](docs/GAME_PLAN.md#4-playtest-v0131) on hardware to check input response, sound and four-player performance.
 
 The production build generates a versioned service worker from the game files in `dist/`. Use `npm run preview` on localhost or serve the build over HTTPS to test installation. To regenerate the app icons from [the master artwork](docs/icon.png), run `sh scripts/icons.sh` with ImageMagick installed.
 

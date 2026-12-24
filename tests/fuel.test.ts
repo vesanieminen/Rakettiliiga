@@ -13,22 +13,42 @@ function players() {
   return { game, first, second }
 }
 
-test('six pads mirror across both axes and sit clear of the banks', () => {
-  assert.equal(PADS.length, 6)
-  assert.equal(PADS.filter((p) => p.z === 0).length, 2)
+test('full and small pads mirror across both axes and sit clear of the banks', () => {
+  const full = PADS.filter((p) => p.amount === 1)
+  assert.equal(full.length, 6)
+  assert.equal(full.filter((p) => p.z === 0).length, 2)
+  assert.equal(PADS.filter((p) => p.amount === 0.12).length, 26)
   for (const x of [-62, 62])
     for (const z of [-86, 86]) {
       assert.ok(
-        PADS.some((p) => p.x === x && p.z === z),
+        full.some((p) => p.x === x && p.z === z),
         'missing corner at ' + x + ', ' + z,
       )
     }
-  assert.equal(new Set(PADS.map(({ x, z }) => [x, z].join(','))).size, 6)
-  for (const { x, z } of PADS) {
-    assert.ok(PADS.some((p) => p.x === -x && p.z === z))
-    assert.ok(PADS.some((p) => p.x === x && p.z === -z))
-    assert.ok(Math.abs(x) + 2.4 < 64.5 && Math.abs(z) + 2.4 < 88.5)
+  assert.equal(new Set(PADS.map(({ x, z }) => [x, z].join(','))).size, PADS.length)
+  for (const { x, z, amount, radius } of PADS) {
+    assert.ok(PADS.some((p) => p.x === -x && p.z === z && p.amount === amount))
+    assert.ok(PADS.some((p) => p.x === x && p.z === -z && p.amount === amount))
+    assert.ok(Math.abs(x) + radius < 64.5 && Math.abs(z) + radius < 88.5)
   }
+})
+
+test('small pads add 12 percentage points, return after four seconds and cap at full', () => {
+  const fuel = new Fuel()
+  const { first } = players()
+  const index = PADS.findIndex((p) => p.amount === 0.12)
+  const { x, z } = PADS[index]
+  first.charge = 0.8
+  first.car.pos.set(x + 1.51, 0.83, z)
+  assert.equal(fuel.update([first], dt), 0)
+  first.car.pos.x = x
+  assert.equal(fuel.update([first], dt), 1)
+  assert.equal(first.charge, 0.92)
+  assert.equal(fuel.times[index], 4)
+  for (let i = 1; i < 4 * HZ; i++) fuel.update([first], dt)
+  assert.equal(first.charge, 0.92)
+  assert.equal(fuel.update([first], dt), 1)
+  assert.equal(first.charge, 1)
 })
 
 test('full, airborne, ceiling and out-of-range cars leave the pickup untouched', () => {
@@ -53,7 +73,7 @@ test('full, airborne, ceiling and out-of-range cars leave the pickup untouched',
   assert.equal(fuel.times[0], 8)
 })
 
-test('each pickup replenishes independently after exactly eight seconds of play', () => {
+test('full pads replenish independently after exactly eight seconds of play', () => {
   const fuel = new Fuel()
   const { first, second } = players()
   first.charge = second.charge = 0
@@ -71,7 +91,10 @@ test('each pickup replenishes independently after exactly eight seconds of play'
   assert.equal(fuel.times[0], 8)
   assert.ok(fuel.times[1] > 0)
   fuel.reset()
-  assert.deepEqual(fuel.times, [0, 0, 0, 0, 0, 0])
+  assert.deepEqual(
+    fuel.times,
+    PADS.map(() => 0),
+  )
 })
 
 test('only the nearest eligible driver claims a contested pickup, regardless of join order', () => {
@@ -100,4 +123,17 @@ test('a fast drive through a pad refills once, and the next kickoff resets all p
   assert.ok(game.fuel.times[3] > 7)
   game.restart()
   assert.ok(game.fuel.times.every((time) => time === 0))
+})
+
+test('a car boosting at top speed can collect a small bolt exactly once while crossing it', () => {
+  const { game, first } = players()
+  const pad = PADS.find((p) => p.amount === 0.12)!
+  first.car.pos.set(pad.x, 0.83, pad.z + 5)
+  first.car.vel.set(0, 0, -54)
+  first.controls.boost = true
+  first.charge = 0.5
+  for (let i = 0; i < 30; i++) game.tick(dt)
+  assert.equal(game.pickups, 1)
+  assert.ok(Math.abs(first.charge - (0.5 + 0.12 - (30 * dt) / 3)) < 1e-8)
+  assert.ok(first.car.pos.z < pad.z - pad.radius)
 })

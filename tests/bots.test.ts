@@ -53,6 +53,45 @@ test('the support car takes over when the striker overshoots', () => {
   assert.ok(!bots[0].controls.boost && bots[1].controls.boost)
 })
 
+test('Normal 2v2 support follows a deep attack instead of parking at midfield', () => {
+  for (const mode of ['teams', 'coop'] as const) {
+    const game = new Session(mode, { size: 2, difficulty: 'Normal' })
+    game.join('pad1')
+    game.join('pad2')
+    game.countdown = 0
+    const [striker, cover] = game.drivers.filter((d) => d.team === 1)
+    // At this ball position the previous cover target clamped to (18, -6).
+    // Keep the striker in possession so only support runs are measured.
+    game.ball.pos.set(55, 2.7, 70)
+    striker.car.pos.set(47, 0.83, 65)
+    cover.car.pos.set(18, 0.83, -6)
+    cover.car.q.set(0, 1, 0, 0)
+    for (let i = 0; i < HZ; i++) {
+      updateBots(game.drivers, game.ball, dt)
+      step([cover.car], game.ball, [cover.controls], dt)
+    }
+    assert.ok(cover.car.pos.z > 5)
+    assert.ok(cover.car.pos.z < striker.car.pos.z - 10)
+  }
+})
+
+test('Normal 2v2 opponents both advance and alternate kickoff touches after goals', () => {
+  for (const mode of ['teams', 'coop'] as const) {
+    const game = new Session(mode, { size: 2, difficulty: 'Normal' })
+    game.join('pad1')
+    game.join('pad2')
+    const opponents = game.drivers.filter((d) => d.team === 1)
+    for (const leader of opponents) {
+      for (let i = 0; i < 5 * HZ && game.ball.lastTouch === null; i++) game.tick(dt)
+      assert.equal(game.ball.lastTouch, leader.car.id)
+      assert.ok(opponents.every((d) => d.car.pos.z > -30 && d.car.vel.length() > 3))
+      const goals = game.goals
+      for (let i = 0; i < 4 * HZ && game.goals === goals; i++) game.tick(dt)
+      assert.equal(game.goals, goals + 1)
+    }
+  }
+})
+
 test('a contested kickoff deflects out of the centre even against full boost', () => {
   const { game } = start()
   const player = game.humans[0]

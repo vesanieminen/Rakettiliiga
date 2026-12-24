@@ -45,10 +45,32 @@ export class Garage {
   draft = [...paintIds]
   models = [...modelIds]
   effects = [...effectIds]
-  angle = -0.8
+  angles = paintIds.map(() => -0.8)
+  views: { seat: number; rect: DOMRect }[] = []
   previewAge = Infinity
   jetAge = Infinity
-  constructor(public seat: number) {}
+  constructor(
+    public seat: number,
+    public players: number[] = [],
+  ) {}
+  get split() {
+    return this.players.length > 1
+  }
+  get seats() {
+    return this.split ? this.players : [0, 1, 2, 3]
+  }
+  nextSeat(step: number) {
+    const seats = this.seats
+    return seats[(seats.indexOf(this.seat) + step + seats.length) % seats.length]
+  }
+  // Measure only when the garage changes or the viewport resizes. The CSS
+  // grid is also the source of the WebGL scissor bounds and pointer targets.
+  layout() {
+    this.views = Array.from(document.querySelectorAll<HTMLElement>('.garage-view'), (pane) => ({
+      seat: Number(pane.dataset.view),
+      rect: pane.getBoundingClientRect(),
+    }))
+  }
   get inspection() {
     return this.jetAge < 3.2 ? demonstration(this.jetAge) : undefined
   }
@@ -81,12 +103,27 @@ export class Garage {
   markup(arena: string) {
     const car = VEHICLES[this.model],
       fx = EFFECTS[this.effect]
-    return `<section class="home garage">
+    const jets =
+      car.file === 'newroadster'
+        ? '<button class="demo-jets" data-do="jets"><b>△ / Y</b> Test thrusters</button>'
+        : ''
+    const previews = this.players
+      .map((i) => {
+        const selected = i === this.seat
+        return `<div class="garage-view" data-view="${i}">
+        <button class="view-car" data-do="seat${i}" aria-pressed="${selected}" aria-label="Select player ${i + 1}, ${VEHICLES[this.models[i]].name}">
+          <span><b>P${i + 1}</b>${VEHICLES[this.models[i]].name.replace('Tesla ', '')}</span>
+        </button>
+        ${selected ? jets : ''}
+      </div>`
+      })
+      .join('')
+    return `<section class="home garage${this.split ? ' split-garage' : ''}">
       <div class="location"><span class="flag"></span>${arena.toUpperCase()} &nbsp; / &nbsp; FINLAND</div>
-      ${car.file === 'newroadster' ? '<button class="demo-jets" data-do="jets"><b>△ / Y</b> Test thrusters</button>' : ''}
+      ${this.split ? `<div class="garage-views">${previews}</div>` : jets}
       <div class="paint-panel">
         <h2>Garage</h2>
-        <div class="seats">${this.draft.map((f, i) => '<button aria-pressed="' + (i === this.seat) + '" data-do="seat' + i + '"><i style="background:' + FINISHES[f].hex + '"></i>P' + (i + 1) + '</button>').join('')}</div>
+        <div class="seats">${this.seats.map((i) => '<button aria-pressed="' + (i === this.seat) + '" data-do="seat' + i + '"><i style="background:' + FINISHES[this.draft[i]].hex + '"></i>P' + (i + 1) + '</button>').join('')}</div>
         <div class="kicker">Car &nbsp; ${this.model + 1} / ${VEHICLES.length}<small class="shortcut">L1 · R1 &nbsp; / &nbsp; Q · E</small></div>
         <div class="picker">${arrow('modelPrev', 'Previous car')}<strong class="vehicle-name">${car.name}</strong>${arrow('modelNext', 'Next car', true)}</div>
         <div class="kicker">Body colour <small>${FINISHES[this.finish].name}</small></div>

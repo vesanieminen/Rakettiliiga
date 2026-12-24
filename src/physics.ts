@@ -65,8 +65,9 @@ export const thrust = 48
 export const maxSpeed = 54
 const coastDeceleration = 22
 const brakeDeceleration = 64
-const steeringRate = 3.28
-const sharpSteeringRate = 4.88
+// Radians per second at full lock. Speed changes the turning radius.
+const steeringRate = 3.28 / 2.5
+const slideSteeringRate = 3.5
 const jumpLift = 11.4
 const liftAcceleration = 30
 const jumpHold = 0.26
@@ -218,10 +219,8 @@ function drive(car: Car, input: Input, dt: number) {
   if (speed !== 0) speed -= gravity * (forward.y * Math.cos(slip) + right.y * Math.sin(slip)) * dt
   if (input.boost) speed += thrust * dt
   speed = clamp(speed, -maxSpeed, maxSpeed)
-  // Retain low-speed manoeuvrability and the separate handbrake turn.
-  const steering = 1 - 0.6 * smooth(clamp((Math.abs(speed) - 6) / 22, 0, 1))
-  const rate = (input.slide ? sharpSteeringRate : steeringRate * steering) / (1 + Math.abs(speed) * 0.021)
-  const yaw = -input.steer * rate * clamp(speed / 2.5, -1, 1) * dt
+  const rate = input.slide ? slideSteeringRate : steeringRate
+  const yaw = -input.steer * rate * Math.sign(speed) * dt
   car.q.multiply(new Quaternion().setFromAxisAngle(Y, yaw)).normalize()
   // Turning the chassis leaves momentum on the old heading. Lateral tyre
   // grip steers it back. A handbrake turn lets the tail move out for longer.

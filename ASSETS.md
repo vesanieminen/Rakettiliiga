@@ -6,7 +6,7 @@
 
 - [Tesla Infotainment Simulator](https://github.com/jamesalmeida/tesla-infotainment/tree/f090a05eec1aaaed684cc6c140c8e139f4fe0f48/public/car-models) compressed the model and separated the doors, bonnet, boot and axles.
 - [Showroom](https://github.com/vesanieminen/showroom/blob/ce9c1e592cd92ff33707f83f1667e4ba9a0064ec/ASSETS.md#cars) supplied the [source GLB](https://github.com/vesanieminen/showroom/blob/ce9c1e592cd92ff33707f83f1667e4ba9a0064ec/public/models/model-y.glb). Its viewer refines panel normals and keeps doors closed.
-- Rakettiliiga scaled the closed body to 4.79 m, separated wheel pivots, simplified geometry for close and distant views, combined materials, and replaced textures and finishes. Runtime effects include steering, tyre rotation, brake lights and twin boost trails. The derived GLB preserves the original credit metadata.
+- Rakettiliiga scaled the closed body to 4.79 m, separated wheel and front brake caliper pivots, simplified geometry for close and distant views, combined materials, and replaced textures and finishes. Runtime effects include steering, tyre rotation, brake lights and twin boost trails. The derived GLB preserves the original credit metadata.
 - The [Showroom Model Y preset](https://github.com/vesanieminen/showroom/blob/ce9c1e592cd92ff33707f83f1667e4ba9a0064ec/vehicles/tesla/model-y/index.js#L8-L15) supplies the Pearl White Multi-Coat, Ultra Red, Deep Blue, Quicksilver, Stealth Grey and Solid Black swatches. Rakettiliiga adjusts the pearl finish for the court lighting and adds Solar Gold for local matches.
 - The [Satama concept](docs/satama-concept.png) uses [Showroom's rear view](https://github.com/vesanieminen/showroom/blob/ce9c1e592cd92ff33707f83f1667e4ba9a0064ec/docs/model-y-rear.jpg) of BloxBloger's car as a reference. AI-generated changes include the pose, court, ball, lighting and trails. The image is also [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
 
@@ -24,7 +24,7 @@ CyberUI aligned, simplified, grouped, recoloured and compressed these vehicles. 
 
 Rakettiliiga scaled all eight additional bodies to the same gameplay length, adjusted proportions for the pickup and tractor, simplified surfaces, split wheel groups, reassigned materials, adapted lights and created two levels of detail. These are artistic approximations. Model years follow source labels. Every vehicle uses the same collision body. Vehicle names identify the designs. The project is independent of Tesla and no sponsorship is implied.
 
-The Model 3, Model S, Model X and 2020 Roadster use rebuilt exports from the same credited CyberUI source files. The close views now preserve the source normals and split edges of the body and glass. Both views account for surface direction during mesh simplification so reflections follow the curved panels.
+The Model 3, Model S, Model X and 2020 Roadster use rebuilt exports from the same credited CyberUI source files. Both detail levels account for surface direction during mesh simplification. The Roadster retains extra panel, window and trim geometry and has refined body and canopy normals. These four cars and the Cybertruck separate complete wheel components from fixed wheel arches and underbody panels. Front brake calipers on the Model X and Roadster have separate steering pivots.
 
 ### Original 2026 models
 

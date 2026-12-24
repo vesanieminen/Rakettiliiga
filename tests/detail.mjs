@@ -9,6 +9,8 @@ await browserRun(
     const initial = await tick()
     assert.equal(initial.layout, 0)
     assert.equal(initial.high, true)
+    const fps = page.locator('#fps')
+    assert(await fps.isHidden())
     assert.equal((await frames()).graphics.environment, true)
     await tap('camera')
     const standard = await frames()
@@ -41,6 +43,15 @@ await browserRun(
     await page.keyboard.press('Escape')
     assert.equal((await tick()).screen, 'home')
     await tap('graphics')
+    assert.equal(await page.locator('[data-do="fps0"]').getAttribute('aria-pressed'), 'true')
+    await pad(0, [13])
+    await tick()
+    await pad(0, [15])
+    assert.equal((await tick()).high, true)
+    assert.equal(await page.locator('button.selected').getAttribute('data-do'), 'fps1')
+    assert(await fps.isVisible())
+    await pad(0, null)
+    await tick()
     await tap('detail0')
     await tap('back')
     await page.reload()
@@ -49,6 +60,7 @@ await browserRun(
     })
     const saved = await tick()
     assert.equal(saved.high, false)
+    assert(await fps.isVisible())
     assert.deepEqual(saved.cameraSettings, custom.cameraSettings)
     await tap('camera')
     await tap('resetCamera')
@@ -153,17 +165,39 @@ await browserRun(
     const split = await frames()
     assert.equal(split.players.length, 2)
     assert(split.graphics.shadows && !split.graphics.reflection)
+    assert.equal(await page.locator('#fps:visible').count(), 1)
+    assert(
+      await page.evaluate(() => {
+        const badge = document.querySelector('#fps').getBoundingClientRect()
+        return [...document.querySelectorAll('.pause,.name,.timebar,.speed,.unlock:not([hidden])')].every(
+          (el) => {
+            const r = el.getBoundingClientRect()
+            return (
+              r.right <= badge.left ||
+              r.left >= badge.right ||
+              r.bottom <= badge.top ||
+              r.top >= badge.bottom
+            )
+          },
+        )
+      }),
+    )
     await capture('high-split')
     await pad(0, [])
     await tick()
     await tap('pause')
     await tap('graphics')
+    assert.equal(await page.locator('[data-do="fps1"]').getAttribute('aria-pressed'), 'true')
+    await tap('fps0')
+    assert(await fps.isHidden())
+    assert.equal((await tick()).high, true)
     await tap('detail0')
     await tap('back')
     await tap('resume')
     const restored = await frames()
     assert(!restored.graphics.shadows && !restored.graphics.environment && !restored.graphics.reflection)
     assert.equal(restored.graphics.textures, low.graphics.textures)
+    console.log('PASS FPS • controller toggle, reload, split screen and independent settings')
     console.log(
       'PASS Graphics • all 12 venues, two-digit selection, quality switching, split-screen and texture cleanup',
     )

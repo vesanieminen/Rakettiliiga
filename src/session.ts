@@ -307,6 +307,7 @@ export class Session {
         this.fuel,
         this.settings.difficulty,
         this.kickoffSide,
+        this.goals,
       )
     if (match && this.againstBots) this.attract(dt)
     const before = this.ball.vel.clone()

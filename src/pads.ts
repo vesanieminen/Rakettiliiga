@@ -1,28 +1,32 @@
 import * as T from 'three'
-import { PADS, PAD_COOLDOWN } from './fuel'
+import { PADS } from './fuel'
 
 // Each instance has one horizontal decal and one camera-facing bolt. Orienting
 // the second quad in view space keeps it readable in every split-screen view.
 const vertexShader = `
   attribute vec2 centre;
+  attribute float radius;
   attribute float charge;
   uniform float seconds;
   varying vec2 p;
   varying float bolt;
   varying float level;
   varying float pulse;
+  varying float smallPad;
   void main() {
+    float scale = radius / 2.4;
+    smallPad = 1. - step(2.,radius);
     bolt = position.z;
     level = charge;
     pulse = sin(3.2 * seconds + centre.x * .27 + centre.y * .08);
     vec4 view;
     if (bolt > .5) {
       p = position.xy * 1.65;
-      view = viewMatrix * vec4(centre.x, 1.46 + .12 * pulse, centre.y, 1.);
-      view.xy += p;
+      view = viewMatrix * vec4(centre.x, scale * (1.46 + .12 * pulse), centre.y, 1.);
+      view.xy += p * scale;
     } else {
       p = position.xy * 3.2;
-      view = viewMatrix * vec4(centre.x + p.x, .044, centre.y - p.y, 1.);
+      view = viewMatrix * vec4(centre.x + p.x * scale, .044, centre.y - p.y * scale, 1.);
     }
     gl_Position = projectionMatrix * view;
   }
@@ -33,9 +37,7 @@ const fragmentShader = `
   varying float bolt;
   varying float level;
   varying float pulse;
-  const vec3 amber = vec3(1., .32, .014);
-  const vec3 gold = vec3(1., .61, .046);
-  const vec3 whiteHot = vec3(1., .96, .53);
+  varying float smallPad;
   // Signed distance to the inside of a clockwise edge. Combine two convex
   // pieces to draw the lightning symbol without an icon file or texture.
   float edge(vec2 a, vec2 b) {
@@ -53,6 +55,9 @@ const fragmentShader = `
     return 1. - smoothstep(width - aa, width + aa, abs(r - centre));
   }
   void main() {
+    vec3 amber = mix(vec3(1., .32, .014), vec3(.05, .6, .86), smallPad);
+    vec3 gold = mix(vec3(1., .61, .046), vec3(.32, .9, 1.), smallPad);
+    vec3 whiteHot = mix(vec3(1., .96, .53), vec3(.87, 1., 1.), smallPad);
     // Interpolation can round a fully charged varying slightly below one.
     float activePad = step(.9999, level);
     if (bolt > .5) {
@@ -103,6 +108,13 @@ export class Pads {
     geometry.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7])
     const centres = new Float32Array(PADS.flatMap(({ x, z }) => [x, z]))
     geometry.setAttribute('centre', new T.InstancedBufferAttribute(centres, 2))
+    geometry.setAttribute(
+      'radius',
+      new T.InstancedBufferAttribute(
+        Float32Array.from(PADS, (pad) => pad.radius),
+        1,
+      ),
+    )
     geometry.setAttribute('charge', this.levels.setUsage(T.DynamicDrawUsage))
     geometry.instanceCount = PADS.length
     const material = new T.ShaderMaterial({
@@ -122,7 +134,7 @@ export class Pads {
     this.mesh.visible = !!times
     if (!times) return
     this.seconds.value = elapsed
-    for (let i = 0; i < PADS.length; i++) this.levels.setX(i, 1 - times[i] / PAD_COOLDOWN)
+    for (let i = 0; i < PADS.length; i++) this.levels.setX(i, 1 - times[i] / PADS[i].cooldown)
     this.levels.needsUpdate = true
   }
 }

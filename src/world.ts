@@ -306,6 +306,7 @@ export class World {
       alpha: false,
     })
     this.renderer.autoClear = false
+    this.renderer.setClearColor(0x061724)
   }
   async load() {
     const prepare = loadVehicle()
@@ -401,7 +402,7 @@ export class World {
     }
   }
   // The replay uses one shared broadcast view even in a four-player match.
-  private broadcastView(w: number, h: number, highlight?: Highlight) {
+  private broadcastView(w: number, h: number, highlight?: Highlight, centred = false) {
     const cam = this.broadcast,
       side = highlight?.clip.side ?? -1
     const age = highlight?.age ?? 0
@@ -424,7 +425,11 @@ export class World {
     cam.lookAt(target)
     cam.fov = clamp(75 / (w / h), 48, 96)
     const narrow = w / h < 1.12
-    cam.setViewOffset(w, h, highlight || narrow ? 0 : -w * 0.18, !highlight && narrow ? h * 0.2 : 0, w, h)
+    if (centred) {
+      cam.clearViewOffset()
+      cam.aspect = w / h
+    } else
+      cam.setViewOffset(w, h, highlight || narrow ? 0 : -w * 0.18, !highlight && narrow ? h * 0.2 : 0, w, h)
     cam.updateProjectionMatrix()
     return cam
   }
@@ -443,6 +448,7 @@ export class World {
       h = innerHeight
     const density = Math.min(devicePixelRatio, 1.6, Math.sqrt(2300000 / (w * h))) * quality
     if (w !== this.width || h !== this.height || this.scale !== density) {
+      if (w !== this.width || h !== this.height) garage?.layout()
       this.width = w
       this.height = h
       this.scale = density
@@ -452,7 +458,8 @@ export class World {
     // A single shadow map serves all local views. Avoid a further scene
     // pass per player when the GPU is busy or the display is split.
     renderer.shadowMap.needsUpdate = this.high
-    if (this.rig?.mirror) this.rig.mirror.visible = quality > 0.73 && (game?.humans.length ?? 0) <= 1
+    if (this.rig?.mirror)
+      this.rig.mirror.visible = quality > 0.73 && !garage?.split && (game?.humans.length ?? 0) <= 1
     const demo = !game
     const ball = this.ball
     const frame = highlight?.frame
@@ -484,7 +491,14 @@ export class World {
         shade = this.shadows[i],
         p = game?.drivers.find((p) => p.car.id === i),
         snapshot = frame?.cars.find((c) => c.id === i)
-      view.root.visible = shade.visible = demo ? i === 0 && !preview && !browse : frame ? !!snapshot : !!p
+      const displayed = garage?.split ? garage.players.includes(i) : i === 0
+      const seat = garage?.split ? i : (garage?.seat ?? 0)
+      const selected = garage && seat === garage.seat
+      view.root.visible = shade.visible = demo
+        ? displayed && !(preview && selected) && !browse
+        : frame
+          ? !!snapshot
+          : !!p
       if (!view.root.visible) continue
       const body = snapshot ?? p?.car
       const team = game && game.mode !== 'practice' ? (snapshot?.team ?? p?.team) : undefined
@@ -495,8 +509,12 @@ export class World {
       }
       const bot = snapshot?.bot ?? p?.bot
       const slot = game?.mode === 'teams' ? i : i - 2
-      view.setModel(garage ? garage.model : modelFor(i, !!bot, game?.mode === 'teams'))
-      view.setFinish(garage ? garage.finish : bot ? botColours[slot] : paintIds[i], team, body?.grounded)
+      view.setModel(garage ? garage.models[seat] : modelFor(i, !!bot, game?.mode === 'teams'))
+      view.setFinish(
+        garage ? garage.draft[seat] : bot ? botColours[slot] : paintIds[i],
+        team,
+        body?.grounded,
+      )
       if (body && (snapshot?.magnet ?? p?.magnet) && (frame || !game?.countdown) && this.ball.visible)
         this.magnets.draw(ball.position, body.pos, highlight?.age ?? this.elapsed)
       if (snapshot) {
@@ -526,10 +544,12 @@ export class World {
           skidLevel(c, p.controls),
         )
       } else {
-        const demo = garage?.inspection
+        const demo = selected ? garage.inspection : undefined
         view.root.position.copy(demoSpot)
+        // Separate bays share the arena, lighting and a single shadow pass.
+        if (garage?.split) view.root.position.x = (i - 1.5) * 22
         view.root.position.y += demo?.height ?? 0
-        view.root.rotation.set(0, garage?.angle ?? -0.8, 0)
+        view.root.rotation.set(0, garage?.angles[seat] ?? -0.8, 0)
         view.update(1, 0, 0, false, false, demo?.jets)
       }
       const pos = view.root.position
@@ -553,6 +573,31 @@ export class World {
       cam.updateProjectionMatrix()
       renderer.setViewport(0, 0, w, h)
       renderer.render(this.scene, cam)
+      return []
+    }
+    if (garage?.split) {
+      renderer.setScissorTest(true)
+      for (const { seat, rect } of garage.views) {
+        const { width, height } = rect
+        if (width < 1 || height < 1) continue
+        renderer.setScissor(rect.left, h - rect.bottom, width, height)
+        renderer.setViewport(rect.left, h - rect.bottom, width, height)
+        this.celebration.root.visible = !!preview && seat === garage.seat
+        if (this.celebration.root.visible) {
+          renderer.render(this.scene, this.broadcastView(width, height, undefined, true))
+          continue
+        }
+        const car = this.models[seat].root.position
+        const cam = this.hero
+        cam.clearViewOffset()
+        cam.aspect = width / height
+        cam.fov = T.MathUtils.radToDeg(2 * Math.atan(Math.max(0.255, 0.415 / cam.aspect)))
+        cam.position.set(car.x, 2.52, car.z + 8.1)
+        cam.lookAt(car.x, car.y + 0.04, car.z)
+        cam.updateProjectionMatrix()
+        renderer.render(this.scene, cam)
+      }
+      renderer.setScissorTest(false)
       return []
     }
     if (preview || highlight) {

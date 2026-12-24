@@ -854,13 +854,18 @@ test('single jump steering switches cleanly between world yaw and trigger roll',
   }
 })
 
-test('full steering at cruise and boosted top speed turns 2.5 times more slowly', () => {
-  for (const speed of [28, 54]) {
-    const { car, tick } = solo()
-    car.vel.z = -speed
-    tick({ throttle: 1, boost: speed === 54, steer: 1 })
-    near(car.q.angleTo(new Quaternion()) / dt, 3.28 / (1 + speed * 0.021) / 2.5)
-    near(car.vel.length(), speed)
+test('ground steering has one angular speed from a crawl to full boost, reversed when backing up', () => {
+  for (const slide of [false, true]) {
+    for (const steer of [-1, 0.4, 1]) {
+      for (const speed of [-25, -1, 0, 0.1, 2, 6, 14, 28, 42, 54]) {
+        const { car, tick } = solo()
+        car.vel.z = -speed
+        tick({ throttle: +(speed > 0), brake: +(speed < 0), boost: speed > 28, steer, slide })
+        const yaw = 2 * Math.atan2(car.q.y, car.q.w)
+        const rate = slide ? 3.5 : 3.28 / 2.5
+        near(yaw / dt, -steer * Math.sign(speed) * rate)
+      }
+    }
   }
 })
 test('new airborne stick inputs double pitch and roll rates and preserve yaw', () => {

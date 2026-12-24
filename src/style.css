@@ -1493,6 +1493,16 @@ h2 {
 .panel .detail-note p {
   margin: 6px 0 0;
 }
+@media (max-height: 450px) {
+  .sound-panel .detail-note {
+    margin-top: 10px;
+    padding: 10px;
+  }
+  .sound-panel p {
+    font-size: 14px;
+    margin: 4px 0;
+  }
+}
 .help .sound-levels {
   margin-bottom: 18px;
 }

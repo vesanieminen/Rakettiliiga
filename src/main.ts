@@ -3,8 +3,10 @@ import './mobile.css'
 import './display.css'
 import './matches.css'
 import './camera.css'
+import './garage.css'
 import { cameraSettings, cameraMenu, syncCamera, changeCamera, setSlider } from './cameraSettings'
 import { version } from '../package.json'
+import { FrameRate } from './frameRate'
 import { applyUpdate, registerGame } from './updates'
 import {
   canInstall,
@@ -75,9 +77,14 @@ function preferredDevice() {
 let audioPreview = 0
 let contact: ReturnType<typeof listener> | undefined
 const graphicsKey = 'rakettiliiga.graphics.v1'
+const fpsKey = 'rakettiliiga.fps.v1'
+const fpsBadge = document.getElementById('fps')!
+const fpsValue = fpsBadge.querySelector('b')!
+const frameRate = new FrameRate()
 let high = true
 try {
   high = localStorage.getItem(graphicsKey) !== 'performance'
+  fpsBadge.hidden = localStorage.getItem(fpsKey) !== 'on'
 } catch {}
 const icons = {
   camera:
@@ -358,7 +365,9 @@ function refreshDisplay() {
 }
 
 function setScreen(s: Screen) {
+  if (screen !== s) frameRate.reset()
   screen = s
+  fpsBadge.dataset.screen = s
   clearMouse()
   if (s !== 'game') {
     touch.clear()
@@ -381,6 +390,7 @@ function setScreen(s: Screen) {
   }
   if (s === 'garage' && garage) {
     ui.innerHTML = garage.markup(venues.name)
+    garage.layout()
     buttons = []
     return
   }
@@ -433,6 +443,7 @@ function setScreen(s: Screen) {
       title = 'Graphics'
       kicker = 'Settings'
       content =
+        '<div class="sound-options">' +
         choices('detail', 'Rendering quality', ['Performance', 'High detail'], Number(high)) +
         '<div class="detail-note"><b>' +
         (high ? 'High detail' : 'Performance') +
@@ -441,7 +452,9 @@ function setScreen(s: Screen) {
           ? 'Clear coat, textured surfaces, real-time shadows and arena reflections. Uses more GPU power.'
           : 'Lighter lighting and effects for smoother play on laptops, mobile and split screen.') +
         '</p></div>' +
-        '<p>Both modes adjust resolution during play. Changes apply immediately and are saved on this device.</p>' +
+        choices('fps', 'FPS counter', ['Off', 'On'], Number(!fpsBadge.hidden)) +
+        '</div>' +
+        '<p>Both modes adjust resolution as you play. Settings save on this device.</p>' +
         action('back', 'Back', 'back')
     }
     if (s === 'audio') {
@@ -468,7 +481,7 @@ function setScreen(s: Screen) {
         guide()
           .map((row, i) => row.map((t) => (i ? '<span>' + t + '</span>' : '<b>' + t + '</b>')).join(''))
           .join('') +
-        '</div><p>Tap Jump for a short hop or hold for a higher launch. Jump again within two seconds. Falling off a wall or the ceiling gives no extra jump. Left and right turn the nose around the vertical axis. Hold L2 / LT to roll. Push forward or pull back to pitch. Tap Jump again with the stick centred for extra height or hold a direction to flip that way. Hold forward or W through both jumps for a front flip. Push against the flip or click the left stick to brake the rotation. Pull back and boost to fly. Carry speed up walls and keep boosting across the ceiling. Release boost to drop.</p><p>Hold Square / X to swing the tail out. In the air, steer to turn or hold L2 / LT and steer to roll. A direct hit at gold speed (119 km/h) demolishes the slower rival for 2.5 seconds. Equal speeds destroy both cars. Teammates are safe. Join during play with a spare controller. Drive over a gold bolt in any corner or on either side of midfield to refill boost. Pads recharge after 8 seconds. Free play has unlimited boost and no opponents.</p><p>In bot matches, press D-pad right, M or the Magnet button to pull the ball from up to 54 m away. Press again to switch off. When spectating, use Triangle / Y or the ball camera key to cycle views and Cross / A or Enter to take the wheel.</p>' +
+        '</div><p>Tap Jump for a short hop or hold for a higher launch. Jump again within two seconds. Falling off a wall or the ceiling gives no extra jump. Left and right turn the nose around the vertical axis. Hold L2 / LT to roll. Push forward or pull back to pitch. Tap Jump again with the stick centred for extra height or hold a direction to flip that way. Hold forward or W through both jumps for a front flip. Push against the flip or click the left stick to brake the rotation. Pull back and boost to fly. Carry speed up walls and keep boosting across the ceiling. Release boost to drop.</p><p>Hold Square / X to swing the tail out. In the air, steer to turn or hold L2 / LT and steer to roll. A direct hit at gold speed (119 km/h) demolishes the slower rival for 2.5 seconds. Equal speeds destroy both cars. Teammates are safe. Join during play with a spare controller. Small blue bolts add 12% boost and return after 4 seconds. Gold bolts in the corners and on either side of midfield fill the tank and return after 8 seconds. Free play has unlimited boost and no opponents.</p><p>In bot matches, press D-pad right, M or the Magnet button to pull the ball from up to 54 m away. Press again to switch off. When spectating, use Triangle / Y or the ball camera key to cycle views and Cross / A or Enter to take the wheel.</p>' +
         action('back', 'Back', 'back')
     }
     if (s === 'credits') {
@@ -574,7 +587,12 @@ function leave(id: string) {
     garage = undefined
     setScreen('home')
   } else if (screen === 'game') hud()
-  else if (owner === id) {
+  else if (garage && game.humans.length) {
+    if (owner === id) owner = game.humans[0].device
+    garage.players = game.humans.map((p) => p.car.id)
+    if (!garage.players.includes(garage.seat)) garage.change('seat' + garage.players[0])
+    setScreen('garage')
+  } else if (owner === id) {
     owner = game.humans[0]?.device ?? ''
     garage = undefined
     setScreen('game')
@@ -605,7 +623,11 @@ function command(which: string, id = '') {
   if (which === 'garage') {
     returnTo = screen
     toast.textContent = ''
-    garage = new Garage(game?.drivers.find((p) => p.device === owner)?.car.id ?? 0)
+    const players = game?.humans ?? []
+    garage = new Garage(
+      players.find((p) => p.device === owner)?.car.id ?? players[0]?.car.id ?? 0,
+      players.map((p) => p.car.id),
+    )
     setScreen('garage')
   }
   if (which === 'skip' && highlight) return resumePlay()
@@ -652,6 +674,17 @@ function command(which: string, id = '') {
       localStorage.setItem(graphicsKey, high ? 'high' : 'performance')
     } catch {}
     setScreen('graphics')
+    return
+  }
+  if (screen === 'graphics' && (which === 'fps0' || which === 'fps1')) {
+    fpsBadge.hidden = which === 'fps0'
+    frameRate.reset()
+    fpsValue.textContent = '–'
+    try {
+      localStorage.setItem(fpsKey, fpsBadge.hidden ? 'off' : 'on')
+    } catch {}
+    setScreen('graphics')
+    select(buttons.findIndex((b) => b.dataset.do === which))
     return
   }
   if (screen === 'controls' && (which === 'layout0' || which === 'layout1')) {
@@ -716,8 +749,16 @@ ui.addEventListener('focusin', (e) => {
   if (screen === 'camera' && e.target instanceof HTMLElement && buttons.includes(e.target))
     select(buttons.indexOf(e.target))
 })
+ui.addEventListener('pointerdown', (e) => {
+  const view = (e.target as HTMLElement).closest<HTMLElement>('.view-car')
+  if (view && e.button === 0) view.setPointerCapture(e.pointerId)
+})
 ui.addEventListener('pointermove', (e) => {
-  if (garage && e.buttons === 1) garage.angle += e.movementX * 0.013
+  if (garage && e.buttons === 1) {
+    const view = (e.target as HTMLElement).closest<HTMLElement>('[data-view]')
+    if (view || !garage.split)
+      garage.angles[view ? Number(view.dataset.view) : garage.seat] += e.movementX * 0.013
+  }
   if (e.pointerType === 'touch') return
   // Replacing a menu fires pointerover even for a parked mouse. Only real
   // pointer motion should take selection away from the controller.
@@ -749,6 +790,7 @@ window.addEventListener('focus', restoreAudio)
 window.addEventListener('pageshow', restoreAudio)
 window.addEventListener('pagehide', suspendAudio)
 document.addEventListener('visibilitychange', () => {
+  frameRate.reset()
   if (document.hidden) {
     pauseIfPlaying()
     suspendAudio()
@@ -826,9 +868,9 @@ function readDevices(dt: number) {
       if (d.extra) command('preview')
       if (VEHICLES[garage.model].file === 'newroadster' && (d.id === 'keys' ? d.lob : d.tracker))
         command('jets')
-      if (d.nav) command('seat' + ((garage.seat + 4 + d.nav) % 4))
+      if (d.nav) command('seat' + garage.nextSeat(d.nav))
       if (d.side) command('paint' + ((garage.finish + FINISHES.length + d.side) % FINISHES.length))
-      if (d.id !== 'keys') garage.angle += d.x * dt * 3
+      if (d.id !== 'keys') garage.angles[garage.seat] += d.x * dt * 3
       continue
     }
     if (screen !== 'game' || !game) {
@@ -1135,6 +1177,10 @@ function frame(time: number) {
   }
   update(dt)
   paint(dt)
+  if (!fpsBadge.hidden && !document.hidden) {
+    const fps = frameRate.sample(time)
+    if (fps !== undefined) set(fpsValue, String(fps))
+  }
   requestAnimationFrame(frame)
 }
 async function boot() {

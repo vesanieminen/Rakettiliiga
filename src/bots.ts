@@ -21,6 +21,7 @@ const memory = new WeakMap<
     reverseSteer: number
     rethink: number
     intercept: Vector3
+    lane: number
   }
 >()
 
@@ -32,7 +33,15 @@ export function resetBot(car: Car) {
 function state(car: Car) {
   let brain = memory.get(car)
   if (!brain) {
-    brain = { striker: false, stuck: 0, reverse: 0, reverseSteer: 0, rethink: 0, intercept: new Vector3() }
+    brain = {
+      striker: false,
+      stuck: 0,
+      reverse: 0,
+      reverseSteer: 0,
+      rethink: 0,
+      intercept: new Vector3(),
+      lane: 0,
+    }
     memory.set(car, brain)
   }
   return brain
@@ -81,7 +90,9 @@ function nearbyPad(fuel: Fuel, pos: Vector3, forward: Vector3, target: Vector3) 
       dz = pad.z - pos.z
     const distance = Math.hypot(dx, dz)
     if (distance > 15 || dx * forward.x + dz * forward.z < 0.45 * distance) continue
-    const detour = distance + Math.hypot(target.x - pad.x, target.z - pad.z) - direct
+    // Take small pads along the route, but save longer detours for a full tank.
+    const detour =
+      distance + Math.hypot(target.x - pad.x, target.z - pad.z) - direct + (pad.amount < 1 ? 4 : 0)
     if (detour < extra) {
       extra = detour
       best = pad
@@ -153,11 +164,14 @@ function drive(
     // Shade the near post. A better placed defender can take the next shot.
     target.x = clamp(contact.x * 0.56, -post + 2, post - 2)
     target.z = -attack * (line - 10 - clamp(attack * contact.z * 0.35, 0, 25))
-  } else if (!striker) {
-    // Cover the return lane between play and our goal, then rotate forward
-    // when the first car overshoots a pass or takes itself up a wall.
-    target.x = clamp(contact.x * 0.46, -post - 2, post + 2)
-    target.z = attack * clamp(attack * contact.z - line * 0.4, 10 - line, -6)
+  } else if (role === 'cover') {
+    // Trail the play into either half. Start in the free kickoff lane, then
+    // cross behind the striker for a rebound when we reach our passing lane.
+    brain.lane ||= Math.sign(pos.x) || attack
+    target.z = clamp(contact.z * 0.72 - attack * 23, 10 - line, line - 10)
+    const centre = contact.x * 0.5
+    if (Math.hypot(centre + brain.lane * 10 - pos.x, target.z - pos.z) < 3) brain.lane *= -1
+    target.x = centre + brain.lane * 10
   } else if (!shoot) {
     // Approach a spot in line with the goal. When on the wrong side, skirt
     // around the ball so the car can turn and attack from behind it.
@@ -208,7 +222,7 @@ function drive(
   const error = Math.atan2(aim.dot(right), aim.dot(forward))
   const turn = Math.abs(error)
   const gap = aim.length()
-  if (!striker && gap < 2) return
+  if ((role === 'keeper' || role === 'wing') && gap < 2) return
   brain.stuck = Math.abs(speed) < 1.5 ? brain.stuck + dt : 0
   // A mirrored kickoff can pin both noses under a vertical rebound. Leave
   // the landing zone and turn out of the tackle instead of pushing forever.
@@ -260,6 +274,7 @@ export function updateBots(
   fuel?: Fuel,
   difficulty: Difficulty = 'Normal',
   kickoffSide = 0,
+  goals = 0,
 ) {
   for (const team of [0, 1]) {
     const allies = drivers.filter((d) => d.team === team)
@@ -268,6 +283,17 @@ export function updateBots(
     const opponents = drivers.filter((d) => d.team !== team)
     const contested = opponents.some((d) => d.car.pos.distanceToSquared(ball.pos) < 225)
     const aiKickoff = opponents.some((d) => d.bot) && !allies.some((d) => !d.bot)
+    // Break the two equal starting distances in alternating order. As soon
+    // as play starts, the usual cost and possession rules decide the striker.
+    if (
+      allies.length === 2 &&
+      bots.length === 2 &&
+      goals % 2 &&
+      ball.lastTouch === null &&
+      ball.pos.x === 0 &&
+      ball.pos.z === 0
+    )
+      bots.reverse()
     // Let a human with a good approach take the shot. Resume attacking when
     // they pass the ball, stop short or rotate out of position.
     bots.sort((a, b) => cost(a, ball) - cost(b, ball))

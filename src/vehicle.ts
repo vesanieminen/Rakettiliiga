@@ -279,8 +279,10 @@ export function createVehicle(index: number) {
     const model = templates[modelIndex].clone()
     const panels: THREE.Mesh[] = []
     const hubs: THREE.Object3D[] = []
+    const calipers: THREE.Object3D[] = []
     model.traverse((part) => {
       if (/^(Front|Middle|Rear)[LR](?:Far)?$/.test(part.name)) hubs.push(part)
+      if (/^Caliper[LR]$/.test(part.name)) calipers.push(part)
       if (!(part instanceof THREE.Mesh)) return
       part.castShadow = true
       part.receiveShadow = true
@@ -297,7 +299,7 @@ export function createVehicle(index: number) {
     // Both detail levels of the Semi share the same rolling radius and phase.
     const wheelRadius: number = hubs[0]?.userData.wheelRadius ?? 0.3685
     const rear = near.getObjectByName('RearR')!.position
-    return { lod, panels, hubs, rocket, wheelRadius, rear }
+    return { lod, panels, hubs, calipers, rocket, wheelRadius, rear }
   }
 
   const cache: ReturnType<typeof prepare>[] = []
@@ -349,6 +351,8 @@ export function createVehicle(index: number) {
       yaw = THREE.MathUtils.damp(yaw, (-steer * 0.45) / (1 + Math.abs(speed) * 0.028), 19, dt)
       for (const hub of active.hubs)
         hub.rotation.set(spin, hub.name.startsWith('Front') ? yaw : 0, 0, 'YXZ')
+      // The brake calipers turn with the steering knuckles but never spin with the rims.
+      for (const caliper of active.calipers) caliper.rotation.y = yaw
       bar.emissiveIntensity = brake ? 0.94 : 0.075
       tail.emissiveIntensity = brake ? 4.5 : 2.2
       if (active.rocket) active.rocket.update(jets)
