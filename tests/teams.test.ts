@@ -36,6 +36,74 @@ test('bot-only kickoffs mirror every lane, with one spectator camera and a view 
   }
 })
 
+for (const size of [3, 4] as const) {
+  test(`${size}v${size} co-op fills both teams after warm-up and keeps seats on a rematch`, () => {
+    const g = new Session('coop', { size, difficulty: 'Hard', magnet: true })
+    g.join('keys')
+    run(g, HZ)
+    assert.ok(g.waiting && g.size === size && g.clock === 180)
+    assert.equal(g.join('keys'), undefined)
+    g.join('pad1')
+    assert.equal(g.waiting, false)
+    assert.equal(g.countdown, 3)
+    assert.equal(g.drivers.length, size * 2)
+    assert.equal(g.humans.length, 2)
+    const coral = g.drivers.slice(size)
+    for (const [i, p] of g.drivers.slice(0, size).entries()) {
+      assert.equal(p.team, 0)
+      assert.equal(p.bot, i >= 2)
+      assert.equal(p.magnet, !p.bot)
+      assert.ok(coral[i].bot && coral[i].team === 1 && !coral[i].magnet)
+      assert.equal(p.car.pos.x + coral[i].car.pos.x, 0)
+      assert.equal(p.car.pos.z + coral[i].car.pos.z, 0)
+    }
+    run(g, 4 * HZ)
+    assert.ok(g.drivers.filter((p) => p.bot).every((p) => p.car.vel.length() > 0))
+    const ball = g.ball,
+      clock = g.clock
+    for (let i = 2; i < size; i++) assert.equal(g.join('pad' + i)?.car.id, i)
+    assert.equal(g.join('extra'), undefined)
+    g.leave('keys')
+    assert.ok(g.drivers[0].bot && g.drivers.length === size * 2)
+    assert.equal(g.ball, ball)
+    assert.equal(g.clock, clock)
+    const again = g.rematch()
+    assert.deepEqual(again.settings, g.settings)
+    assert.deepEqual(
+      again.humans.map((p) => [p.device, p.car.id]),
+      g.humans.map((p) => [p.device, p.car.id]),
+    )
+    assert.equal(again.countdown, 3)
+    assert.equal(again.join('keys')?.car.id, 0)
+    assert.deepEqual(
+      again.drivers.filter((p) => p.bot).map((p) => p.team),
+      Array(size).fill(1),
+    )
+  })
+}
+
+test('players joining out of order keep their garage slots without displacing other cars', () => {
+  const game = new Session('coop', { size: 4 })
+  assert.equal(game.join('pad3', 3)?.car.id, 3)
+  assert.equal(game.join('pad1', 1)?.car.id, 1)
+  assert.deepEqual(
+    game.drivers.map((d) => d.car.id),
+    [0, 1, 2, 3, 4, 5, 6, 7],
+  )
+  assert.deepEqual(
+    game.humans.map((p) => p.device),
+    ['pad1', 'pad3'],
+  )
+  assert.equal(game.join('pad2', 2)?.car.id, 2)
+  assert.equal(game.join('keys', 2)?.car.id, 0)
+  assert.equal(game.join('extra', 4), undefined)
+  assert.ok(game.drivers.slice(4).every((p) => p.bot && p.team === 1))
+  const small = new Session('coop', { size: 2 })
+  assert.equal(small.join('pad3', 3)?.car.id, 0)
+  assert.equal(small.join('pad0', 0)?.car.id, 1)
+  assert.equal(small.join('extra', 2), undefined)
+})
+
 test('four people can replace and return Mint bots without resetting the rally', () => {
   const g = new Session('teams', { size: 4, magnet: true })
   run(g, HZ * 4)

@@ -463,9 +463,10 @@ export class World {
     const demo = !game
     const ball = this.ball
     const frame = highlight?.frame
-    const preview = garage && garage.previewAge < 1.7
+    const preview = garage && !garage.split && garage.previewAge[garage.seat] < 1.7
     this.pads.update(browse ? this.previewPads : (frame?.pads ?? game?.fuel.times), this.elapsed)
-    if (preview) this.celebration.update(garage.effect, previewGoal, garage.previewAge)
+    if (preview)
+      this.celebration.update(garage.effects[garage.seat], previewGoal, garage.previewAge[garage.seat])
     else if (highlight) this.celebration.update(highlight.effect, highlight.final.ball.pos, highlight.age)
     else this.celebration.hide()
     if (game) {
@@ -491,11 +492,10 @@ export class World {
         shade = this.shadows[i],
         p = game?.drivers.find((p) => p.car.id === i),
         snapshot = frame?.cars.find((c) => c.id === i)
-      const displayed = garage?.split ? garage.players.includes(i) : i === 0
+      const displayed = garage?.split ? garage.players.some((p) => p.seat === i) : i === 0
       const seat = garage?.split ? i : (garage?.seat ?? 0)
-      const selected = garage && seat === garage.seat
       view.root.visible = shade.visible = demo
-        ? displayed && !(preview && selected) && !browse
+        ? displayed && !(garage && garage.previewAge[seat] < 1.7) && !browse
         : frame
           ? !!snapshot
           : !!p
@@ -544,7 +544,7 @@ export class World {
           skidLevel(c, p.controls),
         )
       } else {
-        const demo = selected ? garage.inspection : undefined
+        const demo = garage?.inspection(seat)
         view.root.position.copy(demoSpot)
         // Separate bays share the arena, lighting and a single shadow pass.
         if (garage?.split) view.root.position.x = (i - 1.5) * 22
@@ -582,7 +582,8 @@ export class World {
         if (width < 1 || height < 1) continue
         renderer.setScissor(rect.left, h - rect.bottom, width, height)
         renderer.setViewport(rect.left, h - rect.bottom, width, height)
-        this.celebration.root.visible = !!preview && seat === garage.seat
+        // Rebuild the shared particle batch for this viewport only.
+        this.celebration.update(garage.effects[seat], previewGoal, garage.previewAge[seat])
         if (this.celebration.root.visible) {
           renderer.render(this.scene, this.broadcastView(width, height, undefined, true))
           continue

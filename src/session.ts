@@ -77,20 +77,27 @@ export class Session {
     settings: Partial<MatchSettings> = {},
   ) {
     this.settings = { ...defaults, ...settings }
-    if (mode === 'teams') {
-      // Fixed teams keep the same cars in the same lanes throughout a match.
-      // People can take the wheel of a Mint car or give it back to its bot.
-      const size = this.settings.size
-      for (let i = 0; i < size * 2; i++) this.addDriver('bot' + (i + 1), i, +(i >= size), true)
-      this.kickoffSide = Math.random() < 0.5 ? -1 : 1
-      this.restart()
+    if (mode === 'teams') this.fillTeams()
+  }
+  // Large co-op games use the same fixed seats as immediate bot matches,
+  // but fill the open seats only once the second human finishes warm-up.
+  private fillTeams() {
+    this.mode = 'teams'
+    const size = this.settings.size
+    for (let i = 0; i < size * 2; i++) {
+      if (!this.drivers.some((p) => p.car.id === i)) this.addDriver('bot' + (i + 1), i, +(i >= size), true)
     }
+    this.drivers.sort((a, b) => a.car.id - b.car.id)
+    this.kickoffSide = Math.random() < 0.5 ? -1 : 1
+    this.restart()
   }
   get spectating() {
     return this.mode === 'teams' && this.drivers.every((p) => p.bot)
   }
   get size() {
-    return this.mode === 'teams' ? this.settings.size : this.mode === 'coop' ? 2 : 1
+    if (this.mode === 'teams') return this.settings.size
+    if (this.mode === 'coop') return this.settings.size > 2 ? this.settings.size : 2
+    return 1
   }
   label(id: number, bot: boolean) {
     return bot ? 'BOT ' + (this.mode === 'teams' ? id + 1 : id - 1) : 'P' + (id + 1)
@@ -138,15 +145,25 @@ export class Session {
     resetBot(p.car)
     return p
   }
-  join(device: string) {
+  rematch() {
+    const next = new Session(this.mode, this.settings)
+    for (const p of this.humans) next.join(p.device, p.car.id)
+    return next
+  }
+  join(device: string, preferred?: number) {
     if (this.drivers.some((p) => p.device === device)) return
     if (this.mode === 'teams') {
-      const seat = this.drivers.find((p) => p.team === 0 && p.bot)
+      const available = this.drivers.filter((p) => p.team === 0 && p.bot)
+      const seat = available.find((p) => p.car.id === preferred) ?? available[0]
       if (seat) return this.handover(seat, device)
       return
     }
-    if (this.drivers.length >= 4) return
-    const id = [0, 1, 2, 3].find((i) => !this.drivers.some((p) => p.car.id === i))!
+    // Keep a driver's pre-match garage slot when it fits this team.
+    // Solo can expand to 2v2, with IDs 2 and 3 reserved for opponents.
+    const capacity = this.againstBots ? Math.max(2, this.size) : 4
+    const available = [0, 1, 2, 3].filter((i) => i < capacity && !this.drivers.some((p) => p.car.id === i))
+    const id = available.find((i) => i === preferred) ?? available[0]
+    if (id === undefined) return
     const waiting = this.waiting
     const balance = this.drivers.reduce((n, p) => n + (p.team === 0 ? 1 : -1), 0)
     const team = this.againstBots ? 0 : balance > 0 ? 1 : balance < 0 ? 0 : id % 2
@@ -154,7 +171,13 @@ export class Session {
     if (this.againstBots) {
       // The co-op lobby is a warm-up until a second controller joins. During
       // an active match a friend and a second opponent can enter mid-rally.
-      if (this.humans.length === 2) this.mode = 'coop'
+      if (this.humans.length === 2) {
+        if (this.size > 2) {
+          this.fillTeams()
+          return p
+        }
+        this.mode = 'coop'
+      }
       if (this.mode === 'solo' || this.humans.length === 2) {
         if (!this.drivers.some((d) => d.bot)) this.addDriver('bot1', 2, 1, true)
         if (this.mode === 'coop') this.addDriver('bot2', 3, 1, true)

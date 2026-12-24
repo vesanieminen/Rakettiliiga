@@ -35,7 +35,7 @@ import {
   layouts,
   type Device,
 } from './input'
-import { Session, HZ, PAINT, TEAM, neutral, modeNames, defaults, type TeamSize, type Mode } from './session'
+import { Session, HZ, PAINT, TEAM, neutral, modeNames, defaults, type TeamSize } from './session'
 import { difficulties } from './bots'
 import { EFFECTS } from './celebration'
 import { splitRects } from './positions'
@@ -188,7 +188,7 @@ function matchMenu() {
     ${option(size === 1 ? 'solo' : 'teams', 'play', size === 1 ? 'Solo vs bot' : 'Play vs bots', size === 1 ? 'Take on one AI opponent.' : 'Join Mint. Bots fill open seats.', side)}
     ${option('spectate', 'watch', 'Spectate', 'Watch a bot match or jump in.', 2 * size + ' bots')}
     <div class="local-label">Local play</div>
-    ${option('coop', 'players', 'Co-op vs bots', 'Wait for a friend before kickoff.', '2v2')}
+    ${option('coop', 'players', 'Co-op vs bots', size > 2 ? 'Join with a friend. Bots fill gaps.' : 'Wait for a friend before kickoff.', sizes[Math.max(2, size) - 1])}
     ${option('match', 'match', 'Local versus', 'Play with friends, no bots.', '2–4P')}
     ${action('home', 'Back', 'back')}
     </div><div class="match-settings">
@@ -211,6 +211,9 @@ let world: World, game: Session | undefined
 const previewSession = new Session('practice')
 const previewDriver = previewSession.join('preview')!
 let garage: Garage | undefined
+// Remember the split garage assignments for this visit. Controller indices
+// can change between browser sessions, so only the car choices persist.
+const garageSlots = new Map<string, number>()
 let highlight: Highlight | undefined
 type Screen =
   | 'arenas'
@@ -567,11 +570,11 @@ function setScreen(s: Screen) {
   )
   if (s === 'controls' || s === 'credits') ui.querySelector('.panel')!.scrollTop = 0
 }
-function start(mode: Mode, ids: string[]) {
+function start(session: Session, device?: string) {
   highlight = undefined
-  game = new Session(mode, settings)
+  game = session
   contact = listener(game)
-  for (const id of ids) game.join(id)
+  if (device) game.join(device, garageSlots.get(device))
   accumulator = 0
   hint = 6
   toast.textContent = ''
@@ -589,14 +592,33 @@ function leave(id: string) {
   } else if (screen === 'game') hud()
   else if (garage && game.humans.length) {
     if (owner === id) owner = game.humans[0].device
-    garage.players = game.humans.map((p) => p.car.id)
-    if (!garage.players.includes(garage.seat)) garage.change('seat' + garage.players[0])
-    setScreen('garage')
+    garage.remove(id)
+    if (garage.finished) garage = undefined
+    setScreen(garage ? 'garage' : 'pause')
   } else if (owner === id) {
     owner = game.humans[0]?.device ?? ''
     garage = undefined
     setScreen('game')
   }
+}
+function garageAction(which: string, seat: number) {
+  if (!garage) return
+  if (garage.done.has(seat) && which !== 'edit') return
+  unlock()
+  cue('press')
+  if (which === 'apply' || which === 'cancel') {
+    garage.finish(seat, which === 'apply')
+    if (!garage.split || garage.finished) {
+      garage = undefined
+      setScreen(returnTo)
+      return
+    }
+  } else {
+    garage.change(which, seat)
+    if (garage.previewAge[seat] === 0) explosion(garage.effects[seat], 0.6)
+  }
+  if (garage.split) garage.refresh(seat)
+  else setScreen('garage')
 }
 function command(which: string, id = '') {
   unlock()
@@ -623,24 +645,16 @@ function command(which: string, id = '') {
   if (which === 'garage') {
     returnTo = screen
     toast.textContent = ''
-    const players = game?.humans ?? []
-    garage = new Garage(
-      players.find((p) => p.device === owner)?.car.id ?? players[0]?.car.id ?? 0,
-      players.map((p) => p.car.id),
-    )
+    if (game) garage = new Garage(game.humans.map((p) => ({ seat: p.car.id, device: p.device })))
+    else {
+      garage = Garage.lobby(id || preferredDevice(), gamepads().map((p) => 'pad' + p.index))
+      garageSlots.clear()
+      for (const p of garage.players) garageSlots.set(p.device, p.seat)
+    }
     setScreen('garage')
+    return
   }
   if (which === 'skip' && highlight) return resumePlay()
-  if (garage && /^(seat|paint|model|effect|preview|jets)/.test(which)) {
-    garage.change(which)
-    setScreen('garage')
-    if (garage.previewAge === 0) explosion(garage.effect, 0.6)
-  }
-  if (which === 'apply' || which === 'cancel') {
-    if (which === 'apply') garage?.apply()
-    garage = undefined
-    setScreen(returnTo)
-  }
   if (which === 'matches') setScreen('matches')
   if (screen === 'matches' && /^(size|difficulty|magnet)/.test(which)) {
     const index = Number(which.slice(-1))
@@ -651,16 +665,16 @@ function command(which: string, id = '') {
     select(buttons.findIndex((b) => b.dataset.do === which))
     return
   }
-  if (which === 'spectate') return start('teams', [])
-  if (which === 'teams') return start('teams', [id || preferredDevice()])
+  if (which === 'spectate') return start(new Session('teams', settings))
   if (which === 'view' && game?.spectating) game.cycleView()
   if (which === 'join' && game?.spectating) {
-    game.join(id || preferredDevice())
+    const device = id || preferredDevice()
+    game.join(device, garageSlots.get(device))
     setScreen('game')
     return
   }
-  if (which === 'practice' || which === 'match' || which === 'solo' || which === 'coop')
-    start(which, [id || preferredDevice()])
+  if (which === 'practice' || which === 'match' || which === 'solo' || which === 'coop' || which === 'teams')
+    return start(new Session(which, settings), id || preferredDevice())
   if (which === 'pause' && game) {
     owner = id || game.humans[0]?.device || ''
     for (const p of game.drivers) p.controls = neutral()
@@ -736,11 +750,7 @@ function command(which: string, id = '') {
   }
   if (which === 'back') setScreen(returnTo)
   if (which === 'home') setScreen('home')
-  if (which === 'restart' && game)
-    start(
-      game.mode,
-      game.humans.map((p) => p.device),
-    )
+  if (which === 'restart' && game) start(game.rematch())
 }
 ui.addEventListener('input', (e) => {
   if (screen === 'camera' && e.target instanceof HTMLInputElement) setSlider(ui, e.target)
@@ -768,6 +778,10 @@ ui.addEventListener('pointermove', (e) => {
 })
 ui.addEventListener('click', (e) => {
   const target = (e.target as HTMLElement).closest<HTMLElement>('[data-do]')
+  if (target && garage) {
+    const bay = target.closest<HTMLElement>('[data-bay]')
+    return garageAction(target.dataset.do!, bay ? Number(bay.dataset.bay) : garage.seat)
+  }
   if (target?.dataset.do === 'preset' && (e.target as HTMLElement).matches('i:first-child'))
     return changeCamera(ui, 'preset', -1)
   if (target) command(target.dataset.do!)
@@ -808,10 +822,13 @@ function readDevices(dt: number) {
     const from = humans.find((p) => (pad ? p.device === 'touch' : p.device.startsWith('pad')))
     if (from && !humans.some((p) => p.device === to)) {
       if (owner === from.device) owner = to
+      const editor = garage?.players.find((p) => p.device === from.device)
+      if (editor) editor.device = to
       from.device = to
       from.controls = neutral()
       from.orbitX = from.orbitY = 0
       if (screen === 'game') hud()
+      if (garage?.split) garage.refresh(from.car.id)
     }
     if (!pad) {
       const driver = humans.find((p) => p.device === 'touch')
@@ -822,6 +839,14 @@ function readDevices(dt: number) {
     for (const p of [...game.humans]) {
       if (!devices.some((d) => d.id === p.device) || devices.find((d) => d.id === p.device)?.exit)
         leave(p.device)
+    }
+  } else if (garage?.players.length) {
+    const gone = garage.players.filter((p) => !devices.some((d) => d.id === p.device && !d.exit))
+    if (gone.length) {
+      for (const p of gone) garage.remove(p.device)
+      if (!garage.players.length || garage.finished) garage = undefined
+      setScreen(garage ? 'garage' : 'home')
+      return
     }
   }
   for (const d of devices) {
@@ -855,28 +880,36 @@ function readDevices(dt: number) {
       continue
     }
     if (screen === 'garage' && garage) {
-      if (d.launch || (d.input.jump && d.id === 'keys')) {
-        command('apply')
-        return
+      const seat = garage.seatFor(d.id)
+      if (seat === undefined) continue
+      const confirm = d.launch || (d.input.jump && d.id === 'keys')
+      if (garage.done.has(seat)) {
+        if (confirm || d.back) garageAction('edit', seat)
+        continue
       }
-      if (d.back || d.menu) {
-        command('cancel')
-        return
+      if (confirm || d.back || d.menu) {
+        garageAction(confirm ? 'apply' : 'cancel', seat)
+        if (!garage) return
+        continue
       }
-      if (d.model) command(d.model === 1 ? 'modelNext' : 'modelPrev')
-      if (d.effect) command(d.effect === 1 ? 'effectNext' : 'effectPrev')
-      if (d.extra) command('preview')
-      if (VEHICLES[garage.model].file === 'newroadster' && (d.id === 'keys' ? d.lob : d.tracker))
-        command('jets')
-      if (d.nav) command('seat' + garage.nextSeat(d.nav))
-      if (d.side) command('paint' + ((garage.finish + FINISHES.length + d.side) % FINISHES.length))
-      if (d.id !== 'keys') garage.angles[garage.seat] += d.x * dt * 3
+      if (d.nav && !garage.players.length) garageAction('seat' + ((seat + d.nav + 4) % 4), seat)
+      if (d.model) garageAction(d.model === 1 ? 'modelNext' : 'modelPrev', seat)
+      if (d.effect) garageAction(d.effect === 1 ? 'effectNext' : 'effectPrev', seat)
+      if (d.extra) garageAction('preview', seat)
+      if (VEHICLES[garage.models[seat]].file === 'newroadster' && (d.id === 'keys' ? d.lob : d.tracker))
+        garageAction('jets', seat)
+      if (d.side)
+        garageAction('paint' + ((garage.draft[seat] + FINISHES.length + d.side) % FINISHES.length), seat)
+      if (d.id !== 'keys') garage.angles[seat] += d.x * dt * 3
       continue
     }
     if (screen !== 'game' || !game) {
-      if (screen === 'matches' && d.side && focus < 2) {
+      if (screen === 'matches' && d.side && focus <= 2) {
         const previous = focus
-        command('size' + ((settings.size - 1 + d.side + 4) % 4))
+        const min = buttons[focus].dataset.do === 'coop' ? 2 : 1
+        const count = sizes.length - min + 1
+        const current = Math.max(min, settings.size) - min
+        command('size' + (min - 1 + ((current + d.side + count) % count)))
         select(previous)
         return
       }
@@ -947,7 +980,7 @@ function readDevices(dt: number) {
     const p = game.drivers.find((p) => p.device === d.id)
     if (!p) {
       if (d.launch || (d.menu && d.id !== 'keys')) {
-        const joined = game.join(d.id)
+        const joined = game.join(d.id, garageSlots.get(d.id))
         if (joined) {
           hud()
           notice('P' + (joined.car.id + 1) + ' joined')
@@ -1009,7 +1042,9 @@ function updateHUD(g: Session, views: ReturnType<World['draw']>) {
   const join =
     'Cross / A to join' + (!humans.some((p) => p.device === 'keys') ? ' · Enter for keyboard' : '')
   let tips = ''
-  if (g.waiting) tips = (g.againstBots ? 'Waiting for teammate' : 'Waiting for a rival') + ' · ' + join
+  if (g.waiting)
+    tips =
+      (g.againstBots ? sizes[g.size - 1] + ' · Waiting for teammate' : 'Waiting for a rival') + ' · ' + join
   else if (g.mode === 'teams') {
     if (!g.spectating && hint > 0)
       tips = sizes[g.size - 1] + ' · Attack the coral goal · ' + (keyboard ? 'M' : 'D-pad →') + ' magnet'
@@ -1100,10 +1135,8 @@ function update(dt: number) {
     previewGas(0, audioPreview ? 1 : 0, 0)
   }
   if (garage) {
-    garage.previewAge += dt
-    garage.jetAge += dt
-    const test = garage.inspection
-    if (test) previewGas(test.jets.lift, test.jets.rear, test.jets.yaw)
+    const jets = garage.advance(dt)
+    previewGas(jets?.lift ?? 0, jets?.rear ?? 0, jets?.yaw ?? 0)
   }
   if (game && screen === 'game') {
     if (highlight) {
@@ -1208,6 +1241,7 @@ async function boot() {
           cameraPreview: screen === 'camera' ? world.cameraState(previewDriver.car) : undefined,
           layout: keyboardLayout(),
           garage: garage?.draft,
+          garageAngles: garage?.angles,
           models: garage?.models ?? modelIds,
           effects: garage?.effects ?? effectIds,
           vehicles: VEHICLES.map((v) => v.name),

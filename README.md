@@ -1,4 +1,4 @@
-# Rakettiliiga · v0.13.2
+# Rakettiliiga · v0.14.0
 
 [Play in your browser](https://vesanieminen.github.io/Rakettiliiga/) · [Offline HTML](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html) · [Controls](#controls) · [Game plan](docs/GAME_PLAN.md) · [Physics comparison](docs/GAME_PLAN.md#7-how-the-prototype-compares-with-rocket-league) · [Credits and licences](ASSETS.md)
 
@@ -35,7 +35,7 @@ Choose **Free play** for untimed practice with unlimited boost, alone or with fr
 | **Play vs bots** | Pick 2v2, 3v3 or 4v4. Up to four local drivers share the Mint team. Bots fill every vacant slot, even mid-match. |
 | **Spectate** | Watch 1v1 through 4v4 with two to eight bots. Cycle between broadcast and individual cars with Triangle / Y or Space. Choose **Join Mint** to take over a car. |
 | **Solo vs bot** | Start 1v1. A friend can join mid-rally to make it 2v2. When either player leaves, play continues 1v1. |
-| **Co-op vs bots** | Warm up until your teammate joins, then take on two bots together. |
+| **Co-op vs bots** | Pick 2v2, 3v3 or 4v4. Warm up until a friend joins. Bots fill open teammate spots and all opposing slots. |
 | **Local versus** | Two to four people on one screen. New players join the smaller team. |
 
 Press Cross / A on a spare controller or Enter on an unused keyboard to join. Hold Create / View or Backspace for 0.8 seconds to leave. In bot matches, your team attacks the coral goal. Each side has matching stripes, underglow and boost trails. Your Garage paint stays visible. In team matches, the last driver can select **Pause → Spectate** to keep watching.
@@ -89,15 +89,16 @@ The ball is 5.4 m across. Every pitch measures 192 × 144 m with a 36 m ceiling.
 
 ## Garage
 
-During local multiplayer, open **Pause → Garage** to see each local driver’s car. Select a pane or use ↑ / ↓ to switch between the active players. The highlighted car receives the edits. Each view keeps its own rotation. Apply saves all changes together and Cancel discards them.
+Open **Pause → Garage** in local multiplayer. Each driver gets a separate car preview and menu. Use your own controls to change your car, paint and goal effect. **Apply** saves only your choices. **Cancel** restores your last saved choices. You can **Edit again** while others are choosing. The Garage closes when everyone finishes.
 
-The main menu Garage lets you set up all four slots before play. Pick a car, one of seven finishes and a goal effect for each player. The [fleet](ASSETS.md) includes the Model Y Performance, Model 3, Model S, Model X, Cybertruck, Roadster, Cybercab, Semi and **Roadster Rocket**. Rotate the car with the right stick or drag with the mouse.
+Open **Garage** from the main menu with multiple controllers connected to customise cars together before kickoff. With one controller, use ↑ / ↓ to prepare all four slots in turn. Pick a car, one of seven finishes and a goal effect for each player. The [fleet](ASSETS.md) includes the Model Y Performance, Model 3, Model S, Model X, Cybertruck, Roadster, Cybercab, Semi and **Roadster Rocket**. Rotate the car with the right stick or drag with the mouse.
 
 Select the **2026 Roadster Rocket** and press **Triangle / Y / T** to test its thrusters. Watch the rear wing deploy as the car lifts off. The Semi now has rebuilt wheels with single front tyres and paired rear tyres. All nine cars share the same handling.
 
 | Action | PlayStation | Xbox | Keyboard |
 | --- | --- | --- | --- |
-| Player / paint | D-pad ↑ ↓ / ← → | D-pad ↑ ↓ / ← → | ↑ ↓ / ← → |
+| Player (single menu before play) | D-pad ↑ ↓ | D-pad ↑ ↓ | ↑ ↓ |
+| Paint | D-pad ← → | D-pad ← → | ← → |
 | Car | L1 / R1 | LB / RB | Q / E |
 | Goal effect | L2 / R2 | LT / RT | A / D |
 | Preview effect | Square | X | X |
@@ -193,7 +194,7 @@ On Linux you can also set `CHROMIUM_BIN` to an installed Chromium executable. Th
 1. `npm test` exercises the 120 Hz physics and session code.
 2. `npm run build` type-checks and generates the static site in `dist/` and the standalone file `dist/Rakettiliiga.html`.
 3. `npm run playtest` serves the build under `/Rakettiliiga/`. Playwright checks gameplay, split screens, virtual gamepads, mouse and keyboard input, both rendering modes, touch gestures and controller handoff in Chromium. It also checks fullscreen, installation eligibility, offline driving with audio after an interruption and automatic updates before and during a match.
-4. Review the screenshots and audio in `test-results/` and repeat the [controller drills](docs/GAME_PLAN.md#4-playtest-v0132) on hardware to check input response, sound and four-player performance.
+4. Review the screenshots and audio in `test-results/` and repeat the [controller drills](docs/GAME_PLAN.md#4-playtest-v0140) on hardware to check input response, sound and four-player performance.
 
 The production build generates a versioned service worker from the game files in `dist/`. Use `npm run preview` on localhost or serve the build over HTTPS to test installation. To regenerate the app icons from [the master artwork](docs/icon.png), run `sh scripts/icons.sh` with ImageMagick installed.
 

@@ -1,136 +1,248 @@
-/* Each transparent button frames one WebGL viewport. Keep the shared
-   controls outside the views so no driver disappears under the panel. */
+/* Each local driver gets a panel and a measured WebGL viewport. Match the
+   order of the gameplay split, including the wide first pane for three. */
 .split-garage {
-  --gutter: max(2vw, var(--inset-left) + 10px);
+  position: absolute;
+  inset: max(1.35vh, var(--inset-top)) max(1vw, var(--inset-right)) max(1.35vh, var(--inset-bottom))
+    max(1vw, var(--inset-left));
   display: grid;
-  grid-template-columns: auto 1fr;
-  grid-template-rows: minmax(0, 1fr);
-  gap: var(--gutter);
-  padding: max(2.2vh, var(--inset-top)) max(1.5vw, var(--inset-right)) max(2.2vh, var(--inset-bottom))
-    var(--gutter);
-  background: none;
+  grid-template: repeat(2, minmax(0, 1fr)) / minmax(0, 1fr);
+  gap: clamp(5px, 1.35vh, 18px);
 }
-.split-garage .paint-panel {
-  grid-area: 1 / 1;
-  align-self: center;
-  position: static;
-  transform: none;
-  max-height: 100%;
-  overflow-y: auto;
-  scrollbar-width: thin;
-  padding: 3px 6px;
-  touch-action: pan-y;
-}
-.split-garage .location,
-.split-garage .under,
-.split-garage .badge {
-  display: none;
-}
-.split-garage .seats {
-  gap: 8px;
-}
-.split-garage .seats button {
-  flex: 1;
-}
-.garage-views {
-  grid-area: 1 / 2;
-  min-height: 0;
-  display: grid;
-  grid-template-rows: repeat(2, minmax(0, 1fr));
-  grid-auto-columns: minmax(0, 1fr);
-  gap: clamp(5px, 1vw, 14px);
-}
-.garage-views:has(> :nth-child(3)) {
+.split-garage:has(> :nth-child(3)) {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-.garage-views:has(> :last-child:nth-child(3)) > :first-child {
+.split-garage:has(> :last-child:nth-child(3)) > :first-child {
   grid-column: span 2;
 }
+@media (min-aspect-ratio: 9/4) {
+  .split-garage:has(> :last-child:nth-child(2)) {
+    grid-template: 1fr / 1fr 1fr;
+  }
+}
+.garage-bay {
+  container: bay / size;
+  border-radius: clamp(8px, 1.55vh, 18px);
+  overflow: hidden;
+  box-shadow: inset 0 0 0 1px #d6edef38;
+  --mint: var(--accent);
+}
+.garage-content {
+  height: 100%;
+  display: flex;
+}
 .garage-view {
+  flex: 1;
   position: relative;
   min-width: 0;
+  min-height: 0;
 }
 .view-car {
-  display: block;
   position: absolute;
   inset: 0;
+  touch-action: none;
   cursor: grab;
-  background: linear-gradient(180deg, #00162288, transparent 26%, transparent 76%, #02101f61);
-  border-radius: 12px;
-  box-shadow:
-    inset 0 0 0 1px #fff3,
-    0 0 0 8px #061724;
+  background: linear-gradient(180deg, #00162240, transparent 26%, transparent 76%, #02101f4d);
 }
 .view-car:active {
   cursor: grabbing;
 }
-.view-car[aria-pressed='true'] {
-  box-shadow:
-    inset 0 0 0 3px var(--mint),
-    0 0 0 7px #061724;
+.garage-bay .paint-panel {
+  --part: clamp(32px, 12.2cqh, 54px);
+  --gap: clamp(5px, 3cqh, 23px);
+  position: static;
+  transform: none;
+  width: min(51%, clamp(254px, 42cqw, 428px));
+  padding: clamp(10px, 4cqh, 32px) clamp(9px, 2.3cqw, 32px);
+  max-height: 100%;
+  overflow-y: auto;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+  background: linear-gradient(135deg, #153444, #092331 76%, #0c2b36);
+  box-shadow: inset 0 0 0 1px #ffffff18;
 }
-.view-car span {
-  position: absolute;
-  top: clamp(8px, 1.8vh, 22px);
-  left: clamp(8px, 1.2vw, 22px);
+.garage-bay header {
   display: flex;
   align-items: center;
-  border-radius: 6px;
-  background: #061b29dc;
-  padding-right: 0.8em;
-  font-size: clamp(13px, 1.14vw, 20px);
+  gap: 0.6em;
+  font-size: clamp(12px, min(2.4cqw, 4.3cqh), 20px);
+  white-space: nowrap;
+}
+.garage-bay header b {
+  color: #042130;
+  background: var(--accent);
+  padding: 0.21em 0.46em;
+  border-radius: 5px;
+}
+.garage-bay header h2 {
+  display: block;
+  margin: 0;
+  font-size: clamp(22px, min(4.85cqw, 8.6cqh), 48px);
+}
+.garage-bay header small {
+  margin-left: auto;
+  font-size: 0.86em;
+  color: #c3d6dd;
+}
+.garage-bay .kicker {
+  margin: var(--gap) 0 1.15cqh;
+  font-size: clamp(10px, min(1.82cqw, 3.34cqh), 14px);
+  letter-spacing: 0.08em;
+}
+.garage-bay .picker {
+  gap: 4px;
+  backdrop-filter: none;
+}
+.garage-bay .picker strong,
+.garage-bay .save button {
+  font-size: clamp(14px, min(2.55cqw, 4.85cqh), 21px);
+}
+.garage-bay .picker button {
+  min-width: clamp(27px, 4.7cqw, 44px);
+  padding: 0;
+}
+.garage-bay .picker .preview {
+  justify-content: center;
+}
+.garage-bay .swatches [aria-pressed='true']::before {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.garage-bay .save {
+  margin-top: var(--gap);
+}
+.garage-bay .save button {
+  border-radius: 7px;
+  padding: 0;
+  margin: 0;
+  backdrop-filter: none;
+}
+.garage-bay .save .discard {
+  flex: 0.8;
+}
+.garage-bay .waiting {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  height: 75%;
+  text-align: center;
+  gap: 6px;
+  color: #cce3ea;
+  font-size: clamp(12px, 4.65cqh, 18px);
+}
+.waiting strong {
+  color: var(--accent);
+  font-size: 1.4em;
+}
+.waiting button,
+.garage-view .demo-jets {
+  color: #ebfffa;
   font-weight: 600;
+  background: #041b2be6;
+  padding: 6px 12px;
+  border-radius: 7px;
+  min-height: var(--part, 32px);
+  border: 1px solid #ffffff59;
 }
-.view-car b {
-  padding: 0.42em 0.6em;
-  border-radius: 6px;
-  margin-right: 0.6em;
-  font-weight: 700;
-  background: #193849;
+.waiting button {
+  margin-top: 0.6em;
 }
-.view-car[aria-pressed='true'] b {
-  color: #052432;
-  background: var(--mint);
+.waiting button:hover {
+  border-color: var(--accent);
 }
 .garage-view .demo-jets {
   top: auto;
   right: 8px;
   bottom: 8px;
-  min-height: 32px;
-  padding: 6px 12px;
-  font-size: 13px;
+  font-size: clamp(11px, 2.2cqw, 16px);
 }
-@media (min-aspect-ratio: 23/10) {
-  .garage-views:has(> :last-child:nth-child(2)) {
-    grid-template: 1fr / 1fr 1fr;
-  }
-}
-@media (max-aspect-ratio: 11/10) {
-  .split-garage {
-    grid-template: minmax(0, 1fr) auto / 1fr;
-    gap: 1.6vh;
-    padding: max(10px, var(--inset-top)) 3vw max(8px, var(--inset-bottom));
-  }
-  .split-garage .paint-panel {
-    grid-area: 2/1;
-    justify-self: center;
-    max-height: 58vh;
-    --gap: clamp(6px, 1.65vh, 16px);
-  }
-  .garage-views {
-    grid-area: 1/1;
-  }
-}
-@media (max-width: 760px), (max-height: 500px) {
-  .view-car span {
-    font-size: 11px;
-  }
-  .garage-view .demo-jets {
-    padding: 4px 7px;
-    font-size: 11px;
-    min-height: 26px;
-  }
+@container bay (width < 745px) {
+  .picker .preview span,
   .garage-view .demo-jets b {
+    display: none;
+  }
+  .garage-bay .picker .preview {
+    min-width: 25px;
+  }
+}
+@container bay (height < 280px) {
+  .garage-bay .paint-panel {
+    --part: clamp(28px, 15.5cqh, 37px);
+    --gap: 2.8cqh;
+    padding-block: 4cqh;
+  }
+  .garage-bay .kicker {
+    display: none;
+  }
+  .garage-bay .picker,
+  .garage-bay .swatches {
+    margin-top: var(--gap);
+  }
+  .garage-bay .picker strong,
+  .garage-bay .save button {
+    font-size: 13px;
+  }
+}
+@container bay (width < 455px) {
+  .garage-bay .paint-panel {
+    --part: clamp(26px, 15cqh, 36px);
+    --gap: 2.5cqh;
+    padding: 3cqh 2cqw;
+  }
+  .garage-bay header h2 {
+    font-size: 20px;
+  }
+  .garage-bay header {
+    font-size: 11px;
+  }
+  .garage-bay .kicker {
+    display: none;
+  }
+  .garage-bay .picker,
+  .garage-bay .swatches {
+    margin-top: var(--gap);
+  }
+  .garage-bay .picker button,
+  .garage-bay .picker .preview {
+    min-width: 22px;
+  }
+  .garage-bay .picker strong {
+    font-size: clamp(11px, 3.25cqw, 14px);
+  }
+}
+@container bay (width < 455px) and (height >= 260px) {
+  .garage-content {
+    flex-direction: column;
+  }
+  .garage-bay .paint-panel {
+    order: 2;
+    width: 100%;
+    flex-shrink: 0;
+    --part: clamp(24px, 8.7cqh, 42px);
+    --gap: 1.35cqh;
+    padding: 2cqh 4cqw;
+  }
+  .garage-bay .picker strong {
+    font-size: clamp(11px, 6.7cqw, 15px);
+  }
+}
+@container bay (width < 165px) or ((width < 360px) and (height < 260px)) {
+  .garage-bay header small {
+    display: none;
+  }
+}
+.garage-bay .save button {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+}
+.garage-bay .save small {
+  color: inherit;
+  font-size: 0.8em;
+  opacity: 0.8;
+  letter-spacing: 0;
+}
+@container bay (width < 530px) {
+  .garage-bay .save small {
     display: none;
   }
 }

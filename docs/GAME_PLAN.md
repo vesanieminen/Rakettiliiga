@@ -1,10 +1,10 @@
 # Rakettiliiga | Game plan
 
-**v0.13.2 · Desktop and mobile browsers · One to four local players · Noncommercial**
+**v0.14.0 · Desktop and mobile browsers · One to four local players · Noncommercial**
 
 Choose one of twelve arenas and customise your car in the Garage. Lob the ball, jump level, pitch the nose up and boost into a volley. Watch the finish in slow motion.
 
-[Play now](https://vesanieminen.github.io/Rakettiliiga/) · [Offline HTML](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html) · [Controls](#2-controls-and-garage) · [Arenas and physics](#3-arenas-and-the-simulation) · [Playtest](#4-playtest-v0132) · [Roadmap](#5-next-steps) · [Scale comparison](#7-how-the-prototype-compares-with-rocket-league)
+[Play now](https://vesanieminen.github.io/Rakettiliiga/) · [Offline HTML](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html) · [Controls](#2-controls-and-garage) · [Arenas and physics](#3-arenas-and-the-simulation) · [Playtest](#4-playtest-v0140) · [Roadmap](#5-next-steps) · [Scale comparison](#7-how-the-prototype-compares-with-rocket-league)
 
 ![An airborne white Model Y lining up a volley over a dark teal court at sunset](satama-concept.png)
 
@@ -14,14 +14,14 @@ Choose one of twelve arenas and customise your car in the Garage. Lob the ball, 
 
 **Free play** starts immediately with one to four local players, one shared ball and unlimited boost. There is no clock or opposing bot. After a goal, the ball returns to midfield. Reset your own car independently, reset the shared ball, or launch a repeatable lob for a teammate.
 
-**Play match** lets you drive or watch. Select the team size and bot difficulty before kickoff. Left and right on the first two menu options cycle team size.
+**Play match** lets you drive or watch. Select the team size and bot difficulty before kickoff. Press left or right on Play vs bots, Spectate or Co-op vs bots to change the size. Co-op starts at 2v2.
 
 | Mode | Players | Kickoff and changes during play |
 | --- | --- | --- |
 | Play vs bots | 2v2, 3v3, 4v4 | The first driver joins Mint. Bots fill each vacant position and take over as people leave. |
 | Spectate | 2–8 bots | Watch in broadcast view or follow any car. **Join Mint** takes over a bot without changing the ball, clock, score, car position or charge. |
 | Solo vs bot | 1v1 | Start immediately. When a friend joins, a second bot enters too. The game becomes 2v2 without resetting the ball, clock or score. |
-| Co-op vs bots | 2v2 | Warm up until a teammate joins, then face two bots. If either player leaves, one bot leaves too. The rally continues 1v1. |
+| Co-op vs bots | 2v2, 3v3, 4v4 | The match starts when a second driver joins. In 3v3 and 4v4, bots fill every remaining slot. Friends can take over bot teammates or hand their cars back mid-match. In 2v2, play continues 1v1 if one teammate leaves. |
 | Local versus | 2–4 people | Wait for a rival. New players join the smaller team. If one side empties, the clock stops until a rival joins and the next kickoff ends. |
 
 Mint attacks the coral goal and Coral attacks the mint goal. Humans play Mint in bot matches. Stripes, underglow and boost trails identify the team while the car retains its Garage paint.
@@ -103,13 +103,13 @@ Open the camera icon on the main menu or **Camera settings** while paused for a 
 
 ### Garage
 
-During local multiplayer, open **Pause → Garage** to see each local driver’s car. Select a pane or use ↑ / ↓ to switch between the active players. The highlighted car receives the edits. Each view keeps its own rotation. Apply saves all changes together and Cancel discards them.
+Open **Pause → Garage** in local multiplayer. Each driver gets a separate car preview and menu. Use your own controls to change your car, paint and goal effect. **Apply** saves only your choices. **Cancel** restores your last saved choices. You can **Edit again** while others are choosing. The Garage closes when everyone finishes.
 
-The main menu Garage lets you set up all four slots before play. Rotate the car with the right stick or drag with the mouse. Choose **Apply** to save each player’s choices in this browser when local storage is available. Team labels identify each side independently of paint.
+Open **Garage** from the main menu with multiple controllers connected to customise cars together before kickoff. With one controller, use ↑ / ↓ to prepare all four slots in turn. Rotate the car with the right stick or drag with the mouse. Choose **Apply** to save each player’s choices in this browser when local storage is available. Team labels identify each side independently of paint.
 
 | Action | PlayStation | Xbox | Keyboard |
 | --- | --- | --- | --- |
-| Select P1–P4 | D-pad up / down | D-pad up / down | ↑ / ↓ |
+| Select P1–P4 (single menu before play) | D-pad up / down | D-pad up / down | ↑ / ↓ |
 | Change finish | D-pad left / right | D-pad left / right | ← / → |
 | Change car | L1 / R1 | LB / RB | Q / E |
 | Change goal effect | L2 / R2 | LT / RT | A / D |
@@ -150,7 +150,7 @@ Open **Arenas** from the main menu or pause screen. Preview the courts with the 
 
 All twelve courts use the same physics, including tyre grip on ice. Mint and coral lights mark the goals. The ball’s stitched panels and luminous badges show its spin, and a ring on the floor marks the spot below it.
 
-| Element | v0.13.2 | Gameplay |
+| Element | v0.14.0 | Gameplay |
 | --- | --- | --- |
 | Court | 192 × 144 m, 36 m ceiling | The floor, four walls and ceiling flow into one continuous driving surface through 7.5 m bends. |
 | Goals | 32 m wide, 11 m high, 12 m deep | Cars and the ball can enter either goal. The curved net connects the floor, sides, back and inside roof. |
@@ -181,7 +181,7 @@ Momentum carries the car through an upper bend. On the flat ceiling, staying att
 
 A level tap rises 3.56 m. Holding for the full burn raises the peak to 9.11 m. Two short neutral taps 0.27 s apart reach 10.72 m without boost. On the ground at 28 m/s, releasing the throttle stops the car in 1.28 s over 17.70 m. Full braking takes 0.44 s and 6.01 m.
 
-## 4. Playtest v0.13.2
+## 4. Playtest v0.14.0
 
 ### Quick browser loop
 
@@ -212,10 +212,11 @@ Use Node 24 and run `npm ci` once from the repository root. Start the game with 
 | Start Solo vs bot, then join and leave mid-rally | Check that 1v1 becomes 2v2 and returns to 1v1. Watch for a continuous ball path and clock, with a split screen only for the two humans. |
 | Spectate 4v4, switch views, join with four controllers, then leave | All eight cars remain in play. The view switches between one broadcast, individual cars and local split screen. The match continues through each change. |
 | Start 3v3 on Easy, Normal and Hard | Watch the different approaches to boost, shots and recovery. Try switching the magnet on and off as the ball moves within range. |
-| Start Co-op vs bots and Local versus | Check the mirrored kickoff positions, then try a countdown, a controller disconnect, overtime and rematch. |
+| Start Co-op vs bots at 2v2, 3v3 and 4v4 | Join with a second controller. Check both team sizes, bot teammates, mid-match joins and departures, and rematch at the selected size. |
+| Start Local versus | Check the mirrored kickoff positions, then try a countdown, a controller disconnect, overtime and rematch. |
 | Boost nose-first into a stationary rival, then repeat against a teammate | Look for a burst of debris and listen for the impact. Only the rival should disappear and return after 2.5 seconds with full boost. Try a mutual head-on hit in Free play. |
 | Empty a tank and drive through a lightning bolt | Check that only one car gets charge, the small blue bolts return in four seconds, gold in eight, and the next kickoff restores every pad. |
-| Change cars, paint and effects for two players | Preview each effect. Check apply, cancel and saved choices after reopening the Garage. |
+| Change cars, paint and effects on two to four controllers at once | Preview each effect. Apply one player’s changes and cancel another’s. Reopen the Garage and check each saved car. Join the match in a different order and check the same cars appear. |
 | Drive the Semi past a second player | Watch the front wheels steer and the paired rear tyres roll. Check for wobble or a jump in rotation as the Semi moves away. |
 | Select the Roadster Rocket and press Triangle / Y / T | Watch the lift, fans, rear jets and wing. In Free play, try yaw and roll separately to see different jets fire. |
 | Hold left click, right-click twice with W down, release boost, then tap Space | Verify that both jumps work while boosting. The second triggers a front flip and Space toggles tracking. |
