@@ -1,4 +1,4 @@
-# Rakettiliiga · v0.14.0
+# Rakettiliiga · v0.15.0
 
 [Play in your browser](https://vesanieminen.github.io/Rakettiliiga/) · [Offline HTML](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html) · [Controls](#controls) · [Game plan](docs/GAME_PLAN.md) · [Physics comparison](docs/GAME_PLAN.md#7-how-the-prototype-compares-with-rocket-league) · [Credits and licences](ASSETS.md)
 
@@ -37,8 +37,13 @@ Choose **Free play** for untimed practice with unlimited boost, alone or with fr
 | **Solo vs bot** | Start 1v1. A friend can join mid-rally to make it 2v2. When either player leaves, play continues 1v1. |
 | **Co-op vs bots** | Pick 2v2, 3v3 or 4v4. Warm up until a friend joins. Bots fill open teammate spots and all opposing slots. |
 | **Local versus** | Two to four people on one screen. New players join the smaller team. |
+| **Choose teams** | Pick Mint or Coral in 1v1 through 4v4. Up to four people can play on either side. Bots take the remaining spots. |
 
-Press Cross / A on a spare controller or Enter on an unused keyboard to join. Hold Create / View or Backspace for 0.8 seconds to leave. In bot matches, your team attacks the coral goal. Each side has matching stripes, underglow and boost trails. Your Garage paint stays visible. In team matches, the last driver can select **Pause → Spectate** to keep watching.
+**To play against a friend with bots**, open **Play match**, pick **3v3** or **4v4** and select **Choose teams**. Join with Cross / A on the second controller or Enter on the keyboard. The second player starts on the opposite side. Move left for Mint or right for Coral, or tap your player card to switch. Choose **Start match**. In 4v4 with one person per side, each person has three bot teammates.
+
+During the match, open **Pause → Choose teams** to switch sides. To join a specific side mid-match, hold left or right while pressing Cross / A or Enter. Rematches keep your teams.
+
+Press Cross / A on a spare controller or Enter on an unused keyboard to join. Hold Create / View or Backspace for 0.8 seconds to leave. Mint attacks the coral goal and Coral attacks the mint goal. Each side has matching stripes, underglow and boost trails. Your Garage paint stays visible. In team matches, the last driver can select **Pause → Spectate** to keep watching.
 
 In 2v2, the second bot follows the play in a passing lane. When both opponents have an equal run to the ball, they alternate who takes kickoff after each goal.
 
@@ -194,7 +199,7 @@ On Linux you can also set `CHROMIUM_BIN` to an installed Chromium executable. Th
 1. `npm test` exercises the 120 Hz physics and session code.
 2. `npm run build` type-checks and generates the static site in `dist/` and the standalone file `dist/Rakettiliiga.html`.
 3. `npm run playtest` serves the build under `/Rakettiliiga/`. Playwright checks gameplay, split screens, virtual gamepads, mouse and keyboard input, both rendering modes, touch gestures and controller handoff in Chromium. It also checks fullscreen, installation eligibility, offline driving with audio after an interruption and automatic updates before and during a match.
-4. Review the screenshots and audio in `test-results/` and repeat the [controller drills](docs/GAME_PLAN.md#4-playtest-v0140) on hardware to check input response, sound and four-player performance.
+4. Review the screenshots and audio in `test-results/` and repeat the [controller drills](docs/GAME_PLAN.md#4-playtest-v0150) on hardware to check input response, sound and four-player performance.
 
 The production build generates a versioned service worker from the game files in `dist/`. Use `npm run preview` on localhost or serve the build over HTTPS to test installation. To regenerate the app icons from [the master artwork](docs/icon.png), run `sh scripts/icons.sh` with ImageMagick installed.
 

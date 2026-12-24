@@ -218,3 +218,116 @@ test('multiple magnets share a force limit and can be switched independently', (
   run(g, 1)
   assert.ok(g.ball.vel.z > 0)
 })
+
+for (const size of [3, 4] as const) {
+  test(`local ${size}v${size} puts rivals in mirrored lanes with active bots on both teams`, () => {
+    const g = new Session('teams', { size, chooseTeams: true, difficulty: 'Hard' })
+    const mint = g.join('pad1')!
+    const coral = g.join('pad2')!
+    assert.deepEqual(
+      g.humans.map((p) => [p.seat, p.team]),
+      [
+        [0, 0],
+        [1, 1],
+      ],
+    )
+    assert.equal(coral.car.id, size)
+    assert.equal(coral.car.team, 1)
+    assert.equal(coral.car.pos.x + mint.car.pos.x, 0)
+    assert.equal(coral.car.pos.z + mint.car.pos.z, 0)
+    run(g, HZ * 4)
+    for (const team of [0, 1]) {
+      const bots = g.drivers.filter((p) => p.bot && p.team === team)
+      assert.equal(bots.length, size - 1)
+      assert.ok(bots.every((p) => p.car.vel.length() > 0))
+    }
+    const clock = g.clock,
+      ball = g.ball
+    const cars = g.drivers.map((d) => d.car)
+    const boost = g.drivers.map((d) => d.charge)
+    g.scores[1] = 2
+    g.toggleMagnet(coral)
+    coral.tracking = true
+    assert.ok(g.switchTeam('pad2', 0))
+    assert.ok(g.humans[1].tracking && g.humans[1].magnet)
+    assert.ok(coral.bot && !coral.magnet && !coral.tracking)
+    assert.ok(g.switchTeam('pad1', 1))
+    assert.equal(g.join('keys', 3, 1)?.seat, 3)
+    assert.equal(g.join('pad3', 3, 0)?.seat, 2)
+    assert.equal(g.join('extra'), undefined)
+    assert.equal(g.join('pad1'), undefined)
+    assert.deepEqual(
+      g.humans.map((p) => p.team),
+      [1, 0, 0, 1],
+    )
+    g.leave('pad3')
+    assert.equal(g.humans.length, 3)
+    assert.equal(g.ball, ball)
+    assert.equal(g.clock, clock)
+    assert.equal(g.countdown, 0)
+    assert.deepEqual(g.scores, [0, 2])
+    assert.ok(g.drivers.every((d, i) => d.car === cars[i] && d.charge === boost[i]))
+    const roster = (s: Session) => s.humans.map((p) => [p.seat, p.device, p.team, p.car.id])
+    const next = g.rematch()
+    assert.deepEqual(roster(next), roster(g))
+    assert.deepEqual(next.settings, g.settings)
+    assert.equal(next.clock, 180)
+    assert.deepEqual(next.scores, [0, 0])
+    for (const p of g.humans) g.leave(p.device)
+    assert.ok(g.spectating && g.drivers.every((p) => p.seat === p.car.id && p.bot))
+    assert.equal(g.join('pad3', 2, 1)?.team, 1)
+    assert.ok(!g.spectating)
+  })
+}
+
+test('team choices respect capacity and support a full local swap', () => {
+  const g = new Session('teams', { size: 2, chooseTeams: true })
+  g.join('a', 2, 1)
+  g.join('b', 0, 1)
+  assert.equal(g.join('c', 1, 1), undefined)
+  assert.equal(g.join('c', 1)?.team, 0)
+  assert.equal(g.switchTeam('c', 1), false)
+  assert.equal(g.switchTeam('c', 0), false)
+  assert.equal(g.join('d')?.team, 0)
+  assert.ok(g.switchTeam('c', 1))
+  assert.deepEqual(
+    g.humans.map((p) => [p.device, p.team]),
+    [
+      ['b', 1],
+      ['c', 1],
+      ['a', 0],
+      ['d', 0],
+    ],
+  )
+  assert.equal(new Set(g.humans.map((p) => p.device)).size, 4)
+  const duel = new Session('teams', { size: 1, chooseTeams: true })
+  duel.join('a')
+  duel.join('b')
+  assert.ok(duel.switchTeam('a', 1))
+  assert.deepEqual(
+    duel.humans.map((p) => p.team),
+    [1, 0],
+  )
+  assert.equal(duel.join('c'), undefined)
+})
+
+test('a Coral scorer uses their own local profile in the replay and after kickoff', () => {
+  const game = new Session('teams', { size: 4, chooseTeams: true })
+  game.join('pad0', 0, 0)
+  const player = game.join('pad1', 1, 1)!
+  game.countdown = 0
+  game.ball.lastTouch = player.car.id
+  game.ball.pos.set(0, 3, 98.6)
+  game.ball.vel.z = 36
+  run(game, 1)
+  const scorer = game.goalClip!.scorer!
+  assert.equal(scorer.id, 4)
+  assert.equal(scorer.seat, 1)
+  assert.equal(scorer.team, 1)
+  assert.equal(game.label(scorer.seat, scorer.bot), 'P2')
+  assert.deepEqual(game.scores, [0, 1])
+  assert.equal(game.humans[1].car.team, 1)
+  assert.equal(game.humans[1].seat, 1)
+  game.leave('pad1')
+  assert.equal(scorer.seat, 1)
+})

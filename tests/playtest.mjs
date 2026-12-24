@@ -641,6 +641,7 @@ await browserRun(
     assert.equal((await tick()).screen, 'home')
     console.log('PASS Match • two controllers, kickoff, limited boost, pause, last player leaves')
     await teamMatches({ click, soundChoice, press, capture, frames, page, shot, pad, tick })
+    await localTeams({ click, press, capture, frames, page, pad, tick })
     // Start in Satama and take the same jump in all four environments. A
     // paused arena change should preserve both players and the current rally.
     await press(13)
@@ -898,5 +899,113 @@ async function teamMatches({ click, soundChoice, press, capture, frames, page, s
     await click('pause')
     await click('home')
     console.log('PASS Co-op •', size + 'v' + size, 'from warm-up to full human team, garage and rematch')
+  }
+}
+
+async function localTeams({ click, press, capture, frames, page, pad, tick }) {
+  const people = (s) => s.players.filter((p) => !p.bot).sort((a, b) => a.seat - b.seat)
+  const roster = (s) => people(s).map((p) => [p.seat, p.device, p.team])
+  for (const size of [3, 4]) {
+    await pad(0, [])
+    await tick()
+    await click('matches')
+    await click('size' + (size - 1))
+    await click('difficulty1')
+    if ((await page.locator('[data-do="magnet"]').getAttribute('aria-pressed')) === 'true')
+      await click('magnet')
+    await click('home')
+    await click('matches')
+    for (let n = 0; n < 4; n++) await press(13)
+    await press(14)
+    await press(15)
+    assert.equal(await page.locator('[data-do="lineup"] b').textContent(), size + 'v' + size)
+    assert.equal((await press(0)).screen, 'lineup')
+    const joined = await press(0, 1)
+    assert.deepEqual(roster(joined), [
+      [0, 'pad0', 0],
+      [1, 'pad1', 1],
+    ])
+    assert.equal(joined.clock, 180)
+    assert.equal(joined.countdown, 3)
+    assert.equal(await page.locator('.team-side .ai-slot').count(), 2 * size - 2)
+    if (size === 4) await capture('choose-teams')
+    assert.deepEqual(
+      people(await press(14, 1)).map((p) => p.team),
+      [0, 0],
+    )
+    await press(15, 0)
+    const start = await press(0)
+    assert.deepEqual(roster(start), [
+      [0, 'pad0', 1],
+      [1, 'pad1', 0],
+    ])
+    assert.ok(start.countdown > 2.9 && start.screen === 'game')
+    for (const team of [0, 1])
+      assert.equal(start.players.filter((p) => p.team === team && p.bot).length, size - 1)
+    const live = await frames(212)
+    assert.ok(live.clock < 180 && live.players.filter((p) => p.bot).every((p) => p.speed > 0))
+    assert.deepEqual(await page.locator('.cell .name span').allTextContents(), ['CORAL', 'MINT'])
+    assert.ok(people(live).every((p) => p.camera))
+    await capture('local-' + size + 'v' + size)
+    const paused = await press(9, 1)
+    await click('garage')
+    assert.deepEqual(
+      await page.locator('.garage-bay').evaluateAll((nodes) => nodes.map((el) => el.dataset.bay)),
+      ['0', '1'],
+    )
+    await pad(0, [5])
+    await pad(1, [4])
+    const draft = await frames()
+    assert.notEqual(draft.models[0], paused.models[0])
+    assert.notEqual(draft.models[1], paused.models[1])
+    await pad(0, [1])
+    await pad(1, [1])
+    assert.equal((await tick()).screen, 'pause')
+    await pad(0, [])
+    await pad(1, [])
+    await tick()
+    await click('lineup')
+    await click('move1')
+    const together = await tick()
+    assert.deepEqual(roster(together), [
+      [0, 'pad0', 1],
+      [1, 'pad1', 1],
+    ])
+    assert.equal(together.clock, paused.clock)
+    assert.deepEqual(together.ball, paused.ball)
+    assert.deepEqual(together.scores, paused.scores)
+    assert.deepEqual(
+      together.players.map((p) => [p.pos, p.charge]),
+      paused.players.map((p) => [p.pos, p.charge]),
+    )
+    await click('kickoff')
+    await pad(2, [15])
+    await tick()
+    await pad(2, [15, 0])
+    const third = await tick()
+    await pad(2, [])
+    assert.equal(people(third)[2].team, 1)
+    await pad(3, [14])
+    await tick()
+    await pad(3, [14, 0])
+    const four = await tick()
+    await pad(3, [])
+    assert.equal(people(four)[3].team, 0)
+    await frames()
+    assert.equal(await page.locator('.cell').count(), 4)
+    await press(9)
+    await click('restart')
+    const again = await tick()
+    assert.deepEqual(roster(again), roster(four))
+    assert.ok(again.countdown > 2.9 && again.clock === 180 && again.players.length === size * 2)
+    for (let i = 0; i < 4; i++) await pad(i, null)
+    assert.ok((await tick()).spectating)
+    await click('pause')
+    await click('home')
+    console.log(
+      'PASS Local teams •',
+      size + 'v' + size,
+      'rivals, bots, garage, live team changes, joins and restart',
+    )
   }
 }

@@ -1,10 +1,10 @@
 # Rakettiliiga | Game plan
 
-**v0.14.0 · Desktop and mobile browsers · One to four local players · Noncommercial**
+**v0.15.0 · Desktop and mobile browsers · One to four local players · Noncommercial**
 
 Choose one of twelve arenas and customise your car in the Garage. Lob the ball, jump level, pitch the nose up and boost into a volley. Watch the finish in slow motion.
 
-[Play now](https://vesanieminen.github.io/Rakettiliiga/) · [Offline HTML](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html) · [Controls](#2-controls-and-garage) · [Arenas and physics](#3-arenas-and-the-simulation) · [Playtest](#4-playtest-v0140) · [Roadmap](#5-next-steps) · [Scale comparison](#7-how-the-prototype-compares-with-rocket-league)
+[Play now](https://vesanieminen.github.io/Rakettiliiga/) · [Offline HTML](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html) · [Controls](#2-controls-and-garage) · [Arenas and physics](#3-arenas-and-the-simulation) · [Playtest](#4-playtest-v0150) · [Roadmap](#5-next-steps) · [Scale comparison](#7-how-the-prototype-compares-with-rocket-league)
 
 ![An airborne white Model Y lining up a volley over a dark teal court at sunset](satama-concept.png)
 
@@ -14,7 +14,7 @@ Choose one of twelve arenas and customise your car in the Garage. Lob the ball, 
 
 **Free play** starts immediately with one to four local players, one shared ball and unlimited boost. There is no clock or opposing bot. After a goal, the ball returns to midfield. Reset your own car independently, reset the shared ball, or launch a repeatable lob for a teammate.
 
-**Play match** lets you drive or watch. Select the team size and bot difficulty before kickoff. Press left or right on Play vs bots, Spectate or Co-op vs bots to change the size. Co-op starts at 2v2.
+**Play match** lets you drive or watch. Select the team size and bot difficulty before kickoff. Press left or right on Play vs bots, Spectate, Co-op vs bots or Choose teams to change the size. Co-op starts at 2v2.
 
 | Mode | Players | Kickoff and changes during play |
 | --- | --- | --- |
@@ -23,8 +23,13 @@ Choose one of twelve arenas and customise your car in the Garage. Lob the ball, 
 | Solo vs bot | 1v1 | Start immediately. When a friend joins, a second bot enters too. The game becomes 2v2 without resetting the ball, clock or score. |
 | Co-op vs bots | 2v2, 3v3, 4v4 | The match starts when a second driver joins. In 3v3 and 4v4, bots fill every remaining slot. Friends can take over bot teammates or hand their cars back mid-match. In 2v2, play continues 1v1 if one teammate leaves. |
 | Local versus | 2–4 people | Wait for a rival. New players join the smaller team. If one side empties, the clock stops until a rival joins and the next kickoff ends. |
+| Choose teams | 1v1 to 4v4 | Up to four people can choose either side. Bots fill vacant positions on both teams and take over as people leave. |
 
-Mint attacks the coral goal and Coral attacks the mint goal. Humans play Mint in bot matches. Stripes, underglow and boost trails identify the team while the car retains its Garage paint.
+In **Choose teams**, join with Cross / A or Enter. The game places new players on the side with fewer humans, starting with Mint. Use left for Mint and right for Coral or tap a driver to move them. When all cars have human drivers, switching sides swaps the drivers in opposite lanes. Select **Start match** when ready.
+
+**Pause → Choose teams** changes the lineup during a match. Each player keeps their garage choices and camera mode. Each car on the field keeps its position, velocity and boost. The score and clock stay put. Rematches keep the same lineup. To choose a side when joining mid-match, hold left or right while pressing Cross / A or Enter.
+
+Mint attacks the coral goal and Coral attacks the mint goal. Stripes, underglow and boost trails identify the team while the car retains its Garage paint.
 
 **Bot difficulty.** In 2v2, the supporting car follows the ball across midfield and rotates behind the attacker. Two bot teammates alternate the lead on tied kickoffs after goals. [Bots](../src/bots.ts) rotate between attacking, covering, moving wide and keeping goal. Easy bots aim less precisely and drive without boost. Normal bots predict bounces and jump for low volleys. Hard bots plan further ahead, aim for the far post and boost back to defend. The same setting applies to both teams.
 
@@ -150,7 +155,7 @@ Open **Arenas** from the main menu or pause screen. Preview the courts with the 
 
 All twelve courts use the same physics, including tyre grip on ice. Mint and coral lights mark the goals. The ball’s stitched panels and luminous badges show its spin, and a ring on the floor marks the spot below it.
 
-| Element | v0.14.0 | Gameplay |
+| Element | v0.15.0 | Gameplay |
 | --- | --- | --- |
 | Court | 192 × 144 m, 36 m ceiling | The floor, four walls and ceiling flow into one continuous driving surface through 7.5 m bends. |
 | Goals | 32 m wide, 11 m high, 12 m deep | Cars and the ball can enter either goal. The curved net connects the floor, sides, back and inside roof. |
@@ -181,7 +186,7 @@ Momentum carries the car through an upper bend. On the flat ceiling, staying att
 
 A level tap rises 3.56 m. Holding for the full burn raises the peak to 9.11 m. Two short neutral taps 0.27 s apart reach 10.72 m without boost. On the ground at 28 m/s, releasing the throttle stops the car in 1.28 s over 17.70 m. Full braking takes 0.44 s and 6.01 m.
 
-## 4. Playtest v0.14.0
+## 4. Playtest v0.15.0
 
 ### Quick browser loop
 
@@ -213,6 +218,7 @@ Use Node 24 and run `npm ci` once from the repository root. Start the game with 
 | Spectate 4v4, switch views, join with four controllers, then leave | All eight cars remain in play. The view switches between one broadcast, individual cars and local split screen. The match continues through each change. |
 | Start 3v3 on Easy, Normal and Hard | Watch the different approaches to boost, shots and recovery. Try switching the magnet on and off as the ball moves within range. |
 | Start Co-op vs bots at 2v2, 3v3 and 4v4 | Join with a second controller. Check both team sizes, bot teammates, mid-match joins and departures, and rematch at the selected size. |
+| Choose teams at 3v3 and 4v4 | Join on opposite sides, check mirrored kickoffs and active bots, switch sides in Pause, then check car choices, clock, fuel, score, drop-ins and rematch. |
 | Start Local versus | Check the mirrored kickoff positions, then try a countdown, a controller disconnect, overtime and rematch. |
 | Boost nose-first into a stationary rival, then repeat against a teammate | Look for a burst of debris and listen for the impact. Only the rival should disappear and return after 2.5 seconds with full boost. Try a mutual head-on hit in Free play. |
 | Empty a tank and drive through a lightning bolt | Check that only one car gets charge, the small blue bolts return in four seconds, gold in eight, and the next kickoff restores every pad. |

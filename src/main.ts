@@ -2,6 +2,7 @@ import './style.css'
 import './mobile.css'
 import './display.css'
 import './matches.css'
+import './teamMenu.css'
 import './camera.css'
 import './garage.css'
 import { cameraSettings, cameraMenu, syncCamera, changeCamera, setSlider } from './cameraSettings'
@@ -37,6 +38,7 @@ import {
 } from './input'
 import { Session, HZ, PAINT, TEAM, neutral, modeNames, defaults, type TeamSize } from './session'
 import { difficulties } from './bots'
+import { teamMenu } from './teamMenu'
 import { EFFECTS } from './celebration'
 import { splitRects } from './positions'
 import { atRammingSpeed, skidLevel } from './physics'
@@ -190,6 +192,7 @@ function matchMenu() {
     <div class="local-label">Local play</div>
     ${option('coop', 'players', 'Co-op vs bots', size > 2 ? 'Join with a friend. Bots fill gaps.' : 'Wait for a friend before kickoff.', sizes[Math.max(2, size) - 1])}
     ${option('match', 'match', 'Local versus', 'Play with friends, no bots.', '2–4P')}
+    ${option('lineup', 'gamepad', 'Choose teams', 'Pick either side. Bots fill open spots.', side)}
     ${action('home', 'Back', 'back')}
     </div><div class="match-settings">
     <svg class="lineup" viewBox="0 0 270 96" aria-label="${side} lineup" role="img">
@@ -215,9 +218,11 @@ let garage: Garage | undefined
 // can change between browser sessions, so only the car choices persist.
 const garageSlots = new Map<string, number>()
 let highlight: Highlight | undefined
+let lineupFrom: 'matches' | 'pause' = 'matches'
 type Screen =
   | 'arenas'
   | 'matches'
+  | 'lineup'
   | 'garage'
   | 'home'
   | 'pause'
@@ -268,7 +273,7 @@ function hud() {
     const { side, speed, scorer } = highlight.clip
     const team = side < 0 ? 0 : 1
     const match = game.mode !== 'practice' && !game.waiting
-    const who = scorer ? game.label(scorer.id, scorer.bot) : ''
+    const who = scorer ? game.label(scorer.seat, scorer.bot) : ''
     const own = match && scorer && scorer.team !== team
     ui.innerHTML = `<section class="reel" style="--label:${PAINT[match ? team : (scorer?.id ?? 0)]}">
       <div class="goal-title"><strong>${match ? TEAM[team] + ' scores' : 'Goal!'}</strong>${match ? '<span>' + game.scores.join(' – ') + '</span>' : ''}</div>
@@ -296,7 +301,7 @@ function hud() {
               '<div class="tag" hidden style="--label:' +
               PAINT[match ? d.team : d.car.id] +
               '">' +
-              game!.label(d.car.id, d.bot) +
+              game!.label(d.seat, d.bot) +
               '</div>',
           )
           .join('')
@@ -305,9 +310,9 @@ function hud() {
           <div class="live-badge"><i></i>Live <span>${sizes[game!.size - 1]} · ${game!.settings.difficulty}</span></div>
           <div class="view-controls">
             <button data-do="view">${svg('watch')}<span>Broadcast</span><small>△ / Y</small></button>
-            <button data-do="join">${svg('gamepad')}Join Mint <small>✕ / A</small></button>
+            <button data-do="join">${svg('gamepad')}${game!.settings.chooseTeams ? 'Join match' : 'Join Mint'} <small>✕ / A</small></button>
           </div></div>`
-        const name = game!.label(p.car.id, false)
+        const name = game!.label(p.seat, false)
         return (
           '<div class="cell' +
           (match && r.left > 0 && !r.top ? ' top-right' : '') +
@@ -399,6 +404,11 @@ function setScreen(s: Screen) {
   }
   if (s === 'game') {
     hud()
+    buttons = []
+    return
+  }
+  if (s === 'lineup' && game) {
+    ui.innerHTML = teamMenu(game, lineupFrom === 'pause')
     buttons = []
     return
   }
@@ -499,12 +509,15 @@ function setScreen(s: Screen) {
       const p = game.humans.find((p) => p.device === owner) || game.humans[0]
       title = 'Paused'
       kicker =
-        (p ? 'P' + (p.car.id + 1) : 'Spectating') +
+        (p ? 'P' + (p.seat + 1) : 'Spectating') +
         ' · ' +
         (game.againstBots ? sizes[game.size - 1] + ' · ' + game.settings.difficulty : modeNames[game.mode])
       content =
         action('resume', 'Resume', 'play') +
-        (p ? action('garage', 'Garage', 'garage') : action('join', 'Join Mint', 'gamepad')) +
+        (p
+          ? action('garage', 'Garage', 'garage')
+          : action('join', game.settings.chooseTeams ? 'Join match' : 'Join Mint', 'gamepad')) +
+        (game.settings.chooseTeams && !highlight ? action('lineup', 'Choose teams', 'players') : '') +
         action('arenas', 'Arenas', 'arenas') +
         action('controls', 'Controls', 'gamepad') +
         action('audio', 'Sound settings', soundOn() ? 'sound' : 'muted') +
@@ -514,9 +527,7 @@ function setScreen(s: Screen) {
         (p
           ? action(
               'leave',
-              game.mode === 'teams' && game.humans.length === 1
-                ? 'Spectate'
-                : 'Leave as P' + (p.car.id + 1),
+              game.mode === 'teams' && game.humans.length === 1 ? 'Spectate' : 'Leave as P' + (p.seat + 1),
             )
           : '') +
         action('home', 'End session') +
@@ -584,9 +595,13 @@ function leave(id: string) {
   if (!game) return
   const p = game.drivers.find((p) => p.device === id)
   if (!p) return
+  const seat = p.seat
   game.leave(id)
-  notice('P' + (p.car.id + 1) + ' left')
-  if (!game.humans.length && !game.spectating) {
+  notice('P' + (seat + 1) + ' left')
+  if (screen === 'lineup') {
+    if (owner === id) owner = game.humans[0]?.device ?? ''
+    setScreen('lineup')
+  } else if (!game.humans.length && !game.spectating) {
     garage = undefined
     setScreen('home')
   } else if (screen === 'game') hud()
@@ -620,6 +635,36 @@ function garageAction(which: string, seat: number) {
   if (garage.split) garage.refresh(seat)
   else setScreen('garage')
 }
+function joinTeam(device: string, side?: number) {
+  if (!game) return
+  const player = game.join(device, garageSlots.get(device), side)
+  if (!player) {
+    notice(
+      side !== undefined && game.drivers.every((p) => p.team !== side || !p.bot)
+        ? TEAM[side] + ' is full'
+        : 'All local spots are taken',
+    )
+    return
+  }
+  garageSlots.set(device, player.seat)
+  owner ||= device
+  cue('join')
+  if (screen === 'lineup') {
+    toast.textContent = ''
+    setScreen('lineup')
+  } else {
+    setScreen('game')
+    notice('P' + (player.seat + 1) + ' joined ' + TEAM[player.team])
+  }
+}
+function chooseSide(device: string, side: number) {
+  if (!game || game.humans.some((p) => p.device === device && p.team === side)) return
+  if (game.switchTeam(device, side)) {
+    toast.textContent = ''
+    cue('move')
+    setScreen('lineup')
+  } else notice(TEAM[side] + ' is full')
+}
 function command(which: string, id = '') {
   unlock()
   if (!document.hidden && screen !== 'audio') cue('press')
@@ -645,7 +690,7 @@ function command(which: string, id = '') {
   if (which === 'garage') {
     returnTo = screen
     toast.textContent = ''
-    if (game) garage = new Garage(game.humans.map((p) => ({ seat: p.car.id, device: p.device })))
+    if (game) garage = new Garage(game.humans.map((p) => ({ seat: p.seat, device: p.device })))
     else {
       garage = Garage.lobby(id || preferredDevice(), gamepads().map((p) => 'pad' + p.index))
       garageSlots.clear()
@@ -655,6 +700,36 @@ function command(which: string, id = '') {
     return
   }
   if (which === 'skip' && highlight) return resumePlay()
+  if (which === 'lineup') {
+    toast.textContent = ''
+    lineupFrom = screen === 'matches' ? 'matches' : 'pause'
+    if (lineupFrom === 'matches') {
+      game = new Session('teams', { ...settings, chooseTeams: true })
+      owner = id || preferredDevice()
+      const host = game.join(owner, garageSlots.get(owner))!
+      garageSlots.set(owner, host.seat)
+    }
+    return setScreen('lineup')
+  }
+  if (screen === 'lineup' && game) {
+    if (which === 'teamBack') {
+      toast.textContent = ''
+      if (lineupFrom === 'matches') {
+        game = undefined
+        owner = ''
+      }
+      setScreen(lineupFrom)
+      select(buttons.findIndex((b) => b.dataset.do === 'lineup'))
+    } else if (which === 'kickoff') {
+      if (lineupFrom === 'matches') start(game)
+      else setScreen('game')
+    } else if (which === 'joinKeys') joinTeam('keys')
+    else if (which.startsWith('move')) {
+      const p = game.humans.find((p) => p.seat === Number(which.slice(4)))
+      if (p) chooseSide(p.device, 1 - p.team)
+    }
+    return
+  }
   if (which === 'matches') setScreen('matches')
   if (screen === 'matches' && /^(size|difficulty|magnet)/.test(which)) {
     const index = Number(which.slice(-1))
@@ -669,6 +744,7 @@ function command(which: string, id = '') {
   if (which === 'view' && game?.spectating) game.cycleView()
   if (which === 'join' && game?.spectating) {
     const device = id || preferredDevice()
+    if (game.settings.chooseTeams) return joinTeam(device)
     game.join(device, garageSlots.get(device))
     setScreen('game')
     return
@@ -828,7 +904,8 @@ function readDevices(dt: number) {
       from.controls = neutral()
       from.orbitX = from.orbitY = 0
       if (screen === 'game') hud()
-      if (garage?.split) garage.refresh(from.car.id)
+      if (screen === 'lineup') setScreen('lineup')
+      if (garage?.split) garage.refresh(from.seat)
     }
     if (!pad) {
       const driver = humans.find((p) => p.device === 'touch')
@@ -848,6 +925,24 @@ function readDevices(dt: number) {
       setScreen(garage ? 'garage' : 'home')
       return
     }
+  }
+  if (screen === 'lineup' && game) {
+    let startPressed = false
+    let joining = false
+    for (const d of devices) {
+      if (d.exit) continue
+      const p = game.humans.find((p) => p.device === d.id)
+      if (d.back || (d.id === 'keys' && d.menu)) {
+        if (d.id === owner || !game.humans.length || (d.id === 'keys' && !p)) return command('teamBack')
+        if (p) leave(d.id)
+      } else if (!p && (d.launch || d.side)) {
+        joinTeam(d.id, d.joinSide)
+        joining = true
+      } else if (p && d.side) chooseSide(d.id, Number(d.side > 0))
+      else if (p && (d.launch || d.menu)) startPressed = true
+    }
+    if (startPressed && !joining) command('kickoff')
+    return
   }
   for (const d of devices) {
     if (screen === 'camera') {
@@ -904,7 +999,7 @@ function readDevices(dt: number) {
       continue
     }
     if (screen !== 'game' || !game) {
-      if (screen === 'matches' && d.side && focus <= 2) {
+      if (screen === 'matches' && d.side && (focus <= 2 || buttons[focus]?.dataset.do === 'lineup')) {
         const previous = focus
         const min = buttons[focus].dataset.do === 'coop' ? 2 : 1
         const count = sizes.length - min + 1
@@ -972,6 +1067,10 @@ function readDevices(dt: number) {
     }
     if (game.spectating) {
       if (d.menu) return command('pause')
+      if (d.launch && game.settings.chooseTeams) {
+        joinTeam(d.id, d.joinSide)
+        continue
+      }
       // Keep reading other pads when several spectators join on the same frame.
       if (d.launch) command('join', d.id)
       else if (d.tracker || d.model || d.side) game.cycleView(d.model || d.side || 1)
@@ -980,10 +1079,14 @@ function readDevices(dt: number) {
     const p = game.drivers.find((p) => p.device === d.id)
     if (!p) {
       if (d.launch || (d.menu && d.id !== 'keys')) {
+        if (game.settings.chooseTeams) {
+          joinTeam(d.id, d.joinSide)
+          continue
+        }
         const joined = game.join(d.id, garageSlots.get(d.id))
         if (joined) {
           hud()
-          notice('P' + (joined.car.id + 1) + ' joined')
+          notice('P' + (joined.seat + 1) + ' joined')
           cue('join')
         } else notice(game.againstBots ? 'All teammate seats are taken' : 'Four players already connected')
       } else if (d.menu && d.id === 'keys') command('pause')
@@ -997,7 +1100,7 @@ function readDevices(dt: number) {
     if (d.magnet && game.againstBots) {
       game.toggleMagnet(p)
       cue(p.magnet ? 'magnetOn' : 'magnetOff')
-      notice(game.label(p.car.id, false) + ' · Magnet ' + (p.magnet ? 'on' : 'off'))
+      notice(game.label(p.seat, false) + ' · Magnet ' + (p.magnet ? 'on' : 'off'))
     }
     if (d.car || d.ball || d.lob) game.practiceAction(p, d.car ? 'car' : d.ball ? 'ball' : 'lob')
     d.input.jump ||= p.controls.jump
@@ -1045,7 +1148,11 @@ function updateHUD(g: Session, views: ReturnType<World['draw']>) {
   if (g.waiting)
     tips =
       (g.againstBots ? sizes[g.size - 1] + ' · Waiting for teammate' : 'Waiting for a rival') + ' · ' + join
-  else if (g.mode === 'teams') {
+  else if (g.settings.chooseTeams) {
+    if (!g.spectating && hint > 0) tips = sizes[g.size - 1] + ' · Attack the other team’s goal'
+    else if (!g.spectating && humans.length < Math.min(4, 2 * g.size))
+      tips = 'Hold ← Mint / → Coral + Cross / A to join'
+  } else if (g.mode === 'teams') {
     if (!g.spectating && hint > 0)
       tips = sizes[g.size - 1] + ' · Attack the coral goal · ' + (keyboard ? 'M' : 'D-pad →') + ' magnet'
     else if (!g.spectating && humans.length < g.size) tips = join
@@ -1068,7 +1175,7 @@ function updateHUD(g: Session, views: ReturnType<World['draw']>) {
     touch.update(!finger.car.grounded, finger.tracking, finger.car.airJump, finger.magnet)
     if (g.waiting) tips = 'Waiting for player 2 · Connect a keyboard or two controllers'
     else if (hint > 0 && g.mode === 'practice') tips = 'Drag to look around'
-    else if (hint > 0 && g.againstBots) tips = 'Attack the coral goal'
+    else if (hint > 0 && g.againstBots) tips = 'Attack the ' + TEAM[1 - finger.team].toLowerCase() + ' goal'
     else tips = ''
   }
   set(stat, tips)
@@ -1111,7 +1218,7 @@ function updateHUD(g: Session, views: ReturnType<World['draw']>) {
       back
         ? 'Demolished · Back in ' + (Math.ceil(back * 10 - 1e-8) / 10).toFixed(1) + ' s'
         : victim
-          ? 'Demolished ' + g.label(victim.car.id, victim.bot)
+          ? 'Demolished ' + g.label(victim.seat, victim.bot)
           : '',
     )
     const angle = views[i].arrow,
@@ -1159,7 +1266,7 @@ function update(dt: number) {
         const { scorer } = game.goalClip
         highlight = new Highlight(
           game.goalClip,
-          scorer?.bot ? scorer.id % EFFECTS.length : effectIds[scorer?.id ?? 0],
+          scorer?.bot ? scorer.id % EFFECTS.length : effectIds[scorer?.seat ?? 0],
         )
         engine()
         explosion(highlight.effect, 1, true)
@@ -1270,6 +1377,7 @@ async function boot() {
           players:
             game?.drivers.map((p) => ({
               id: p.car.id,
+              seat: p.seat,
               device: p.device,
               controls: p.controls,
               bot: p.bot,

@@ -8,8 +8,9 @@ function capture(drivers: Driver[], inputs: Input[], ball: Ball, pads: number[])
   return {
     ball: { pos: ball.pos.clone(), q: ball.q.clone() },
     pads: pads.slice(),
-    cars: drivers.map(({ car, bot, team, jets, magnet }, i) => ({
+    cars: drivers.map(({ car, seat, bot, team, jets, magnet }, i) => ({
       id: car.id,
+      seat,
       respawn: car.respawn,
       grounded: car.grounded,
       skid: skidLevel(car, inputs[i]),

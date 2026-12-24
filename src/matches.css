@@ -86,9 +86,10 @@
   color: #bcd3de;
   margin-top: 6px;
 }
-@media (max-width: 760px), (max-height: 570px) {
+@media (max-width: 760px), (max-height: 695px) {
   .panel.match-panel {
     padding: 16px;
+    max-height: 100%;
   }
   .match-grid {
     gap: 16px;
@@ -132,7 +133,7 @@
     max-height: 88px;
   }
 }
-@media (max-height: 485px) and (min-width: 500px) {
+@media (max-height: 553px) and (min-width: 500px) {
   .panel.match-panel {
     max-height: 100%;
     padding: 12px 15px;
@@ -166,7 +167,7 @@
     font-size: 12px;
   }
 }
-@media (max-height: 372px), (max-width: 670px) and (min-width: 500px) {
+@media (max-height: 443px), (max-width: 670px) and (min-width: 500px) {
   .match-actions .match-option small {
     display: none;
   }
@@ -224,7 +225,7 @@
     min-height: 52px;
   }
 }
-@media (max-width: 499px) and (max-height: 682px) {
+@media (max-width: 499px) and (max-height: 752px) {
   .match-panel .kicker,
   .match-actions .match-option small {
     display: none;
@@ -238,6 +239,29 @@
   }
   .panel.match-panel {
     padding: 9px 12px;
+  }
+}
+@media (max-width: 499px) and (max-height: 639px) {
+  .panel.match-panel .action {
+    margin-top: 4px;
+    min-height: 38px;
+  }
+  .match-panel .magnet-note {
+    display: none;
+  }
+  .match-panel .local-label {
+    margin: 8px 0 0;
+  }
+  .match-panel h2 {
+    margin-bottom: 6px;
+  }
+}
+@media (min-width: 500px) and (max-height: 349px) {
+  .panel.match-panel h2 {
+    display: none;
+  }
+  .panel.match-panel {
+    padding-block: 6px;
   }
 }
 .cell .magnet-on:not([hidden]) {

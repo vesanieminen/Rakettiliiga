@@ -113,7 +113,7 @@ export class Chase {
     this.ready = true
 
     const forward = FORWARD.clone().applyAxisAngle(UP, this.azimuth)
-    const tall = !player.bot && VEHICLES[modelIds[c.id]].file === 'semi'
+    const tall = !player.bot && VEHICLES[modelIds[player.seat]].file === 'semi'
     const speed = c.vel.length() / maxSpeed
     // Pull out and flatten the camera arm for a ball directly overhead or
     // beneath the car. Approach the ceiling from below with world up intact.
@@ -509,9 +509,10 @@ export class World {
       }
       const bot = snapshot?.bot ?? p?.bot
       const slot = game?.mode === 'teams' ? i : i - 2
-      view.setModel(garage ? garage.models[seat] : modelFor(i, !!bot, game?.mode === 'teams'))
+      const profile = snapshot?.seat ?? p?.seat ?? i
+      view.setModel(garage ? garage.models[seat] : modelFor(profile, !!bot, game?.mode === 'teams'))
       view.setFinish(
-        garage ? garage.draft[seat] : bot ? botColours[slot] : paintIds[i],
+        garage ? garage.draft[seat] : bot ? botColours[slot] : paintIds[profile],
         team,
         body?.grounded,
       )
@@ -653,11 +654,11 @@ export class World {
       // Project each other driver's tag using this specific viewport's camera.
       const tags = game.drivers
         .filter((d) => d !== p)
-        .map(({ car, bot }) => {
+        .map(({ car, bot, seat }) => {
           if (car.respawn || car === subject?.car) return null
           const anchor = car.pos.clone().applyMatrix4(camera.matrixWorldInverse)
           if (anchor.z >= -2) return null
-          anchor.y += !bot && VEHICLES[modelIds[car.id]].file === 'semi' ? 2.85 : 1.75
+          anchor.y += !bot && VEHICLES[modelIds[seat]].file === 'semi' ? 2.85 : 1.75
           anchor.applyMatrix4(camera.projectionMatrix)
           if (Math.abs(anchor.x) > 0.95 || Math.abs(anchor.y) > 0.94) return null
           // Keep the opponent visible at kickoff, above the ball instead of behind it.

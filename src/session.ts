@@ -20,8 +20,16 @@ export const neutral = (): Input => ({
 })
 export type Mode = 'practice' | 'match' | 'solo' | 'coop' | 'teams'
 export type TeamSize = 1 | 2 | 3 | 4
-export type MatchSettings = { size: TeamSize; difficulty: Difficulty; magnet: boolean }
-export const defaults: MatchSettings = { size: 1, difficulty: 'Normal', magnet: false }
+export type MatchSettings = { size: TeamSize; difficulty: Difficulty; magnet: boolean; chooseTeams: boolean }
+export const defaults: MatchSettings = { size: 1, difficulty: 'Normal', magnet: false, chooseTeams: false }
+const localSeats = [0, 1, 2, 3]
+function freeSeat(players: Driver[], preferred?: number) {
+  const free = localSeats.filter((seat) => !players.some((p) => p.seat === seat))
+  return free.find((seat) => seat === preferred) ?? free[0]
+}
+function smallerTeam(players: Driver[]) {
+  return players.filter((p) => p.team === 0).length > players.length / 2 ? 1 : 0
+}
 export const MAX_CARS = 8
 export const MAGNET_RANGE = 54
 export const modeNames: Record<Mode, string> = {
@@ -33,6 +41,8 @@ export const modeNames: Record<Mode, string> = {
 }
 export type Driver = {
   device: string
+  // Local profile and viewport for humans. The physical car ID stays in its team lane.
+  seat: number
   bot: boolean
   car: Car
   team: number
@@ -106,7 +116,10 @@ export class Session {
     return this.mode === 'solo' || this.mode === 'coop' || this.mode === 'teams'
   }
   get humans() {
-    return this.againstBots ? this.drivers.filter((d) => !d.bot) : this.drivers
+    if (!this.againstBots) return this.drivers
+    const players = this.drivers.filter((d) => !d.bot)
+    if (this.settings.chooseTeams) players.sort((a, b) => a.seat - b.seat)
+    return players
   }
   get waiting() {
     if (this.mode === 'practice') return false
@@ -116,6 +129,7 @@ export class Session {
   private addDriver(device: string, id: number, team: number, bot: boolean) {
     const p: Driver = {
       device,
+      seat: id,
       bot,
       car: spawnCar(id),
       team,
@@ -134,8 +148,9 @@ export class Session {
     return p
   }
 
-  private handover(p: Driver, device?: string) {
+  private handover(p: Driver, device?: string, seat = p.car.id) {
     this.follow = -1
+    p.seat = seat
     p.device = device ?? 'bot' + (p.car.id + 1)
     p.bot = !device
     p.controls = neutral()
@@ -147,12 +162,45 @@ export class Session {
   }
   rematch() {
     const next = new Session(this.mode, this.settings)
-    for (const p of this.humans) next.join(p.device, p.car.id)
+    for (const p of this.humans) {
+      if (this.mode === 'teams') next.handover(next.drivers[p.car.id], p.device, p.seat)
+      else next.join(p.device, p.seat)
+    }
     return next
   }
-  join(device: string, preferred?: number) {
+  // Change who drives each car, never its physics, team or place in the replay.
+  switchTeam(device: string, team: number) {
+    if (!this.settings.chooseTeams) return false
+    const from = this.humans.find((p) => p.device === device)
+    if (!from || team === from.team) return false
+    const side = this.drivers.filter((p) => p.team === team)
+    const target =
+      side.find((p) => p.bot) ??
+      (this.humans.length === this.drivers.length ? side[from.car.id % this.size] : undefined)
+    if (!target) return false
+    const previous = { ...from }
+    if (target.bot) this.handover(from)
+    else this.transfer(from, target)
+    this.transfer(target, previous)
+    return true
+  }
+  private transfer(to: Driver, from: Driver) {
+    this.handover(to, from.device, from.seat)
+    to.magnet = from.magnet
+    to.tracking = from.tracking
+  }
+  join(device: string, preferred?: number, requestedTeam?: number) {
     if (this.drivers.some((p) => p.device === device)) return
     if (this.mode === 'teams') {
+      if (this.settings.chooseTeams) {
+        const humans = this.humans
+        const seat = freeSeat(humans, preferred)
+        if (seat === undefined) return
+        const side = requestedTeam ?? smallerTeam(humans)
+        const car = this.drivers.find((p) => p.team === side && p.bot)
+        if (car) return this.handover(car, device, seat)
+        return
+      }
       const available = this.drivers.filter((p) => p.team === 0 && p.bot)
       const seat = available.find((p) => p.car.id === preferred) ?? available[0]
       if (seat) return this.handover(seat, device)
@@ -161,7 +209,7 @@ export class Session {
     // Keep a driver's pre-match garage slot when it fits this team.
     // Solo can expand to 2v2, with IDs 2 and 3 reserved for opponents.
     const capacity = this.againstBots ? Math.max(2, this.size) : 4
-    const available = [0, 1, 2, 3].filter((i) => i < capacity && !this.drivers.some((p) => p.car.id === i))
+    const available = localSeats.filter((i) => i < capacity && !this.drivers.some((p) => p.car.id === i))
     const id = available.find((i) => i === preferred) ?? available[0]
     if (id === undefined) return
     const waiting = this.waiting

@@ -164,7 +164,7 @@ export function engine(game?: Session) {
     : game?.humans
   const drivers = enabled && !game?.countdown && audible ? audible.filter((p) => !p.car.respawn) : []
   const mix = (watch ? 0.45 : 1) / Math.sqrt(Math.max(1, drivers.length))
-  const connected = drivers.map((p, i) => (watch ? i : p.car.id))
+  const connected = drivers.map((p, i) => (watch ? i : p.seat))
   for (let id = 0; id < 4; id++) {
     const slot = connected.indexOf(id)
     if (slot < 0) {
@@ -179,7 +179,7 @@ export function engine(game?: Session) {
     const pedal = boost ? 1 : p.controls.throttle - p.controls.brake
     voices[id](
       {
-        model: VEHICLES[modelFor(p.car.id, p.bot, game?.mode === 'teams')].file,
+        model: VEHICLES[modelFor(p.seat, p.bot, game?.mode === 'teams')].file,
         speed: p.car.vel.length(),
         topSpeed: maxSpeed,
         power: Math.abs(pedal),

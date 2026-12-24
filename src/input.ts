@@ -15,6 +15,7 @@ export type Device = {
   lob: boolean
   nav: number
   side: number
+  joinSide?: number
   model: number
   effect: number
   extra: boolean
@@ -167,6 +168,7 @@ export function poll(dt: number) {
       car: edge(13),
       ball: edge(14),
       lob: edge(12),
+      joinSide: b[14] || b[21] ? 0 : b[15] || b[22] ? 1 : undefined,
       side: edge(14) || edge(21) ? -1 : edge(15) || edge(22) ? 1 : 0,
       nav: edge(12) || edge(16) ? -1 : edge(13) || edge(17) ? 1 : 0,
     }
@@ -225,6 +227,7 @@ export function poll(dt: number) {
   kb.model = k('KeyQ') && !old[4] ? -1 : kb.tracker ? 1 : 0
   kb.effect = k('KeyA') && !old[21] ? -1 : k('KeyD') && !old[22] ? 1 : 0
   kb.launch = !!k('Enter') && !old[18]
+  kb.joinSide = k('ArrowLeft') ? 0 : k('ArrowRight') ? 1 : undefined
   kb.side = k('ArrowRight') && !old[24] ? 1 : k('ArrowLeft') && !old[23] ? -1 : 0
   kb.nav = k('ArrowDown') && !old[20] ? 1 : k('ArrowUp') && !old[19] ? -1 : 0
   // The press edge is consumed by a single physics tick. The physical

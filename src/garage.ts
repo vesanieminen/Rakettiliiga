@@ -42,6 +42,12 @@ export function modelFor(id: number, bot: boolean, teamMatch: boolean) {
 function arrow(action: string, label: string, forward = false) {
   return `<button data-do="${action}" aria-label="${label}"><svg viewBox="0 0 24 24"><path d="${forward ? 'M9 5l7 7-7 7' : 'M15 5l-7 7 7 7'}"/></svg></button>`
 }
+export function deviceName(id: string) {
+  if (id === 'keys') return 'Keyboard'
+  if (id === 'touch') return 'Touch'
+  return 'Gamepad ' + (Number(id.slice(3)) + 1)
+}
+
 type Player = { seat: number; device: string }
 
 export class Garage {
@@ -151,13 +157,8 @@ export class Garage {
   }
   private panel({ seat, device }: Player) {
     const keys = device === 'keys'
-    const deviceName = keys
-      ? 'Keyboard'
-      : device === 'touch'
-        ? 'Touch'
-        : 'Gamepad ' + (Number(device.slice(3)) + 1)
     const status = this.done.get(seat)
-    return `<header><b>P${seat + 1}</b><h2>Garage</h2><small>${deviceName}</small></header>
+    return `<header><b>P${seat + 1}</b><h2>Garage</h2><small>${deviceName(device)}</small></header>
       ${status ? `<div class="waiting"><strong>✓ ${status}</strong><span>Waiting for other players</span><button data-do="edit">Edit again</button></div>` : this.controls(seat, keys)}`
   }
   // Update just this panel. Another driver may be dragging a car, or holding

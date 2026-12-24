@@ -282,7 +282,10 @@ export function updateBots(
     if (!bots.length) continue
     const opponents = drivers.filter((d) => d.team !== team)
     const contested = opponents.some((d) => d.car.pos.distanceToSquared(ball.pos) < 225)
-    const aiKickoff = opponents.some((d) => d.bot) && !allies.some((d) => !d.bot)
+    // Use the shared kickoff offset when both strikers can be bots, including
+    // a local player on each side. Mirrored AI shots can otherwise repeat.
+    const aiKickoff =
+      opponents.some((d) => d.bot) && (allies.length === bots.length || opponents.some((d) => !d.bot))
     // Break the two equal starting distances in alternating order. As soon
     // as play starts, the usual cost and possession rules decide the striker.
     if (
