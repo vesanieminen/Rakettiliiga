@@ -827,3 +827,22 @@ test('repeatable practice lob can be scored with a controlled aerial', () => {
   assert.equal(goal, -1)
   assert.equal(car.grounded, true)
 })
+
+test('single jump steering switches cleanly between world yaw and trigger roll', () => {
+  for (const steer of [-1, 1]) {
+    const { car, tick } = solo()
+    tick({ jump: true, steer })
+    for (let i = 0; i < 20; i++) tick({ steer })
+    const heading = nose.clone().applyQuaternion(car.q)
+    assert.ok(heading.x * steer > 0.25)
+    near(up.clone().applyQuaternion(car.q).distanceTo(up), 0)
+    for (let i = 0; i < 18; i++) tick({ steer, airRoll: true })
+    near(nose.clone().applyQuaternion(car.q).distanceTo(heading), 0)
+    const bank = up.clone().applyQuaternion(car.q).y
+    assert.ok(bank < 0.9)
+    tick({ steer })
+    near(car.angular.z, 0)
+    near(up.clone().applyQuaternion(car.q).y, bank)
+    assert.ok(nose.clone().applyQuaternion(car.q).distanceTo(heading) > 0.002)
+  }
+})

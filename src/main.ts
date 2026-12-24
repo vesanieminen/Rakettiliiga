@@ -21,7 +21,16 @@ import { Highlight } from './replay'
 import { FINISHES, VEHICLES } from './vehicle'
 import { Venues } from './venue'
 import { World } from './world'
-import { poll, gamepads, type Device } from './input'
+import {
+  poll,
+  gamepads,
+  bindMouse,
+  clearMouse,
+  keyboardLayout,
+  selectLayout,
+  layouts,
+  type Device,
+} from './input'
 import { Session, HZ, PAINT, TEAM, neutral, modeNames, defaults, type TeamSize, type Mode } from './session'
 import { difficulties } from './bots'
 import { EFFECTS } from './celebration'
@@ -63,7 +72,13 @@ function preferredDevice() {
 }
 let audioPreview = 0
 let contact: ReturnType<typeof listener> | undefined
+const graphicsKey = 'rakettiliiga.graphics.v1'
+let high = false
+try {
+  high = localStorage.getItem(graphicsKey) === 'high'
+} catch {}
 const icons = {
+  graphics: '<path d="M3 4h18v13H3zM8 21h8m-4-4v4M3 14l5-6 4 5 3-3 6 6"/><circle cx="16" cy="7.5" r="1"/>',
   watch: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
   magnet: '<path d="M4 4h5v9a3 3 0 0 0 6 0V4h5v9a8 8 0 0 1-16 0ZM4 8h5m6 0h5"/>',
   arenas: '<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zm6-3v15m6-12v15"/>',
@@ -114,23 +129,26 @@ function choices(id: string, title: string, options: readonly string[], active: 
       ${options.map((name, i) => `<button data-do="${id}${i}" aria-pressed="${i === active}">${name}</button>`).join('')}
     </div>`
 }
-const guide = [
-  ['Action', 'PS / Xbox', 'Keyboard'],
-  ['Drive · reverse', 'R2 · L2 / RT · LT', 'W · S'],
-  ['Steer · pitch in air', 'Left stick', 'A D · W S'],
-  ['Jump · jump again', 'Cross / A', 'Space'],
-  ['Boost', 'Circle / B', 'Shift'],
-  ['Powerslide (hold)', 'Square / X', 'X'],
-  ['Air roll (hold)', 'L2 / LT', 'Q'],
-  ['Orbit camera', 'Right stick', 'Arrows'],
-  ['Ball camera · spectator view', 'Triangle / Y', 'E'],
-  ['Magnet vs bots', 'D-pad right', 'M · Numpad 6'],
-  ['Lob · reset car', 'D-pad up · down', 'T · R'],
-  ['Reset ball', 'D-pad left', 'F'],
-  ['Join · pause', 'Cross / A · Menu', 'Enter · Esc'],
-  ['Skip replay', 'Cross · Square / A · X', 'Space · X'],
-  ['Leave (hold)', 'Create / View', 'Backspace'],
-]
+function guide() {
+  const mouse = keyboardLayout() === 0
+  return [
+    ['Action', 'PS / Xbox', layouts[keyboardLayout()]],
+    ['Drive · reverse', 'R2 · L2 / RT · LT', 'W · S'],
+    ['Steer · pitch in air', 'Left stick', 'A D · W S'],
+    ['Jump · jump again', 'Cross / A', mouse ? 'Right click' : 'Space'],
+    ['Boost', 'Circle / B', mouse ? 'Left click' : 'Shift'],
+    ['Powerslide (hold)', 'Square / X', mouse ? 'Shift · X' : 'X'],
+    ['Air roll (hold)', 'L2 / LT', mouse ? 'Shift + A/D · Q/E' : 'Q + A/D'],
+    ['Orbit camera', 'Right stick', mouse ? 'Middle drag · Arrows' : 'Arrows'],
+    ['Ball camera · spectator view', 'Triangle / Y', mouse ? 'Space' : 'E'],
+    ['Magnet vs bots', 'D-pad right', 'M · Numpad 6'],
+    ['Lob · reset car', 'D-pad up · down', 'T · R'],
+    ['Reset ball', 'D-pad left', 'F'],
+    ['Join · pause', 'Cross / A · Menu', 'Enter · Esc'],
+    ['Skip replay', 'Cross · Square / A · X', mouse ? 'Right click · X' : 'Space · X'],
+    ['Leave (hold)', 'Create / View', 'Backspace'],
+  ]
+}
 const settings = { ...defaults }
 const sizes = ['1v1', '2v2', '3v3', '4v4']
 function matchMenu() {
@@ -188,6 +206,7 @@ type Screen =
   | 'pause'
   | 'controls'
   | 'audio'
+  | 'graphics'
   | 'credits'
   | 'install'
   | 'game'
@@ -332,6 +351,7 @@ function refreshDisplay() {
 
 function setScreen(s: Screen) {
   screen = s
+  clearMouse()
   if (s !== 'game') {
     touch.clear()
     audioPreview = 0
@@ -363,13 +383,13 @@ function setScreen(s: Screen) {
     hint = 0
     toast.textContent = ''
     ui.innerHTML = `<section class="home">
-      <div class="location"><span class="flag"></span>${venues.name.toUpperCase()}<span class="country">&nbsp; / &nbsp; FINLAND</span></div>
+      <div class="location"><span class="flag"></span>${venues.name.toUpperCase()}<span class="country">&nbsp; / &nbsp; ${venues.active === 6 ? 'SPACE' : 'FINLAND'}</span></div>
       <div class="home-menu">
         <h1 aria-label="Rakettiliiga">RAKETTI<span>LIIGA<svg viewBox="0 0 96 40"><path d="M0 39 16 1h16L16 39zm23 0L39 1h16L39 39zm23 0L62 1h15L61 39Z"/><circle cx="85" cy="11" r="10"/></svg></span></h1>
         <div class="home-actions">${action('practice', 'Free play', 'play')}${action('matches', 'Play match', 'match')}${action('garage', 'Garage', 'garage')}${action('arenas', 'Arenas', 'arenas')}</div>
         <small>${svg('players')}1–4 players &nbsp;·&nbsp; Local split screen</small>
       </div>
-      <nav class="tools">${tool('controls', 'Controls', 'gamepad', true)}${tool('audio', 'Sound settings', soundOn() ? 'sound' : 'muted')}${fullscreenTool()}</nav>
+      <nav class="tools">${tool('controls', 'Controls', 'gamepad', true)}${tool('graphics', 'Graphics', 'graphics', true)}${tool('audio', 'Sound settings', soundOn() ? 'sound' : 'muted')}${fullscreenTool()}</nav>
       <div class="under"><button class="link" data-do="credits">Credits</button>
         ${canInstall() ? `<button class="link install-link" data-do="install">${svg('install')}Install app</button>` : ''}
         <span class="version" aria-label="Game version ${version}">v${version}</span>
@@ -393,6 +413,21 @@ function setScreen(s: Screen) {
         (hasPrompt() ? action('promptInstall', 'Install app', 'install') : '') +
         action('back', 'Back', 'back')
     }
+    if (s === 'graphics') {
+      title = 'Graphics'
+      kicker = 'Settings'
+      content =
+        choices('detail', 'Rendering quality', ['Performance', 'High detail'], Number(high)) +
+        '<div class="detail-note"><b>' +
+        (high ? 'High detail' : 'Performance') +
+        '</b><p>' +
+        (high
+          ? 'Clear coat, textured surfaces, real-time shadows and arena reflections. Uses more GPU power.'
+          : 'The original lighting and lighter effects. Recommended for laptops, mobile and split screen.') +
+        '</p></div>' +
+        '<p>Both modes adjust resolution during play. Changes apply immediately and are saved on this device.</p>' +
+        action('back', 'Back', 'back')
+    }
     if (s === 'audio') {
       title = 'Sound'
       kicker = 'Settings'
@@ -409,14 +444,15 @@ function setScreen(s: Screen) {
     if (s === 'controls') {
       title = 'Controls'
       content =
+        choices('layout', 'Desktop controls', layouts, keyboardLayout()) +
         (touchCapable()
           ? '<p><b>Touch controls</b> · Drag the left stick to steer. Push up to drive or pull down to reverse. Hold Slide while steering to drift. In the air, use the stick to pitch and turn, or hold Roll to spin. Drag the field to look around. Tap Cam to track the ball.</p><p>Hold the stick forward and tap Jump twice to flip forward. For extra height, keep the stick centred and use Drive to accelerate. Hold Boost to fly. In Free play, Lob sets up a shot, Ball centres the ball and Reset returns your car.</p>'
           : '') +
         '<div class="guide">' +
-        guide
+        guide()
           .map((row, i) => row.map((t) => (i ? '<span>' + t + '</span>' : '<b>' + t + '</b>')).join(''))
           .join('') +
-        '</div><p>Jump once to lift off. Use the left stick to angle the nose up or down. Tap Jump again with the stick centred for extra height or hold a direction to flip that way. Hold forward or W through both jumps for a front flip. Pull back and boost to fly. Carry speed up walls and keep boosting across the ceiling. Release boost to drop.</p><p>Hold Square / X to swing the tail out. In the air, steer to turn or hold L2 / LT and steer to roll. A direct hit at gold speed (119 km/h) demolishes the slower rival for 2.5 seconds. Equal speeds destroy both cars. Teammates are safe. Join during play with a spare controller. Drive over a gold bolt in any corner or on either side of midfield to refill boost. Pads recharge after 8 seconds. Free play has unlimited boost and no opponents.</p><p>In bot matches, press D-pad right, M or the Magnet button to pull the ball from up to 54 m away. Press again to switch off. When spectating, use Triangle / Y or E to cycle views and Cross / A or Enter to take the wheel.</p>' +
+        '</div><p>Jump once to lift off. Left and right turn the nose around the vertical axis. Hold L2 / LT to roll. Push forward or pull back to pitch. Tap Jump again with the stick centred for extra height or hold a direction to flip that way. Hold forward or W through both jumps for a front flip. Pull back and boost to fly. Carry speed up walls and keep boosting across the ceiling. Release boost to drop.</p><p>Hold Square / X to swing the tail out. In the air, steer to turn or hold L2 / LT and steer to roll. A direct hit at gold speed (119 km/h) demolishes the slower rival for 2.5 seconds. Equal speeds destroy both cars. Teammates are safe. Join during play with a spare controller. Drive over a gold bolt in any corner or on either side of midfield to refill boost. Pads recharge after 8 seconds. Free play has unlimited boost and no opponents.</p><p>In bot matches, press D-pad right, M or the Magnet button to pull the ball from up to 54 m away. Press again to switch off. When spectating, use Triangle / Y or the ball camera key to cycle views and Cross / A or Enter to take the wheel.</p>' +
         action('back', 'Back', 'back')
     }
     if (s === 'credits') {
@@ -440,6 +476,7 @@ function setScreen(s: Screen) {
         action('arenas', 'Arenas', 'arenas') +
         action('controls', 'Controls', 'gamepad') +
         action('audio', 'Sound settings', soundOn() ? 'sound' : 'muted') +
+        action('graphics', 'Graphics', 'graphics') +
         action('restart', 'Restart session') +
         (p
           ? action(
@@ -473,7 +510,7 @@ function setScreen(s: Screen) {
         ? 'match-panel'
         : s === 'controls'
           ? 'help'
-          : s === 'audio'
+          : s === 'audio' || s === 'graphics'
             ? 'sound-panel'
             : s === 'install'
               ? 'install-panel'
@@ -489,7 +526,15 @@ function setScreen(s: Screen) {
       '</div></section>'
   }
   buttons = Array.from(ui.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'))
-  select(s === 'audio' ? boostLevel() + 1 : 0)
+  select(
+    s === 'audio'
+      ? boostLevel() + 1
+      : s === 'graphics'
+        ? Number(high)
+        : s === 'controls'
+          ? keyboardLayout()
+          : 0,
+  )
   if (s === 'controls' || s === 'credits') ui.querySelector('.panel')!.scrollTop = 0
 }
 function start(mode: Mode, ids: string[]) {
@@ -523,6 +568,7 @@ function command(which: string, id = '') {
   if (!document.hidden && screen !== 'audio') cue('press')
   if (which === 'arenas') {
     returnTo = screen
+    toast.textContent = ''
     venues.preview = venues.active
     setScreen('arenas')
     return
@@ -532,7 +578,8 @@ function command(which: string, id = '') {
       if (which === 'venueApply') venues.apply()
       setScreen(returnTo)
     } else {
-      venues.preview = Number(which.slice(-1))
+      if (which === 'venuePrev' || which === 'venueNext') venues.move(which === 'venueNext' ? 1 : -1)
+      else venues.preview = Number(which.slice(5))
       setScreen('arenas')
     }
     return
@@ -579,7 +626,28 @@ function command(which: string, id = '') {
     for (const p of game.drivers) p.controls = neutral()
     setScreen('pause')
   }
-  if (which === 'controls' || which === 'credits' || which === 'audio' || which === 'install') {
+  if (screen === 'graphics' && (which === 'detail0' || which === 'detail1')) {
+    high = which === 'detail1'
+    quality = 1
+    avg = 16
+    try {
+      localStorage.setItem(graphicsKey, high ? 'high' : 'performance')
+    } catch {}
+    setScreen('graphics')
+    return
+  }
+  if (screen === 'controls' && (which === 'layout0' || which === 'layout1')) {
+    selectLayout(Number(which.slice(-1)))
+    setScreen('controls')
+    return
+  }
+  if (
+    which === 'graphics' ||
+    which === 'controls' ||
+    which === 'credits' ||
+    which === 'audio' ||
+    which === 'install'
+  ) {
     returnTo = screen
     setScreen(which)
   }
@@ -636,6 +704,9 @@ ui.addEventListener('click', (e) => {
   if (target) command(target.dataset.do!)
 })
 watchDisplay(refreshDisplay, fullscreenFailed)
+bindMouse(
+  () => screen === 'game' && !!game && (game.spectating || game.humans.some((p) => p.device === 'keys')),
+)
 window.addEventListener('keydown', unlock)
 window.addEventListener('touchend', unlock, { passive: true })
 window.addEventListener('pointerdown', unlock)
@@ -721,7 +792,7 @@ function readDevices(dt: number) {
         return
       }
       if (
-        (screen === 'audio' || screen === 'matches') &&
+        (screen === 'audio' || screen === 'graphics' || screen === 'controls' || screen === 'matches') &&
         d.side &&
         buttons[focus]?.closest('.sound-levels')
       ) {
@@ -734,7 +805,7 @@ function readDevices(dt: number) {
       else if (d.nav) {
         // Treat each segmented setting as a single D-pad row.
         let next = focus + d.nav
-        if (screen === 'audio' || screen === 'matches') {
+        if (screen === 'audio' || screen === 'graphics' || screen === 'controls' || screen === 'matches') {
           const row = buttons[focus]?.closest('.sound-levels')
           if (row) while (buttons[next]?.parentElement === row) next += d.nav
           const current = buttons[next]
@@ -755,6 +826,7 @@ function readDevices(dt: number) {
         else if (
           screen === 'controls' ||
           screen === 'credits' ||
+          screen === 'graphics' ||
           screen === 'audio' ||
           screen === 'install'
         )
@@ -861,7 +933,9 @@ function updateHUD(g: Session, views: ReturnType<World['draw']>) {
     tips =
       hint > 0 && g.mode === 'practice'
         ? keyboard
-          ? 'WASD drive · Space jump · Shift boost · T lob · Esc help'
+          ? keyboardLayout() === 0
+            ? 'WASD drive · Right click jump · Left click boost · Space ball cam'
+            : 'WASD drive · Space jump · Shift boost · T lob · Esc help'
           : 'RT drive · Cross / A jump · Circle / B boost · ↑ lob'
         : join
   }
@@ -979,7 +1053,7 @@ function update(dt: number) {
 }
 function paint(dt: number) {
   const browse = screen === 'arenas'
-  world.setArena(browse ? venues.preview : venues.active)
+  world.setArena(browse ? venues.preview : venues.active, high)
   const views = world.draw(
     garage || browse ? undefined : game,
     dt,
@@ -1034,6 +1108,9 @@ async function boot() {
           screen,
           arena: venues.name,
           previewArena: venues.preview,
+          high,
+          graphics: world.stats(),
+          layout: keyboardLayout(),
           garage: garage?.draft,
           models: garage?.models ?? modelIds,
           effects: garage?.effects ?? effectIds,

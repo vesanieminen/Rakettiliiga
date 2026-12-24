@@ -541,7 +541,7 @@ await browserRun(
     await press(13)
     await press(13)
     assert.equal((await press(0)).screen, 'arenas')
-    assert.equal((await press(14)).previewArena, 3)
+    assert.equal((await press(14)).previewArena, 11)
     assert.equal((await press(1)).arena, 'Satama')
     await page.locator('[data-do="garage"]').click()
     await press(4)
@@ -612,6 +612,9 @@ await browserRun(
     await tick()
     assert.equal(await page.locator('.badge strong').textContent(), 'Tesla Semi')
     await tick() // Release Enter before selecting Free play.
+    await page.locator('[data-do="controls"]').click()
+    await page.locator('[data-do="layout1"]').click()
+    await page.locator('[data-do="back"]').click()
     await page.keyboard.press('Enter')
     const keys = await tick()
     assert.equal(keys.mode, 'practice')

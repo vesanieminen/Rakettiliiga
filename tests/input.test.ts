@@ -42,7 +42,7 @@ test('gamepad and keyboard keep slide, roll, pitch, jump and boost independent',
   pad.buttons[4].value = 1
   events.dispatchEvent(new Event('blur'))
   const [shoulder, cleared] = read()
-  assert.ok(shoulder.airRoll && !shoulder.slide)
+  assert.ok(!shoulder.airRoll && !shoulder.slide)
   assert.ok(!cleared.slide && !cleared.boost && !cleared.airRoll && !cleared.brake)
   // Hard steering must never switch the magnet. Only the button edge toggles it.
   const magnets = () => poll(1 / 120).map((d) => d.magnet)

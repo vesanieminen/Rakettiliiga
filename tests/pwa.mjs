@@ -161,7 +161,8 @@ try {
   await checkOfflineIcons(page, manifest.url, app.icons)
   assert.equal(await page.locator('[data-do="install"]').count(), 0)
   await page.locator('[data-do="practice"]').click()
-  await page.keyboard.down('Shift')
+  await page.mouse.move(350, 218)
+  await page.mouse.down()
   await page.waitForFunction(() => window.meter?.context.state === 'running')
   assert.equal(await page.evaluate(() => navigator.audioSession.type), 'playback')
   // Suspend the real audio graph, then emulate the additional WebKit

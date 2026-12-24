@@ -174,13 +174,21 @@ export async function testSound(page) {
       const { celebration, Samples } = await import(url)
       URL.revokeObjectURL(url)
       const result = []
-      for (const cue of ['goal', 'skip', 'demolition']) {
-        const duration = cue === 'goal' ? 5.3 : 1.9
+      const goals = ['goal', 'goal-aurora', 'goal-supernova', 'goal-confetti']
+      for (const cue of [...goals, 'skip', 'demolition']) {
+        const duration = goals.includes(cue) ? 5.3 : 1.9
         const context = new OfflineAudioContext(2, duration * rate, rate)
         const bank = new Samples(context, window.fieldRecording)
         if (cue === 'demolition') bank.play('demolition', context.destination, 0.85, 1, 0.05)
         else {
-          const stop = celebration(bank, context.destination, 0, 1, true, 0.05)
+          const stop = celebration(
+            bank,
+            context.destination,
+            Math.max(0, goals.indexOf(cue)),
+            1,
+            true,
+            0.05,
+          )
           if (cue === 'skip') stop(1.05)
         }
         const buffer = await context.startRendering()
@@ -210,6 +218,7 @@ export async function testSound(page) {
   )
   for (const { cue, peak, tail, energy, pcm } of sounds) {
     console.log(cue, { peak, tail, energy })
+    if (cue.startsWith('goal')) assert(peak < 0.28, 'the celebration must stay below -11 dBFS')
     assert(peak > 0.1 && peak < 0.99 && tail < 0.0001 && energy > 0.01)
     writeWave(cue, rate, pcm)
   }

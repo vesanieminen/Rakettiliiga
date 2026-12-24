@@ -16,6 +16,9 @@ import {
   insideRadius,
   outsideRadius,
 } from './goal'
+import { finishMaps, physicalFloor, wetReflection } from './lighting'
+import { panorama } from './horizons'
+import { expansion, paintVenue, landmarks } from './landmarks'
 import { backdrop, buildLandscape, decorateCourt } from './scenery'
 
 export const ARENAS = [
@@ -23,6 +26,7 @@ export const ARENAS = [
   { name: 'Revontuli', subtitle: 'Lapland • Northern lights' },
   { name: 'Louhos', subtitle: 'Granite quarry • Midday' },
   { name: 'Talvipuutarha', subtitle: 'Glass garden • Rain' },
+  ...expansion,
 ] as const
 
 const V = THREE.Vector3
@@ -251,6 +255,10 @@ function courtPaint(index: number) {
   const p = surface(2 * halfWidth * scale, 2 * back * scale)
   p.translate(halfWidth * scale, back * scale)
   p.scale(scale, scale)
+  if (index >= 4) {
+    paintVenue(p, index - 4)
+    return texture(p)
+  }
   if (index) {
     decorateCourt(p, index, ARENAS[index].name, [coral, mint])
     return texture(p)
@@ -503,20 +511,34 @@ const dimensions = `
   const float lip = ${lip.toFixed(2)};
 `
 
-function addCourt(scene: THREE.Scene, index: number, sky: THREE.Texture) {
+function addCourt(scene: THREE.Scene, index: number, sky: THREE.Texture, high: boolean) {
   const shell = new RoundedBoxGeometry(2 * halfWidth, height, 2 * line, 10, radius)
   shell.translate(0, height / 2, 0)
-  const uniforms = {
-    grain: { value: grainMap() },
-    paint: { value: courtPaint(index) },
-    sky: { value: sky },
-  }
-  const floor = new THREE.ShaderMaterial({
-    uniforms,
-    defines: { VENUE: index },
-    side: THREE.BackSide,
-    vertexShader: worldVertex,
-    fragmentShader: `
+  const paint = courtPaint(index)
+  const ends = endSurfaces()
+  let mirror: ReturnType<typeof wetReflection> | undefined
+  if (high) {
+    const gloss = [0.44, 0.86, 0, 0.54, 0, 0.87, 0.58, 0.64, 0, 0, 0.5, 0][index]
+    const turf = index === 4 || index === 8 || index === 9
+    const tile = finishMaps(turf, !!gloss)
+    const surfaces = [
+      physicalFloor(shell, paint, tile, dimensions, false, !!gloss, turf),
+      physicalFloor(ends, paint, tile, dimensions, true, !!gloss, turf),
+    ]
+    scene.add(...surfaces)
+    if (gloss) mirror = wetReflection(gloss, tile, surfaces)
+  } else {
+    const uniforms = {
+      grain: { value: grainMap() },
+      paint: { value: paint },
+      sky: { value: sky },
+    }
+    const floor = new THREE.ShaderMaterial({
+      uniforms,
+      defines: { VENUE: index },
+      side: THREE.BackSide,
+      vertexShader: worldVertex,
+      fragmentShader: `
       ${dimensions}
       uniform sampler2D paint,grain,sky;
       varying vec3 p;
@@ -531,14 +553,14 @@ function addCourt(scene: THREE.Scene, index: number, sky: THREE.Texture) {
         float g2=texture2D(grain,p.xz/20.).r-.5;
         color*=1.+g*.35+g2*.13;
         vec3 dir=normalize(p-cameraPosition);
-        #if VENUE == 1 || VENUE == 3
+        #if VENUE == 1 || VENUE == 3 || VENUE == 5 || VENUE == 6 || VENUE == 7 || VENUE == 10
           // The underside of the panorama doubles as the glossy playing surface.
           vec2 uvSky=vec2(-atan(dir.x,dir.z)/6.2831853,.5+asin(clamp(-dir.y,0.,1.))/3.141593);
           uvSky.y+=g*.012+g2*.019;
           vec3 reflection=texture2D(sky,uvSky).rgb;
           float fresnel=pow(1.-abs(dir.y),3.);
           color+=reflection*(.08+.22*fresnel)*(1.+g*.55);
-        #elif VENUE == 2
+        #elif VENUE == 2 || VENUE >= 4
           color+=vec3(.04,.035,.02)*pow(max(0.,dot(dir,normalize(vec3(.4,.1,-.92)))),9.);
         #else
         float glint=pow(max(0.,dot(dir,normalize(vec3(-.4,.09,-.92)))),24.);
@@ -550,17 +572,17 @@ function addCourt(scene: THREE.Scene, index: number, sky: THREE.Texture) {
         gl_FragColor=vec4(color,1.);
         #include <colorspace_fragment>
       }`,
-  })
-  scene.add(new THREE.Mesh(shell, floor))
-  const inset = new THREE.ShaderMaterial({
-    uniforms,
-    side: THREE.DoubleSide,
-    defines: { INSET: 1, VENUE: index },
-    vertexShader: worldVertex,
-    fragmentShader: floor.fragmentShader,
-  })
-  const ends = endSurfaces()
-  scene.add(new THREE.Mesh(ends, inset))
+    })
+
+    const inset = new THREE.ShaderMaterial({
+      uniforms,
+      side: THREE.DoubleSide,
+      defines: { INSET: 1, VENUE: index },
+      vertexShader: worldVertex,
+      fragmentShader: floor.fragmentShader,
+    })
+    scene.add(new THREE.Mesh(shell, floor), new THREE.Mesh(ends, inset))
+  }
   const glass = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     transparent: true,
@@ -632,9 +654,10 @@ function addCourt(scene: THREE.Scene, index: number, sky: THREE.Texture) {
   const net = new THREE.Mesh(ends, join)
   net.renderOrder = 1
   scene.add(panel, net)
+  return mirror
 }
 
-function goal(scene: THREE.Scene, end: number) {
+function goal(scene: THREE.Scene, end: number, high: boolean) {
   const home = end > 0
   const dye = home ? mint : coral
   const white = home ? '#d0fff2' : '#ffddab'
@@ -671,7 +694,14 @@ function goal(scene: THREE.Scene, end: number) {
   scene.add(
     new THREE.Mesh(
       rim(0.72, 0.65, line + 0.34),
-      new THREE.MeshBasicMaterial({ color: '#162335', side: THREE.DoubleSide }),
+      high
+        ? new THREE.MeshStandardMaterial({
+            color: 0x586878,
+            metalness: 0.8,
+            roughness: 0.27,
+            side: THREE.DoubleSide,
+          })
+        : new THREE.MeshBasicMaterial({ color: '#162335', side: THREE.DoubleSide }),
     ),
     new THREE.Mesh(
       rim(0.42, 0.18, line - 0.06),
@@ -817,31 +847,49 @@ function beams(scene: THREE.Scene) {
   )
 }
 
-export function buildArena(scene: THREE.Scene, index = 0): void {
+export function buildArena(scene: THREE.Scene, index = 0, high = false) {
   if (!ARENAS[index]) index = 0
+  const addition = expansion[index - 4]
   const sun = new THREE.DirectionalLight(
-    ['#ffdfba', '#b9efff', '#fff1d2', '#ffe7a4'][index],
-    [1.72, 1.22, 2.1, 1.4][index],
+    ['#ffdfba', '#b9efff', '#fff1d2', '#ffe7a4'][index] ?? addition.sun,
+    [1.72, 1.22, 2.1, 1.4][index] ?? addition.power,
   )
   sun.position.set(-38, index === 2 ? 95 : 32, -82)
-  const fill = new THREE.DirectionalLight(['#c6e4ff', '#ccabff', '#bddcff', '#a3e6ee'][index], 0.7)
+  const fill = new THREE.DirectionalLight(
+    ['#c6e4ff', '#ccabff', '#bddcff', '#a3e6ee'][index] ?? addition.fill,
+    0.7,
+  )
   fill.position.set(45, 28, 21)
   scene.add(
     sun,
     fill,
     new THREE.HemisphereLight(
-      ['#ffe9db', '#acbfff', '#c8e7ff', '#c4f6ed'][index],
-      ['#718caa', '#467fb1', '#a18e78', '#578e78'][index],
+      ['#ffe9db', '#acbfff', '#c8e7ff', '#c4f6ed'][index] ?? addition.ambient,
+      ['#718caa', '#467fb1', '#a18e78', '#578e78'][index] ?? addition.ground,
       1.12,
     ),
   )
-  const sky = index ? texture(backdrop(index)) : sunset()
+  if (addition) sun.position.set(...addition.direction)
+  if (high) {
+    sun.position.normalize().multiplyScalar(260)
+    sun.shadow.mapSize.set(2048, 2048)
+    Object.assign(sun.shadow.camera, { left: -138, right: 138, top: 138, bottom: -138, near: 1, far: 470 })
+    sun.shadow.camera.updateProjectionMatrix()
+    sun.shadow.normalBias = 0.09
+    sun.shadow.bias = -0.00015
+    sun.shadow.intensity = 0.92
+    sun.shadow.radius = 1.7
+    sun.intensity *= 1.22
+  }
+  const sky = addition ? texture(panorama(index - 4)) : index ? texture(backdrop(index)) : sunset()
   sky.wrapS = THREE.RepeatWrapping
   sky.repeat.x = -1
   addSky(scene, sky)
-  addCourt(scene, index, sky)
-  if (index) buildLandscape(scene, index)
+  const mirror = addCourt(scene, index, sky, high)
+  if (addition) landmarks(scene, index - 4, high)
+  else if (index) buildLandscape(scene, index)
   else beams(scene)
-  goal(scene, -1)
-  goal(scene, 1)
+  goal(scene, -1, high)
+  goal(scene, 1, high)
+  return { sun, mirror }
 }

@@ -1,8 +1,8 @@
-# Rakettiliiga · v0.11.0
+# Rakettiliiga · v0.12.0
 
 [Play in your browser](https://vesanieminen.github.io/Rakettiliiga/) · [Offline HTML](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html) · [Controls](#controls) · [Game plan](docs/GAME_PLAN.md) · [Physics comparison](docs/GAME_PLAN.md#7-how-the-prototype-compares-with-rocket-league) · [Credits and licences](ASSETS.md)
 
-Play car soccer with up to four local drivers, or watch up to eight bots compete. Pick one of nine Teslas and take on friends or bots in four Finnish arenas. Drive up the wall, jump off the glass ceiling and boost into a volley.
+Play car soccer with up to four local drivers, or watch up to eight bots compete. Pick one of nine Teslas and take on friends or bots in twelve arenas. Drive up the wall, jump off the glass ceiling and boost into a volley.
 
 [![Rakettiliiga main menu at Satama](public/social/main-menu.png)](https://vesanieminen.github.io/Rakettiliiga/)
 
@@ -33,7 +33,7 @@ Choose **Free play** for untimed practice with unlimited boost, alone or with fr
 | Match | Who plays |
 | --- | --- |
 | **Play vs bots** | Pick 2v2, 3v3 or 4v4. Up to four local drivers share the Mint team. Bots fill every vacant slot, even mid-match. |
-| **Spectate** | Watch 1v1 through 4v4 with two to eight bots. Cycle between broadcast and individual cars with Triangle / Y or E. Choose **Join Mint** to take over a car. |
+| **Spectate** | Watch 1v1 through 4v4 with two to eight bots. Cycle between broadcast and individual cars with Triangle / Y or Space. Choose **Join Mint** to take over a car. |
 | **Solo vs bot** | Start 1v1. A friend can join mid-rally to make it 2v2. When either player leaves, play continues 1v1. |
 | **Co-op vs bots** | Warm up until your teammate joins, then take on two bots together. |
 | **Local versus** | Two to four people on one screen. New players join the smaller team. |
@@ -52,6 +52,10 @@ Press Cross / A on a spare controller or Enter on an unused keyboard to join. Ho
 
 ## Arenas
 
+Choose **Graphics** on the main menu or while paused. **Performance** is the default and keeps the original lighting. **High detail** adds clear-coat highlights, physically based court materials, arena lighting, shadows and reflections on polished surfaces. The ball has 32 curved panels in both modes. High detail adds relief, variable roughness and glowing insets.
+
+The choice is saved on this device. Both settings adjust resolution as you play. High detail also turns off the extra reflection pass in split screen or under heavy load. You can switch back mid-match without losing your score or resetting the cars.
+
 Open **Arenas** from the main menu or pause screen. Use the D-pad, shoulder buttons (L1 / R1 or LB / RB) or arrow keys to preview a court. Press Cross / A / Enter to select it or Circle / B / Esc to cancel. You can change the scenery mid-match without restarting the rally.
 
 | Arena | Setting |
@@ -60,10 +64,18 @@ Open **Arenas** from the main menu or pause screen. Use the D-pad, shoulder butt
 | **Revontuli** | A frozen lake in Lapland reflecting the northern lights |
 | **Louhos** | A granite quarry with towering cranes and a concrete court under the midday sun |
 | **Talvipuutarha** | A tropical garden under a rain-streaked glass roof |
+| **Katsomo** | A cup final with packed stands and a wave-shaped canopy |
+| **Kajo** | Midnight above the city and its elevated trains |
+| **Kiertorata** | A station in orbit with solar arrays facing Saturn |
+| **Syvänne** | An undersea research tunnel surrounded by fish and jellyfish |
+| **Hietikko** | A coastal regatta with beach huts and a striped lighthouse |
+| **Ruska** | A timber bridge in an autumn forest |
+| **Valimo** | A steelworks at night with glowing furnaces and showers of sparks |
+| **Huippu** | Gondolas above a mountain observatory |
 
 Every pitch measures 192 × 144 m with a 36 m ceiling. Each goal is 32 m wide, 11 m high and 12 m deep. Boost into an empty goal to climb the back net, follow the inside roof and emerge above the crossbar. Only the ball scores.
 
-![Satama, Revontuli, Louhos and Talvipuutarha in the arena selector](docs/arenas.jpg)
+![The twelve arenas in High detail](docs/arenas.jpg)
 
 ## Garage
 
@@ -111,23 +123,25 @@ Tap once to start audio if you launched with a controller. Returning from anothe
 | Tap Magnet in a bot match | Toggle attraction to your car |
 | Tap Lob, Ball or Reset in Free play | Set up an aerial shot, centre the ball or reset your car |
 
-**Gamepad and keyboard**
+**Gamepad, mouse and keyboard**
 
-| Action | PlayStation | Xbox | Keyboard |
+**Mouse + keys** is the default desktop layout. Hold left click to boost while you jump with right click. For the previous layout, open **Controls → Keyboard only**. Space jumps, Shift boosts, X slides, E tracks the ball and Q with A or D rolls. Both layouts use one player slot and the game remembers your choice.
+
+| Action | PlayStation | Xbox | Mouse + keys |
 | --- | --- | --- | --- |
 | Throttle and brake / reverse | R2 and L2 | RT and LT | W and S |
 | Steer or yaw in flight | Left stick ← → | Left stick ← → | A / D |
 | Pitch nose down / up | Left stick ↑ ↓ | Left stick ↑ ↓ | W / S |
-| Jump, then jump again or flip | Cross | A | Space |
-| Boost | Circle | B | Shift |
-| Powerslide while steering | Hold Square | Hold X | Hold X |
-| Roll instead of yaw in flight | Hold L2 or L1 | Hold LT or LB | Hold Q |
-| Orbit the car | Right stick | Right stick | Arrow keys |
-| Track the ball or cycle spectator view | Triangle | Y | E |
+| Jump, then jump again or flip | Cross | A | Right click |
+| Boost | Circle | B | Left click |
+| Powerslide while steering | Hold Square | Hold X | Shift or X |
+| Roll instead of yaw in flight | Hold L2 | Hold LT | Shift + A/D or Q/E |
+| Orbit the car | Right stick | Right stick | Middle drag or arrow keys |
+| Track the ball or cycle spectator view | Triangle | Y | Space |
 | Toggle magnet against bots | D-pad right | D-pad right | M or Numpad 6 |
 | Lob, reset car, reset ball | D-pad ↑ ↓ ← | D-pad ↑ ↓ ← | T, R, F |
 | Join, pause, hold to leave | Cross, Options, Create | A, Menu, View | Enter, Esc, Backspace |
-| Skip goal replay | Cross or Square | A or X | Space, Enter or X |
+| Skip goal replay | Cross or Square | A or X | Right click, Enter or X |
 
 **Cornering.** The tyres slip slightly in tight turns. Hold Square / X while steering at speed to swing the tail out. Watch for tyre smoke and listen for the squeal. Release to regain grip. Hold the brake after stopping to reverse at up to 90 km/h.
 
@@ -136,9 +150,9 @@ Tap once to start audio if you launched with a controller. Returning from anothe
 **Second jump.** Release and press Jump again while **2nd jump** is visible. The stick position at that moment decides the move.
 
 - **Extra lift** — Centre the stick or release the movement keys. You can keep holding R2 / RT or the touch Drive button.
-- **Flip** — Hold the stick at least halfway in the direction you want to flip. Hold forward through both jumps for a forward flip, or hold W and tap Space twice. There’s no need to centre the stick between presses.
+- **Flip** — Hold the stick at least halfway in the direction you want to flip. Hold forward through both jumps for a forward flip, or hold W and right-click twice. There’s no need to centre the stick between presses.
 
-**Flight.** In Free play, press D-pad up and Jump together. Pull back briefly, release the stick and hold Circle / B to fly towards the lob. Steer to turn or hold L2 / LT / Q and steer to roll. The camera keeps the horizon level, even upside down.
+**Flight.** In Free play, press D-pad up and Jump together. Pull back briefly, release the stick and hold Circle / B to fly towards the lob. Steer to turn or hold L2 / LT / Shift and steer to roll. The camera keeps the horizon level, even upside down.
 
 **Wall rides.** Ordinary throttle carries you up a wall and around the bend. Gravity pulls you off the flat ceiling. Hold boost to stay up. You can jump away while the tyres grip or use your remaining jump as you fall.
 
@@ -166,8 +180,8 @@ On Linux you can also set `CHROMIUM_BIN` to an installed Chromium executable. Th
 
 1. `npm test` exercises the 120 Hz physics and session code.
 2. `npm run build` type-checks and generates the static site in `dist/` and the standalone file `dist/Rakettiliiga.html`.
-3. `npm run playtest` serves the build under `/Rakettiliiga/`. Playwright checks gameplay, split screens, virtual gamepads, keyboard input, touch gestures and controller handoff in Chromium. It also checks fullscreen, installation eligibility, offline driving with audio after an interruption and automatic updates before and during a match.
-4. Review the screenshots and audio in `test-results/` and repeat the [controller drills](docs/GAME_PLAN.md#4-playtest-v0110) on hardware to check input response, sound and four-player performance.
+3. `npm run playtest` serves the build under `/Rakettiliiga/`. Playwright checks gameplay, split screens, virtual gamepads, mouse and keyboard input, both rendering modes, touch gestures and controller handoff in Chromium. It also checks fullscreen, installation eligibility, offline driving with audio after an interruption and automatic updates before and during a match.
+4. Review the screenshots and audio in `test-results/` and repeat the [controller drills](docs/GAME_PLAN.md#4-playtest-v0120) on hardware to check input response, sound and four-player performance.
 
 The production build generates a versioned service worker from the game files in `dist/`. Use `npm run preview` on localhost or serve the build over HTTPS to test installation. To regenerate the app icons from [the master artwork](docs/icon.png), run `sh scripts/icons.sh` with ImageMagick installed.
 

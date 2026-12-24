@@ -1,10 +1,10 @@
 # Rakettiliiga | Game plan
 
-**v0.11.0 · Desktop and mobile browsers · One to four local players · Noncommercial**
+**v0.12.0 · Desktop and mobile browsers · One to four local players · Noncommercial**
 
-Choose one of four Finnish arenas and customise your car in the Garage. Lob the ball, jump level, pitch the nose up and boost into a volley. Watch the finish in slow motion.
+Choose one of twelve arenas and customise your car in the Garage. Lob the ball, jump level, pitch the nose up and boost into a volley. Watch the finish in slow motion.
 
-[Play now](https://vesanieminen.github.io/Rakettiliiga/) · [Offline HTML](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html) · [Controls](#2-controls-and-garage) · [Arenas and physics](#3-arenas-and-the-simulation) · [Playtest](#4-playtest-v0110) · [Roadmap](#5-next-steps) · [Scale comparison](#7-how-the-prototype-compares-with-rocket-league)
+[Play now](https://vesanieminen.github.io/Rakettiliiga/) · [Offline HTML](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html) · [Controls](#2-controls-and-garage) · [Arenas and physics](#3-arenas-and-the-simulation) · [Playtest](#4-playtest-v0120) · [Roadmap](#5-next-steps) · [Scale comparison](#7-how-the-prototype-compares-with-rocket-league)
 
 ![An airborne white Model Y lining up a volley over a dark teal court at sunset](satama-concept.png)
 
@@ -54,6 +54,8 @@ In Free play, Lob sets up an aerial shot, Ball returns the ball to the centre, a
 
 ### Sound
 
+All four goal celebrations, including previews, play about 8 dB lower than in v0.11.0. Driving, boost and demolition levels are unchanged.
+
 The [drive profiles](../src/driveAudio.ts) give each model a different motor pitch and balance of motor, tyre and wind sounds. The motor pitch follows wheel speed through a single reduction gear. Acceleration brings out the traction motor, braking shifts the sound towards higher harmonics and steady cruising lets the tyres and wind come forward. Tyre noise drops out in flight. Each boost uses a separate opening, loop and release. Loops start at a different point for each local player.
 
 The physics simulation reports launch, landing and impact events. Closing speed changes the pitch and volume of a hit. Posts and crossbars ring, softer ball touches thud and fast shots have a sharper attack. One shared mix places contacts relative to the nearest local car or spectator view. The crowd sits behind the action during matches and drops out in Free play.
@@ -63,35 +65,37 @@ Open the speaker on the main menu or choose **Sound settings** from pause. Move 
 - **Volume** sets the gain on ignition, the sustained jet and the release. Off, Low, Medium and High use 0%, 23%, 42% and 70% of the full signal respectively. Low is the default. Boost volume leaves the motor, road noise and goal music unchanged.
 - **Sound** selects Air, Electric or Pulse. Air emphasises escaping gas. Electric adds a rising compressor sound. Pulse adds a low flutter to the exhaust. Each voice has a valve opening, a sustained jet and a short pressure release. Select **Preview boost** to listen again.
 
-### Gamepad and keyboard
+### Gamepad, mouse and keyboard
 
 Use a controller with a standard browser mapping. The keyboard can occupy one of the four player slots.
 
-| Action | PlayStation | Xbox | Keyboard |
+**Mouse + keys** is the default desktop layout. Hold left click to boost while you jump with right click. For the previous layout, open **Controls → Keyboard only**. Space jumps, Shift boosts, X slides, E tracks the ball and Q with A or D rolls. Both layouts use one player slot and the game remembers your choice.
+
+| Action | PlayStation | Xbox | Mouse + keys |
 | --- | --- | --- | --- |
 | Accelerate / brake, then reverse | R2 / L2 | RT / LT | W / S |
 | Steer, or yaw in the air | Left stick horizontal | Left stick horizontal | A / D |
 | Pitch nose down / up in flight | Left stick forward / back | Left stick forward / back | W / S |
-| Jump, then jump again or flip | Cross | A | Space |
-| Turbo boost | Circle | B | Shift |
-| Powerslide while steering | Hold Square | Hold X | Hold X |
-| Switch yaw to air roll | Hold L2 or L1 | Hold LT or LB | Hold Q |
-| Orbit your car | Right stick | Right stick | Arrow keys |
-| Toggle ball camera or cycle spectator view | Triangle | Y | E |
+| Jump, then jump again or flip | Cross | A | Right click |
+| Turbo boost | Circle | B | Left click |
+| Powerslide while steering | Hold Square | Hold X | Shift or X |
+| Switch yaw to air roll | Hold L2 | Hold LT | Shift + A/D or Q/E |
+| Orbit your car | Right stick | Right stick | Middle drag or arrow keys |
+| Toggle ball camera or cycle spectator view | Triangle | Y | Space |
 | Toggle magnet against bots | D-pad right | D-pad right | M or Numpad 6 |
 | Free play lob / reset car / reset ball | D-pad up / down / left | D-pad up / down / left | T / R / F |
 | Join / pause | Cross / Options | A / Menu | Enter / Esc |
 | Leave | Hold Create | Hold View | Hold Backspace |
-| Skip goal replay | Cross or Square | A or X | Space, Enter or X |
+| Skip goal replay | Cross or Square | A or X | Right click, Enter or X |
 
 **Jump timing.** The first press launches the car straight away from the driving surface. Release Jump and press it again before landing. The second press reads the current stick position, including any direction held through takeoff.
 
 - **Extra lift** pushes the car in the direction its roof points. Keep the stick centred or release the movement keys. You can hold R2 / RT or the touch Drive button throughout.
-- **Flip** by pointing the stick at least halfway in any direction, including diagonals. Hold forward through both jumps for a forward flip. On the keyboard, hold W and tap Space twice.
+- **Flip** by pointing the stick at least halfway in any direction, including diagonals. Hold forward through both jumps for a forward flip. On the keyboard, hold W and right-click twice.
 
 The **2nd jump** indicator stays visible until you use that press or land. You also get one jump or flip if you fall off a wall or ceiling. Holding Jump never triggers another jump. The stick has a 15% dead zone on each axis.
 
-**Air steering.** Pitch responds as soon as the car leaves the surface, even if you were already holding a direction. Push forward or hold W to gently lower the nose. Pull back or hold S to raise it. Move the stick left or right to turn around the arena’s vertical axis, even when the car is tilted. Hold L2 / LT / Q to roll around the car’s nose instead. You can still pitch and boost while rolling.
+**Air steering.** Pitch responds as soon as the car leaves the surface, even if you were already holding a direction. Push forward or hold W to gently lower the nose. Pull back or hold S to raise it. Move the stick left or right to turn around the arena’s vertical axis, even when the car is tilted. Hold L2 / LT / Shift to roll around the car’s nose instead. You can still pitch and boost while rolling.
 
 **Camera.** The horizon stays level through flips, wall rides and inverted driving. Move the right stick horizontally to orbit the car through 360° and vertically to change elevation. Release it to ease back to chase or ball tracking. The camera adjusts near the glass and goalposts to keep the car in view.
 
@@ -117,6 +121,10 @@ The **2026 Roadster Rocket** and **Cybercab** use original meshes built for the 
 
 ## 3. Arenas and the simulation
 
+Choose **Graphics** on the main menu or while paused. **Performance** is the default and keeps the original lighting. **High detail** adds clear-coat highlights, physically based court materials, arena lighting, shadows and reflections on polished surfaces. The ball has 32 curved panels in both modes. High detail adds relief, variable roughness and glowing insets.
+
+The choice is saved on this device. Both settings adjust resolution as you play. High detail also turns off the extra reflection pass in split screen or under heavy load. You can switch back mid-match without losing your score or resetting the cars.
+
 Open **Arenas** from the main menu or pause screen. Preview the courts with the D-pad, L1 / R1, LB / RB or the arrow keys. Press Cross / A / Enter to select a court or Circle / B / Esc to cancel. The browser remembers the selection when local storage is available. Switching courts from pause preserves the ball, cars, score and match clock.
 
 | Arena | Setting | Court markings |
@@ -125,10 +133,18 @@ Open **Arenas** from the main menu or pause screen. Preview the courts with the 
 | Revontuli | Snowy pines and lit cabins beside a frozen lake in Lapland | A snowflake at midfield and aurora reflections on ice |
 | Louhos | Terraced granite, cranes and floodlights in the midday sun | Concrete slabs, yellow chevrons and hazard stripes |
 | Talvipuutarha | Rain on the glass vault above a tropical garden | Botanical patterns and brass details |
+| Katsomo | A cup final with packed stands and a wave-shaped canopy | Alternating bands of grass |
+| Kajo | Midnight above the city and its elevated trains | Reflective violet court with a neon grid |
+| Kiertorata | A station in orbit with solar arrays facing Saturn | Steel landing deck with range markings |
+| Syvänne | An undersea research tunnel surrounded by fish and jellyfish | Turquoise tiles with rippling light |
+| Hietikko | A coastal regatta with beach huts and a striped lighthouse | Wind-swept sand |
+| Ruska | A timber bridge in an autumn forest | Planks scattered with fallen leaves |
+| Valimo | A steelworks at night with glowing furnaces and showers of sparks | Dark metal and amber hazard stripes |
+| Huippu | Gondolas above a mountain observatory | Skate marks on pale alpine ice |
 
-All four courts use the same physics, including tyre grip on ice. Mint and coral lights mark the goals. A curved seam shows the ball’s spin, and a ring on the floor marks the spot below it.
+All twelve courts use the same physics, including tyre grip on ice. Mint and coral lights mark the goals. The ball’s stitched panels and luminous badges show its spin, and a ring on the floor marks the spot below it.
 
-| Element | v0.11.0 | Gameplay |
+| Element | v0.12.0 | Gameplay |
 | --- | --- | --- |
 | Court | 192 × 144 m, 36 m ceiling | The floor, four walls and ceiling flow into one continuous driving surface through 7.5 m bends. |
 | Goals | 32 m wide, 11 m high, 12 m deep | Cars and the ball can enter either goal. The curved net connects the floor, sides, back and inside roof. |
@@ -159,7 +175,7 @@ Momentum carries the car through an upper bend. On the flat ceiling, staying att
 
 A single level jump rises 2.52 m and lasts 1.06 s. A neutral second press about 0.27 s after launch raises the peak to 7.60 m without boost. On the ground at 28 m/s, releasing the throttle stops the car in 1.28 s over 17.70 m. Full braking takes 0.44 s and 6.01 m.
 
-## 4. Playtest v0.11.0
+## 4. Playtest v0.12.0
 
 ### Quick browser loop
 
@@ -179,7 +195,7 @@ Use Node 24 and run `npm ci` once from the repository root. Start the game with 
 | Try a directional second press in all eight directions | Check front and rear clearance, diagonal rotation and recovery after hitting a bank. |
 | Repeat a tight turn with and without Square / X | Compare slight tyre slip with a sustained powerslide. Look for smoke and listen for tyre scrub only during a slide. Release and check how quickly grip returns. |
 | Brake to a stop and keep holding the trigger | Check that reverse reaches 90 km/h in under a second from rest. Steer both ways in reverse. |
-| Raise the nose and steer, then hold L2 / LT / Q and steer again | The first input turns the car around the vertical axis. The second rolls it around its nose. Try boosting and pitching during the roll. |
+| Raise the nose and steer, then hold L2 / LT / Shift and steer again | The first input turns the car around the vertical axis. The second rolls it around its nose. Try boosting and pitching during the roll. |
 | Drive into each goal without the ball | Compare falling off the inside roof on throttle with boosting around the net and out above the bar. Check the camera at both posts. Only the ball can score. |
 | Boost up a wall and across the ceiling | Coast to drop, then use the aerial jump. Repeat on throttle alone and watch the car fall as the upper bend ends. |
 | Orbit while driving, rolling and crossing the ceiling | Check that the horizon stays level and the right stick moves only your camera. Release it near a wall with ball tracking on. |
@@ -193,7 +209,9 @@ Use Node 24 and run `npm ci` once from the repository root. Start the game with 
 | Change cars, paint and effects for two players | Preview each effect. Check apply, cancel and saved choices after reopening the Garage. |
 | Drive the Semi past a second player | Watch the front wheels steer and the paired rear tyres roll. Check for wobble or a jump in rotation as the Semi moves away. |
 | Select the Roadster Rocket and press Triangle / Y / T | Watch the lift, fans, rear jets and wing. In Free play, try yaw and roll separately to see different jets fire. |
-| Preview all four arenas, cancel, then switch from pause | Verify that cancelling restores the previous court and applying a change preserves the rally. Check ball visibility and the six pad positions in each setting. |
+| Hold left click, right-click twice with W down, release boost, then tap Space | Verify that both jumps work while boosting. The second triggers a front flip and Space toggles tracking. |
+| Switch graphics modes while paused on Kajo, then add a second driver | Compare the reflected skyline, shadows and ball relief. Confirm the rally resumes in place and the second view disables the extra reflection pass. |
+| Preview all twelve arenas, cancel, then switch from pause | Verify that cancelling restores the previous court and applying a change preserves the rally. Check ball visibility and the six pad positions in each setting. |
 | Score twice | Listen for one fanfare per goal. Watch the first replay through and skip the second. Verify that the music fades on skip, the last touch is correct and each goal adds one point. |
 
 ### Automated checks
@@ -204,7 +222,7 @@ The browser checks use virtual gamepads and [multi-touch input](../tests/mobile.
 
 ## 5. Next steps
 
-Compare four-player frame rates and ball visibility in the same aerial drill across all four arenas. Check whether drivers can reach the corner pads and turn back towards goal before the opposing team shoots.
+Compare four-player frame rates and ball visibility in the same aerial drill across all twelve arenas. Check whether drivers can reach the corner pads and turn back towards goal before the opposing team shoots.
 
 Compare positioning and scoring rates across all three bot difficulties. Online matches remain a possible extension and would need networking services beyond the static site.
 

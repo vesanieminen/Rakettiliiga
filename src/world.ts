@@ -1,7 +1,9 @@
 import * as T from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+import { matchBall } from './ball'
+import { venueLighting } from './lighting'
 import { buildArena } from './arena'
-import { createVehicle, loadVehicle, VEHICLES } from './vehicle'
+import { setVehicleDetail, createVehicle, loadVehicle, VEHICLES } from './vehicle'
 import { Impacts } from './impact'
 import { Celebration } from './celebration'
 import { PADS } from './fuel'
@@ -18,44 +20,10 @@ const V = T.Vector3,
   FORWARD = new V(0, 0, -1),
   SIDE = new V(1, 0, 0)
 const clamp = T.MathUtils.clamp
-const TAU = Math.PI * 2
+
 const demoSpot = new V(halfWidth * 0.16, 0.83, line * 0.19)
 const previewGoal = new V(0, 3, -line - 1.8)
-function fabric() {
-  const cnv = document.createElement('canvas')
-  cnv.width = 1536
-  cnv.height = 768
-  const g = cnv.getContext('2d')!
-  const w = cnv.width,
-    h = cnv.height
-  g.fillStyle = '#fffae7'
-  g.fillRect(0, 0, w, h)
-  function band(width: number, offset: number, color: string) {
-    g.beginPath()
-    for (let i = 0; i <= w; i++) g.lineTo(i, h / 2 + offset + Math.sin((TAU * 2 * i) / w) * 134)
-    g.lineWidth = width
-    g.strokeStyle = color
-    g.stroke()
-  }
-  for (const s of [-1, 1]) {
-    band(3, s * 135, '#c9bda9')
-    band(1, s * 130, 'white')
-  }
-  band(89, 0, '#1c203c')
-  band(67, 0, '#393865')
-  band(7, -37, '#d7f440')
-  band(3, 36, '#9b93df')
-  for (let i = 0; i < w; i += 6)
-    for (let j = 0; j < h; j += 5) {
-      g.fillStyle = 'rgba(20,25,30,0.18)'
-      g.fillRect(i + (j % 2) * 3, j, 2, 2)
-    }
-  const map = new T.CanvasTexture(cnv)
-  map.colorSpace = T.SRGBColorSpace
-  map.anisotropy = 4
-  return map
-}
-function shadow(w: number, l: number) {
+function shadowMap() {
   const c = document.createElement('canvas')
   c.width = c.height = 128
   const ctx = c.getContext('2d')!,
@@ -65,9 +33,12 @@ function shadow(w: number, l: number) {
   grad.addColorStop(1, 'rgba(2,7,19,0)')
   ctx.fillStyle = grad
   ctx.fillRect(0, 0, 128, 128)
+  return new T.CanvasTexture(c)
+}
+function shadow(w: number, l: number, contactShadow: T.Texture) {
   const m = new T.Mesh(
     new T.PlaneGeometry(w, l).rotateX(-Math.PI / 2),
-    new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), transparent: true, depthWrite: false }),
+    new T.MeshBasicMaterial({ map: contactShadow, transparent: true, depthWrite: false }),
   )
   return m
 }
@@ -267,11 +238,25 @@ export class World {
   private venueId = -1
   private tour = new T.PerspectiveCamera(60, 1, 0.12, 700)
   private tourTime = 0
-  private ball = new T.Mesh(
-    new T.SphereGeometry(1.8, 56, 36),
-    new T.MeshStandardMaterial({ map: fabric(), roughness: 0.65 }),
-  )
-  private ballShadow = shadow(5.4, 5.4)
+  private ball = matchBall()
+  private high = false
+  private room!: T.Texture
+  private probe?: T.WebGLRenderTarget
+  private rig?: ReturnType<typeof buildArena>
+  stats() {
+    const r = this.renderer
+    return {
+      shadows: r.shadowMap.enabled,
+      reflection: !!this.rig?.mirror?.visible,
+      environment: !!this.probe,
+      ...r.info.memory,
+      scale: this.scale,
+      calls: r.info.render.calls,
+      triangles: r.info.render.triangles,
+    }
+  }
+  private contactShadow = shadowMap()
+  private ballShadow = shadow(5.4, 5.4, this.contactShadow)
   private ring = new T.Mesh(
     new T.RingGeometry(1.9, 1.97, 80).rotateX(-Math.PI / 2),
     new T.MeshBasicMaterial({ color: 0xfffce2, transparent: true, opacity: 0.88, depthWrite: false }),
@@ -296,7 +281,7 @@ export class World {
     const prepare = loadVehicle()
     const pmrem = new T.PMREMGenerator(this.renderer)
     const room = new RoomEnvironment()
-    this.scene.environment = pmrem.fromScene(room, 0.04).texture
+    this.room = this.scene.environment = pmrem.fromScene(room, 0.04).texture
     this.scene.environmentIntensity = 0.5
     room.dispose()
     pmrem.dispose()
@@ -304,14 +289,36 @@ export class World {
     this.scene.add(this.ball, this.ballShadow, this.ring)
     for (let i = 0; i < MAX_CARS; i++) {
       const m = createVehicle(i),
-        s = shadow(4.5, 8.4)
+        s = shadow(4.5, 8.4, this.contactShadow)
       this.models.push(m)
       this.shadows.push(s)
       this.scene.add(m.root, s)
     }
   }
-  setArena(index: number) {
-    if (index === this.venueId) return
+  setArena(index: number, high = false) {
+    if (index === this.venueId && high === this.high) return
+    const renderer = this.renderer
+    renderer.setScissorTest(false)
+    renderer.shadowMap.enabled = false
+    this.scene.environment = this.room
+    this.scene.environmentIntensity = 0.5
+    this.probe?.dispose()
+    this.probe = undefined
+    this.rig?.mirror?.dispose()
+    this.rig?.sun.shadow.dispose()
+    if (this.high !== high) {
+      this.high = high
+      this.scene.remove(this.ball)
+      this.ball.geometry.dispose()
+      for (const value of new Set(Object.values(this.ball.material)))
+        if (value instanceof T.Texture) value.dispose()
+      this.ball.material.dispose()
+      this.ball = matchBall(high)
+      this.scene.add(this.ball)
+      renderer.toneMapping = high ? T.NeutralToneMapping : T.NoToneMapping
+      renderer.toneMappingExposure = high ? 1.13 : 1
+      setVehicleDetail(high)
+    }
     // Sky and court maps are large. Keep only the active arena in GPU memory.
     // Vehicles, pads and effects live in the parent and survive the switch.
     if (this.venue) {
@@ -337,7 +344,17 @@ export class World {
     }
     this.venueId = index
     this.venue = new T.Scene()
-    buildArena(this.venue, index)
+    const rig = (this.rig = buildArena(this.venue, index, high))
+    if (high) {
+      this.probe = venueLighting(renderer, this.venue)
+      this.scene.environment = this.probe.texture
+      this.scene.environmentIntensity = 1.12
+      renderer.shadowMap.type = T.PCFShadowMap
+      renderer.shadowMap.enabled = true
+      renderer.shadowMap.autoUpdate = false
+      rig.sun.castShadow = true
+      if (rig.mirror) this.venue.add(rig.mirror)
+    }
     this.scene.add(this.venue)
     this.tourTime = 0
   }
@@ -401,6 +418,10 @@ export class World {
       renderer.setPixelRatio(density)
       renderer.setSize(w, h, false)
     }
+    // A single shadow map serves all local views. Avoid a further scene
+    // pass per player when the GPU is busy or the display is split.
+    renderer.shadowMap.needsUpdate = this.high
+    if (this.rig?.mirror) this.rig.mirror.visible = quality > 0.73 && (game?.humans.length ?? 0) <= 1
     const demo = !game
     const ball = this.ball
     const frame = highlight?.frame

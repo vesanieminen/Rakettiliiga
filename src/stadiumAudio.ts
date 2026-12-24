@@ -15,7 +15,9 @@ export function celebration(
   t = bank.ctx.currentTime,
 ) {
   const bus = bank.ctx.createGain()
-  bus.gain.value = volume
+  // Trim all four goal effects, including replay and garage auditions.
+  // Leave the field, menu and demolition buses at their original levels.
+  bus.gain.value = volume * 0.4
   bus.connect(output)
   const sources = [bank.play(bursts[effect], bus, [0.65, 0.42, 0.6, 0.6][effect], 1, t)]
   if (goal) {

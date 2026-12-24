@@ -9,7 +9,8 @@ const canvas = (w: number, h: number) => {
   c.height = h
   return c.getContext('2d')!
 }
-const randomStream = (s: number) => () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296
+export const randomStream = (s: number) => () =>
+  (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296
 
 export function backdrop(index: number) {
   const c = canvas(4096, 2048)
@@ -356,7 +357,7 @@ type P = [number, number, number]
 
 // Bake the ambient shading and join all opaque scenery into a single draw.
 // Prism faces carry their own light levels, including illuminated inlays.
-class Scenery {
+export class Scenery {
   private positions: number[] = []
   private colors: number[] = []
   private indices: number[] = []

@@ -26,6 +26,56 @@ const keys = new Set<string>()
 const taps = new Set<string>()
 let previous = new Map<string, boolean[]>()
 const hold = new Map<string, number>()
+// Both layouts share one seat. Keep menus, touch and other drivers out
+// of the mouse bindings. An entire click can land between physics frames.
+export const layouts = ['Mouse + keys', 'Keyboard only'] as const
+const preference = 'rakettiliiga.input.v1'
+let layout = 0
+try {
+  if (localStorage.getItem(preference) === '1') layout = 1
+} catch {}
+export const keyboardLayout = () => layout
+export function selectLayout(i: number) {
+  layout = i === 1 ? 1 : 0
+  clearMouse()
+  try {
+    localStorage.setItem(preference, String(layout))
+  } catch {}
+}
+
+let playing = () => false
+const heldMouse = new Set<number>()
+const clickMouse = new Set<number>()
+let xMove = 0,
+  yMove = 0
+export function clearMouse() {
+  heldMouse.clear()
+  clickMouse.clear()
+  xMove = yMove = 0
+}
+export function bindMouse(enabled: () => boolean) {
+  playing = enabled
+  const allowed = (event: MouseEvent) =>
+    layout === 0 && playing() && !(event.target as Element)?.closest?.('button,a,[data-touch]')
+  window.addEventListener('contextmenu', (e) => {
+    if (allowed(e)) e.preventDefault()
+  })
+  // Use mouse events for chorded presses. Pointerdown only fires for
+  // the first button and misses jump while boost is already held.
+  window.addEventListener('mousedown', (e) => {
+    if (!allowed(e) || e.button > 2) return
+    e.preventDefault()
+    heldMouse.add(e.button)
+    clickMouse.add(e.button)
+  })
+  window.addEventListener('mouseup', (e) => heldMouse.delete(e.button))
+  window.addEventListener('mousemove', (e) => {
+    if (!playing() || !heldMouse.has(1)) return
+    xMove += e.movementX
+    yMove += e.movementY
+  })
+  window.addEventListener('pointercancel', clearMouse)
+}
 const controlKeys = [
   'Space',
   'KeyE',
@@ -58,6 +108,7 @@ window.addEventListener('keydown', (e) => {
 })
 window.addEventListener('keyup', (e) => keys.delete(e.code))
 window.addEventListener('blur', () => {
+  clearMouse()
   keys.clear()
   taps.clear()
 })
@@ -94,8 +145,8 @@ export function poll(dt: number) {
         pitch: dead(axis),
         jump: edge(0),
         slide: b[2],
-        // The keyboard brake also pitches up. Q is its independent roll key.
-        airRoll: b[4] || (id !== 'keys' && v[6] > 0.2),
+        // A little trigger noise must never turn steering into a roll.
+        airRoll: id === 'keys' ? b[4] : v[6] > 0.35,
         boost: b[1],
         throttle: v[7],
         brake: v[6],
@@ -129,14 +180,17 @@ export function poll(dt: number) {
     )
   }
   const k = (s: string) => Number(keys.has(s) || taps.has(s))
+  const mouse = layout === 0 && playing()
+  const pressed = (button: number) => Number(mouse && (heldMouse.has(button) || clickMouse.has(button)))
+  const shift = k('ShiftLeft') || k('ShiftRight')
   const kb = parse(
     'keys',
     [
-      k('Space'),
-      k('ShiftLeft') || k('ShiftRight'),
-      k('KeyX'),
-      k('KeyE'),
-      k('KeyQ'),
+      mouse ? pressed(2) : k('Space'),
+      mouse ? pressed(0) : shift,
+      mouse ? shift || k('KeyX') : k('KeyX'),
+      mouse ? k('Space') : k('KeyE'),
+      mouse ? shift : k('KeyQ'),
       0,
       k('KeyS'),
       k('KeyW'),
@@ -171,6 +225,17 @@ export function poll(dt: number) {
   kb.launch = !!k('Enter') && !old[18]
   kb.side = k('ArrowRight') && !old[24] ? 1 : k('ArrowLeft') && !old[23] ? -1 : 0
   kb.nav = k('ArrowDown') && !old[20] ? 1 : k('ArrowUp') && !old[19] ? -1 : 0
+  if (mouse) {
+    kb.input.roll = k('KeyE') - k('KeyQ')
+    kb.input.jump ||= clickMouse.has(2)
+    if (heldMouse.has(1) || xMove || yMove) {
+      // A tiny nonzero value holds the angle while the middle button is down.
+      kb.x = clamp(xMove / Math.max(1, dt * 710)) || Number.EPSILON
+      kb.y = clamp(yMove / Math.max(1, dt * 400))
+    }
+  }
+  clickMouse.clear()
+  xMove = yMove = 0
   devices.push(kb)
   for (const id of hold.keys()) if (!next.has(id)) hold.delete(id)
   taps.clear()

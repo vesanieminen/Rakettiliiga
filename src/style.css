@@ -910,7 +910,9 @@ h2 {
   .panel:has(p) > .action:last-child {
     position: sticky;
     bottom: 0;
-    box-shadow: 0 12px 0 18px #0b2531, 0 -8px 9px 7px #0b2531;
+    box-shadow:
+      0 12px 0 18px #0b2531,
+      0 -8px 9px 7px #0b2531;
   }
 }
 @media (max-width: 600px) {
@@ -1187,19 +1189,35 @@ h2 {
   line-height: 1.2;
   font-weight: 600;
 }
-.venue-options {
+.venue-options,
+.venue-grid,
+.venue-actions {
   display: grid;
-  grid-template-columns: repeat(4, 1fr) 1.08fr;
-  gap: clamp(6px, 1vw, 18px);
+  gap: clamp(5px, 0.65vw, 12px);
+}
+.venue-options {
+  grid-template-columns: 6fr 1.15fr;
+}
+.venue-grid {
+  grid-template-columns: repeat(6, 1fr);
+}
+.venue-actions {
+  grid-template-columns: 1fr 1fr;
+}
+.venue-actions button:not(:last-child) {
+  font-size: 30px;
+}
+.venue-actions button:last-child {
+  grid-column: span 2;
 }
 .venue-options button {
-  font-size: clamp(14px, 1.42vw, 26px);
+  font-size: clamp(13px, 1.21vw, 22px);
   font-weight: 600;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 0.58em;
-  min-height: clamp(47px, 9vh, 95px);
+  min-height: clamp(43px, 6.9vh, 82px);
   border-radius: 9px;
   border: 1px solid #ffffff50;
   background: #0b2232cd;
@@ -1215,13 +1233,13 @@ h2 {
   background: linear-gradient(130deg, #104249, #0b3040);
   box-shadow: inset 0 0 0 1px var(--mint);
 }
-.venue-options button:last-child {
-  margin-left: 1.5vw;
+.venue-actions button:last-child {
+  margin-left: 0;
   background: var(--mint);
   color: var(--night);
   font-weight: 700;
 }
-.venue-options button:last-child:hover {
+.venue-actions button:last-child:hover {
   background: #c5ffe9;
 }
 .venue-options b {
@@ -1250,9 +1268,15 @@ h2 {
 }
 @media (max-aspect-ratio: 11/10) {
   .venue-options {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: 1fr;
   }
-  .venue-options button:last-child {
+  .venue-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .venue-actions {
+    grid-template-columns: 1fr 1fr 2fr 2fr;
+  }
+  .venue-actions button:last-child {
     grid-column: span 2;
     margin: 0;
   }
@@ -1424,20 +1448,20 @@ h2 {
 
 .speed.fast b {
   color: #ffe192;
-  text-shadow: 0 0 .45em #ffa42491;
+  text-shadow: 0 0 0.45em #ffa42491;
 }
 .impact-label:not(:empty) {
   position: absolute;
   left: 50%;
   top: 21%;
   transform: translateX(-50%) skewX(-5deg);
-  padding: .36em .85em;
+  padding: 0.36em 0.85em;
   color: var(--paint);
   background: #051923e8;
-  border-left: .24em solid currentColor;
+  border-left: 0.24em solid currentColor;
   font: italic 800 1.65em/1 var(--sport);
   font-variant-numeric: tabular-nums;
-  letter-spacing: .045em;
+  letter-spacing: 0.045em;
   white-space: nowrap;
   text-transform: uppercase;
 }
@@ -1445,7 +1469,8 @@ h2 {
   color: #ffc078;
   top: 62%;
 }
-.cell.out .speed, .cell.out .arrow {
+.cell.out .speed,
+.cell.out .arrow {
   visibility: hidden;
 }
 
@@ -1455,4 +1480,82 @@ h2 {
   color: #ffde84;
   font-style: normal;
   text-transform: uppercase;
+}
+.detail-note {
+  background: #061c29;
+  border-radius: 12px;
+  padding: 16px;
+  margin-top: 20px;
+}
+.detail-note b {
+  color: var(--mint);
+}
+.panel .detail-note p {
+  margin: 6px 0 0;
+}
+.help .sound-levels {
+  margin-bottom: 18px;
+}
+@media (max-width: 880px) {
+  .tools .tool.text {
+    font-size: 0;
+    gap: 0;
+    padding: 0;
+  }
+  .tools {
+    gap: 5px;
+  }
+}
+@media (max-width: 520px) {
+  .location .country {
+    display: none;
+  }
+  .home .location {
+    letter-spacing: 0.04em;
+  }
+}
+@media (max-width: 394px) {
+  .home .location .flag {
+    display: none;
+  }
+  .home .location {
+    max-width: calc(100vw - 224px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: block;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 1050px) and (min-aspect-ratio: 11/10), (max-width: 530px) {
+  .venue-grid svg,
+  .venue-actions b {
+    display: none;
+  }
+}
+@media (max-width: 690px) and (min-aspect-ratio: 11/10) {
+  .venue-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .venue-options button {
+    min-height: 34px;
+  }
+  .venue-options {
+    grid-template-columns: 4fr 1fr;
+  }
+  .venue-bottom p {
+    margin: 4px 0 8px;
+    font-size: 13px;
+  }
+  .venue-bottom h2 {
+    font-size: 11vh;
+  }
+}
+@media (max-width: 430px) {
+  .venue-grid button {
+    font-size: 12px;
+  }
+  .venue-bottom p {
+    margin: 8px 0 15px;
+  }
 }

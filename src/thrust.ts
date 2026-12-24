@@ -32,7 +32,10 @@ export function advanceJets(j: JetState, car: Car, input: Input, dt: number) {
   j.lift = launch ? 1 : actuate(j.lift, airborne && input.boost ? 0.29 : 0, airborne ? 6.4 : 30)
   if (launch) j.pitch = j.roll = j.yaw = 0
   j.pitch = actuate(j.pitch, turn ? input.pitch : rollImpulse * car.flipAxis.x)
-  j.roll = actuate(j.roll, turn && input.airRoll ? -input.steer : rollImpulse * car.flipAxis.z)
+  j.roll = actuate(
+    j.roll,
+    turn ? -(input.roll || (input.airRoll ? input.steer : 0)) : rollImpulse * car.flipAxis.z,
+  )
   j.yaw = actuate(j.yaw, turn && !input.airRoll ? -input.steer : 0)
   const target = input.boost || launch || airborne ? 1 : MathUtils.smoothstep(speed, 14, 30)
   j.wing = actuate(j.wing, target, target > j.wing ? 10 : 4.5)

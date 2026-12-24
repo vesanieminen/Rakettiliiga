@@ -282,6 +282,8 @@ export function createVehicle(index: number) {
     model.traverse((part) => {
       if (/^(Front|Middle|Rear)[LR](?:Far)?$/.test(part.name)) hubs.push(part)
       if (!(part instanceof THREE.Mesh)) return
+      part.castShadow = true
+      part.receiveShadow = true
       if (part.material.name === 'body') panels.push(part)
       else part.material = materials[part.material.name]
     })
@@ -354,4 +356,17 @@ export function createVehicle(index: number) {
       smoke.update(dt, speed, active.rear, skid)
     },
   }
+}
+
+// Shared materials include the team-striped variants, so a change of
+// quality also applies to parked cars and to players joining later.
+export function setVehicleDetail(high: boolean) {
+  for (const palette of [paint, ...stripes])
+    for (const [i, mat] of palette.entries()) {
+      mat.clearcoat = high ? 1 : 0.85
+      mat.clearcoatRoughness = high ? 0.085 : 0.21
+      mat.roughness = high ? (i === 0 ? 0.25 : 0.22) : i === 0 ? 0.32 : FINISHES[i].roughness
+    }
+  glass.metalness = high ? 0.72 : 0.47
+  glass.roughness = high ? 0.065 : 0.12
 }

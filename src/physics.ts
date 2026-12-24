@@ -15,6 +15,7 @@ export type Input = {
   boost: boolean
   slide: boolean
   airRoll?: boolean
+  roll?: number
 }
 
 export type Car = {
@@ -264,8 +265,12 @@ function fly(car: Car, input: Input, dt: number, launch: boolean) {
     const target = new Vector3(
       pitchRate * input.pitch,
       input.airRoll ? 0 : -2.7 * input.steer,
-      input.airRoll ? -4.5 * input.steer : 0,
+      -4.5 * (input.roll || (input.airRoll ? input.steer : 0)),
     )
+    // Disengaging the trigger must stop the previous axis immediately.
+    // Otherwise an interrupted roll keeps banking under an ordinary turn.
+    if (input.airRoll) car.angular.y = 0
+    else if (!input.roll) car.angular.z = 0
     car.angular.lerp(target, 1 - Math.exp(-22 * dt))
     // Steer around world up even if the nose is raised or the car is banked.
     // Pitch and roll instead use the chassis axes, so a roll keeps the aim.
