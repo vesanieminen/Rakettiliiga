@@ -21,7 +21,10 @@ const css = read(sheet[1]).replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/g, (original
   const url = new URL(path, new URL(sheet[1], dist))
   return `url("${dataUri(url, 'font/' + font[1])}")`
 })
+const sound = readdirSync(new URL('assets/', dist)).find((name) => name.endsWith('.mp3'))
+if (!sound) throw Error('Game sound bank missing')
 const assets = JSON.stringify({
+  sound: dataUri('assets/' + sound, 'audio/mpeg'),
   vehicles: Object.fromEntries(
     readdirSync(new URL('models/', dist))
       .filter((name) => name.endsWith('.glb'))

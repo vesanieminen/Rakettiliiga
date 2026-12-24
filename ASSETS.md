@@ -68,6 +68,10 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ~~~
 
+## Game audio
+
+OpenAI Sound generated the original effects, crowd ambience and instrumental goal fanfare for Rakettiliiga. The vehicle sounds are designed interpretations of electric drivetrains. No Tesla field recordings were used. The game combines edited, equalised and looped samples from `src/court.mp3` at runtime. The clip timings are in `src/samples.ts`.
+
 ## App icon
 
 The white crossover and football illustration in `docs/icon.png` was generated for Rakettiliiga with OpenAI image generation. The app uses separate crops for the browser, Apple Home Screen and maskable Android icons.

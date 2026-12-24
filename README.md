@@ -1,4 +1,4 @@
-# Rakettiliiga · v0.10.1
+# Rakettiliiga · v0.11.0
 
 [Play in your browser](https://vesanieminen.github.io/Rakettiliiga/) · [Offline HTML](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html) · [Controls](#controls) · [Game plan](docs/GAME_PLAN.md) · [Physics comparison](docs/GAME_PLAN.md#7-how-the-prototype-compares-with-rocket-league) · [Credits and licences](ASSETS.md)
 
@@ -86,7 +86,11 @@ Try **Fireworks**, **Aurora**, **Supernova** or **Confetti**. A short brass and 
 
 ## Sound
 
-The electric motor changes pitch with road speed and gets louder under load. Braking brings out the higher notes of regenerative braking. Tyre noise fades when you leave the ground, while wind follows your speed through the air.
+Each of the nine cars has its own mix. The Semi has a low motor note and heavy rolling noise. The Roadsters have a higher whine and less wind at speed.
+
+Listen for the motor winding up under acceleration, the softer hum at cruising speed and the higher note of regenerative braking. Tyres scrub as the car slides. In the air the tyres go quiet and the wind builds with speed.
+
+A soft touch, hard shot, bounce and strike against a goalpost each have a different sound. You can hear which side the hit came from and how close it was. Matches have a stadium crowd, while Free play keeps the arena quiet. Each Garage goal effect has its own sound. Skipping a replay fades the celebration.
 
 Open the speaker on the home screen or **Pause → Sound settings**. Choose **Off**, **Low** (default), **Medium** or **High** for turbo boost. Each boost starts with a short pressure burst and vents as you let go. Try **Air** for a brighter rush, **Electric** for a turbine that builds with speed (default) or **Pulse** for a deeper, fluttering exhaust. Use **Preview boost** to hear the current choice. The browser remembers both settings. The **Game audio** switch mutes everything.
 
@@ -163,7 +167,7 @@ On Linux you can also set `CHROMIUM_BIN` to an installed Chromium executable. Th
 1. `npm test` exercises the 120 Hz physics and session code.
 2. `npm run build` type-checks and generates the static site in `dist/` and the standalone file `dist/Rakettiliiga.html`.
 3. `npm run playtest` serves the build under `/Rakettiliiga/`. Playwright checks gameplay, split screens, virtual gamepads, keyboard input, touch gestures and controller handoff in Chromium. It also checks fullscreen, installation eligibility, offline driving with audio after an interruption and automatic updates before and during a match.
-4. Review the screenshots and audio in `test-results/` and repeat the [controller drills](docs/GAME_PLAN.md#4-playtest-v0101) on hardware to check input response, sound and four-player performance.
+4. Review the screenshots and audio in `test-results/` and repeat the [controller drills](docs/GAME_PLAN.md#4-playtest-v0110) on hardware to check input response, sound and four-player performance.
 
 The production build generates a versioned service worker from the game files in `dist/`. Use `npm run preview` on localhost or serve the build over HTTPS to test installation. To regenerate the app icons from [the master artwork](docs/icon.png), run `sh scripts/icons.sh` with ImageMagick installed.
 

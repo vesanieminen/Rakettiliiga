@@ -15,7 +15,7 @@ const paths = [
   'index.html',
   'manifest.webmanifest',
   'notices.txt',
-  ...files('assets/', /\.(js|css|woff2?)$/),
+  ...files('assets/', /\.(js|css|woff2?|mp3)$/),
   ...files('models/', /\.glb$/),
   ...files('icons/', /\.png$/),
 ].sort()

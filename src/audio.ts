@@ -1,12 +1,38 @@
-import { stadiumCue } from './stadiumAudio'
+import { celebration, fieldMix } from './stadiumAudio'
+import { Samples, decodeSamples } from './samples'
+import { soundUrl } from './assets'
+import { modelFor } from './garage'
+import { VEHICLES } from './vehicle'
 import { Vector3 } from 'three'
-import { skidLevel } from './physics'
+import { skidLevel, type Listener } from './physics'
 import type { Session } from './session'
-import { boostGains, driveVoice, makeAir } from './driveAudio'
-let ctx: AudioContext | undefined,
-  master: GainNode,
-  air: AudioBufferSourceNode,
-  boostVolume: ConstantSourceNode
+import { boostGains, driveVoice } from './driveAudio'
+let ctx: AudioContext | undefined, master: GainNode, boostVolume: ConstantSourceNode
+let clips: AudioBuffer | undefined, bank: Samples | undefined
+let field: ReturnType<typeof fieldMix> | undefined
+let stopGoal: ReturnType<typeof celebration> | undefined
+let stopBurst: ReturnType<typeof celebration> | undefined
+let loading: Promise<void> | undefined
+export function prepareAudio() {
+  if (!loading && typeof OfflineAudioContext !== 'undefined') {
+    loading = decodeSamples(soundUrl)
+      .then((buffer) => {
+        clips = buffer
+        if (ctx) bind(ctx)
+      })
+      .catch((error) => {
+        // A broken download must not lock the player out of the game.
+        console.warn('Game audio unavailable', error)
+        loading = undefined
+      })
+  }
+  return loading
+}
+function bind(context: AudioContext) {
+  if (!clips) return
+  bank = new Samples(context, clips)
+  field = fieldMix(bank, master)
+}
 const voices: ReturnType<typeof driveVoice>[] = []
 const nose = new Vector3()
 export const boostLevels = ['Off', 'Low', 'Medium', 'High'] as const
@@ -69,8 +95,7 @@ export function unlock() {
       return
     }
     voices.length = 0
-    stopMusic = undefined
-    air = makeAir(ctx)
+    stopGoal = stopBurst = undefined
     boostVolume = ctx.createConstantSource()
     boostVolume.offset.value = boostGains[boostLevel()]
     boostVolume.start()
@@ -82,6 +107,8 @@ export function unlock() {
     limiter.attack.value = 0.003
     limiter.release.value = 0.13
     master.connect(limiter).connect(ctx.destination)
+    if (clips) bind(ctx)
+    else void prepareAudio()
   }
   // WebKit can also report "interrupted" after a phone call or app switch.
   if (ctx.state !== 'running') void ctx.resume().catch(() => {})
@@ -106,23 +133,22 @@ export function toggle() {
   if (enabled) unlock()
   if (ctx) master.gain.setTargetAtTime(enabled ? 1 : 0, ctx.currentTime, 0.01)
 }
-export function tone(hz: number, end: number, secs: number, gain = 0.14) {
-  if (!ctx || ctx.state !== 'running' || !enabled) return
-  const t = ctx.currentTime,
-    osc = ctx.createOscillator(),
-    amp = ctx.createGain()
-  osc.frequency.setValueAtTime(hz, t)
-  osc.frequency.exponentialRampToValueAtTime(end, t + secs)
-  amp.gain.setValueAtTime(0, t)
-  amp.gain.linearRampToValueAtTime(gain, t + 0.007)
-  amp.gain.exponentialRampToValueAtTime(0.0001, t + secs)
-  osc.connect(amp).connect(master)
-  osc.start(t)
-  osc.stop(t + secs + 0.03)
+const levels = { move: 0.105, press: 0.185, join: 0.36, magnetOn: 0.21, magnetOff: 0.2, refill: 0.39 }
+export function cue(name: keyof typeof levels) {
+  if (!bank || !enabled || document.hidden) return
+  bank.play(name, master, levels[name])
+}
+
+// Physics calls this synchronously before resetting the ball or wreck.
+export function listener(game: Session): Listener {
+  return (kind, position, speed) => {
+    if (enabled && ctx?.state === 'running') field?.contact(game, kind, position, speed)
+  }
 }
 export function engine(game?: Session) {
   // Stop existing voices on pause even if the device has interrupted audio.
-  if (!ctx || ctx.state === 'closed' || (game && ctx.state !== 'running')) return
+  if (!bank || !ctx || ctx.state === 'closed' || (game && ctx.state !== 'running')) return
+  field?.ambience(enabled ? game : undefined)
   // Only the local cars feed the cockpit audio. AI boost must not sound like your own.
   const watch = game?.spectating
   const audible = watch
@@ -146,13 +172,14 @@ export function engine(game?: Session) {
       continue
     }
     const p = drivers[slot]
-    voices[id] ??= driveVoice(ctx, air, master, boostVolume, boostSound, id)
+    voices[id] ??= driveVoice(bank, master, boostVolume, boostSound, id)
     // Both triggers can either accelerate or brake depending on travel direction.
     const longitudinal = p.car.vel.dot(nose.set(0, 0, -1).applyQuaternion(p.car.q))
     const boost = p.controls.boost && p.charge > 0
     const pedal = boost ? 1 : p.controls.throttle - p.controls.brake
     voices[id](
       {
+        model: VEHICLES[modelFor(p.car.id, p.bot, game?.mode === 'teams')].file,
         speed: p.car.vel.length(),
         power: Math.abs(pedal),
         braking: longitudinal * pedal < 0 ? Math.abs(pedal) : 0,
@@ -166,62 +193,30 @@ export function engine(game?: Session) {
   }
 }
 
-// A short pressure wave, a filtered tail and a different pitched accent per burst.
-export function explosion(effect: number, level = 1) {
-  if (!ctx || ctx.state !== 'running' || !enabled) return
-  const t = ctx.currentTime,
-    filter = ctx.createBiquadFilter(),
-    amp = ctx.createGain()
-  filter.type = 'lowpass'
-  filter.frequency.setValueAtTime(11500, t)
-  filter.frequency.exponentialRampToValueAtTime(180, t + 0.74)
-  amp.gain.setValueAtTime(0, t)
-  amp.gain.linearRampToValueAtTime(0.55 * level, t + 0.012)
-  amp.gain.exponentialRampToValueAtTime(0.0001, t + 1.12)
-  air.connect(filter).connect(amp).connect(master)
-  const sub = ctx.createOscillator(),
-    envelope = ctx.createGain()
-  sub.frequency.setValueAtTime(155, t)
-  sub.frequency.exponentialRampToValueAtTime(32, t + 0.34)
-  envelope.gain.setValueAtTime(0, t)
-  envelope.gain.linearRampToValueAtTime(0.39 * level, t + 0.014)
-  envelope.gain.exponentialRampToValueAtTime(0.0001, t + 1)
-  sub.connect(envelope).connect(master)
-  sub.onended = () => air.disconnect(filter)
-  sub.start(t)
-  sub.stop(t + 1.13)
-  const notes = [
-    [740, 1480],
-    [554, 830],
-    [277, 138],
-    [988, 1976],
-  ][effect]
-  tone(notes[0], notes[1], 0.63, 0.12 * level)
-  tone(notes[0] * 1.5, notes[1] * 1.5, 0.86, 0.075 * level)
+export function explosion(effect: number, level = 1, goal = false) {
+  if (!bank || !enabled || bank.ctx.state !== 'running') return
+  stopBurst?.()
+  if (goal) {
+    stopGoal?.()
+    stopGoal = celebration(bank, master, effect, level, true)
+    stopBurst = undefined
+  } else stopBurst = celebration(bank, master, effect, level, false)
+}
+export function endMusic() {
+  stopGoal?.()
+  stopBurst?.()
+  stopGoal = stopBurst = undefined
 }
 
 // Use the same jet voice in the Garage as on the field. The short lift and
 // lateral vent test leads into a stronger forward burst.
 export function previewGas(lift: number, rear: number, yaw: number) {
-  if (!ctx || ctx.state !== 'running' || !enabled) return
+  if (!ctx || !bank || ctx.state !== 'running' || !enabled) return
   const level = 0.45 * lift + 0.72 * rear + 0.18 * Math.abs(yaw)
   if (level < 0.02) {
-    voices[0]?.()
+    voices[0]?.({ speed: 0, boost: false, power: 0, attached: false, braking: 0 }, 0, 0.72)
     return
   }
-  voices[0] ??= driveVoice(ctx, air, master, boostVolume, boostSound)
+  voices[0] ??= driveVoice(bank, master, boostVolume, boostSound)
   voices[0]({ speed: 0, boost: true, power: 0, attached: false, braking: 0 }, 0.4 * yaw, level)
-}
-
-let stopMusic: (() => void) | undefined
-export function endMusic() {
-  stopMusic?.()
-  stopMusic = undefined
-}
-export function stadium(cue: 'goal' | 'demolition') {
-  if (!ctx || ctx.state !== 'running' || !enabled) return
-  if (cue === 'goal') {
-    endMusic()
-    stopMusic = stadiumCue(ctx, air, master, cue)
-  } else stadiumCue(ctx, air, master, cue)
 }

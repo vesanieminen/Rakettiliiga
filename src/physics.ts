@@ -1,6 +1,11 @@
 import { Quaternion, Vector3 } from 'three'
 import { bar, goalSurface, halfWidth, height, line, post, radius } from './goal'
 
+// Only the live simulation supplies a listener. AI predictions and
+// practice probes can run the exact same physics without audible events.
+export type Contact = 'strike' | 'rebound' | 'frame' | 'cars' | 'landing' | 'blast' | 'lift' | 'flip'
+export type Listener = (kind: Contact, position: Vector3, speed: number) => void
+
 export type Input = {
   throttle: number
   brake: number
@@ -282,7 +287,7 @@ function supportAlong(n: Vector3) {
   return 0.24 + 0.72 * Math.abs(n.x) + 0.59 * Math.abs(n.y) + 2.15 * Math.abs(n.z)
 }
 
-function constrainCar(car: Car, dt: number) {
+function constrainCar(car: Car, dt: number, contact?: Listener) {
   const { normal, distance } = surface(car.pos)
   if (car.grounded) return attach(car, normal, distance)
   // Rounded box support in the direction of the contact. Land wheels-first.
@@ -292,6 +297,7 @@ function constrainCar(car: Car, dt: number) {
   // Below the grip threshold, resolve penetration without catching the
   // car on the wall as it falls. A landing on the floor always has grip.
   const approach = car.vel.dot(normal)
+  if (approach < -3) contact?.('landing', car.pos, -approach)
   if (!supported(car, normal) || (normal.y < 0.2 && approach > 0.01)) {
     car.pos.addScaledVector(normal, supportAlong(local) - distance)
     if (approach < 0) car.vel.addScaledVector(normal, -1.08 * approach)
@@ -311,14 +317,17 @@ function constrainCar(car: Car, dt: number) {
   car.pos.addScaledVector(normal, supportAlong(local) - distance)
 }
 
-function moveCar(car: Car, input: Input, dt: number) {
+function moveCar(car: Car, input: Input, dt: number, contact?: Listener) {
   const launch = input.jump && canJump(car)
   car.jumpHeld = input.jump
-  if (launch) jump(car, input)
+  if (launch) {
+    contact?.(car.grounded ? 'lift' : 'flip', car.pos, car.vel.length())
+    jump(car, input)
+  }
   if (car.grounded) drive(car, input, dt)
   else fly(car, input, dt, launch)
   car.pos.addScaledVector(car.vel, dt)
-  constrainCar(car, dt)
+  constrainCar(car, dt, contact)
 }
 
 // Only substantial lateral movement should create tyre scrub and smoke.
@@ -344,7 +353,7 @@ function demolish(target: Car, attacker: Car) {
 }
 
 // Two longitudinal capsules give a stable contact even during side impacts.
-function carContact(a: Car, b: Car, dt: number) {
+function carContact(a: Car, b: Car, dt: number, contact?: Listener) {
   if (a.respawn || b.respawn) return
   const offset = b.pos.clone().sub(a.pos)
   if (offset.lengthSq() > 25) return
@@ -370,6 +379,7 @@ function carContact(a: Car, b: Car, dt: number) {
     const frontB = v.dot(n) < -0.72
     if ((frontA && atRammingSpeed(a, u)) || (frontB && atRammingSpeed(b, v))) {
       const difference = a.vel.length() - b.vel.length()
+      contact?.('blast', difference >= 0 ? b.pos : a.pos, closing)
       if (difference >= -1e-6) demolish(b, a)
       if (difference <= 1e-6) demolish(a, b)
       return
@@ -377,6 +387,7 @@ function carContact(a: Car, b: Car, dt: number) {
   }
   a.pos.addScaledVector(n, -(1.92 - distance) / 2)
   b.pos.addScaledVector(n, (1.92 - distance) / 2)
+  if (closing > 3) contact?.('cars', a.pos, closing)
   const impulse = Math.max(0, closing) * 0.72
   a.vel.addScaledVector(n, -impulse).clampLength(0, maxSpeed)
   b.vel.addScaledVector(n, impulse).clampLength(0, maxSpeed)
@@ -388,7 +399,13 @@ function carContact(a: Car, b: Car, dt: number) {
 // A rounded local box rotates with the chassis, including during somersaults.
 const carHalf = new Vector3(0.74, 0.57, 2.17)
 const carMin = carHalf.clone().negate()
-function hitBall(car: Car, ball: Ball, contactPosition: Vector3, contactVelocity: Vector3) {
+function hitBall(
+  car: Car,
+  ball: Ball,
+  contactPosition: Vector3,
+  contactVelocity: Vector3,
+  contact?: Listener,
+) {
   const relative = contactPosition.clone().sub(car.pos)
   if (relative.lengthSq() > 25) return
   const local = relative.applyQuaternion(car.q.clone().invert())
@@ -404,6 +421,7 @@ function hitBall(car: Car, ball: Ball, contactPosition: Vector3, contactVelocity
   // mid-rotation and leave the driver stuck on the nose or roof.
   const closing = car.vel.dot(n) - contactVelocity.dot(n)
   if (closing <= 0) return
+  if (closing > 1.3) contact?.('strike', car.pos, closing)
   ball.lastTouch = car.id
   const impulse = closing * 1.64
   ball.vel.addScaledVector(n, impulse)
@@ -412,11 +430,19 @@ function hitBall(car: Car, ball: Ball, contactPosition: Vector3, contactVelocity
   ball.spin.addScaledVector(n.cross(car.vel), -0.12)
 }
 
-function bounce(ball: Ball, normal: Vector3, distance: number, dt: number) {
+function bounce(ball: Ball, normal: Vector3, distance: number, dt: number, contact?: Listener) {
   if (distance >= ballRadius) return
   ball.pos.addScaledVector(normal, ballRadius - distance)
   const approach = ball.vel.dot(normal)
   if (approach >= 0) return
+  if (approach < -2.5 && contact) {
+    const { x, y, z } = ball.pos
+    const nearLine = Math.abs(Math.abs(z) - line) < ballRadius + 0.35
+    const upright = Math.abs(Math.abs(x) - post) < ballRadius + 0.35 && y < bar + ballRadius
+    const crossbar = Math.abs(y - bar) < ballRadius + 0.35 && Math.abs(x) < post + ballRadius
+    const metal = nearLine && (upright || crossbar) && normal.y < 0.95
+    contact(metal ? 'frame' : 'rebound', ball.pos, -approach)
+  }
   const resting = approach > -1
   ball.vel.addScaledVector(normal, -approach * (resting ? 1 : 1.67))
   if (resting) {
@@ -427,7 +453,7 @@ function bounce(ball: Ball, normal: Vector3, distance: number, dt: number) {
   ball.spin.lerp(rolling, resting ? 1 - Math.exp(-8 * dt) : 0.38)
 }
 
-function moveBall(cars: Car[], ball: Ball, dt: number): number {
+function moveBall(cars: Car[], ball: Ball, dt: number, contact?: Listener): number {
   const lastZ = ball.pos.z
   ball.vel.y -= gravity * dt
   ball.vel.multiplyScalar(Math.exp(-0.045 * dt)).clampLength(0, 60)
@@ -436,12 +462,12 @@ function moveBall(cars: Car[], ball: Ball, dt: number): number {
   // driver would hit a ball already displaced and accelerated by the first.
   const contactPosition = ball.pos.clone(),
     contactVelocity = ball.vel.clone()
-  for (const car of cars) if (!car.respawn) hitBall(car, ball, contactPosition, contactVelocity)
+  for (const car of cars) if (!car.respawn) hitBall(car, ball, contactPosition, contactVelocity, contact)
   ball.vel.clampLength(0, 60)
   ball.spin.clampLength(0, 12)
   const p = ball.pos
   const { normal, distance } = surface(p)
-  bounce(ball, normal, distance, dt)
+  bounce(ball, normal, distance, dt, contact)
   const angularSpeed = ball.spin.length()
   if (angularSpeed > 1e-6) {
     const turn = new Quaternion().setFromAxisAngle(
@@ -467,12 +493,13 @@ function moveBall(cars: Car[], ball: Ball, dt: number): number {
 
 // Called with a fixed 1/120 s tick. At the speed limits even a head-on
 // car/ball pair closes by at most 0.8 m per tick, well below a ball radius.
-export function step(cars: Car[], ball: Ball, inputs: Input[], dt: number): number {
-  for (let i = 0; i < cars.length; i++) if (!cars[i].respawn) moveCar(cars[i], inputs[i] ?? idle, dt)
+export function step(cars: Car[], ball: Ball, inputs: Input[], dt: number, contact?: Listener): number {
+  for (let i = 0; i < cars.length; i++)
+    if (!cars[i].respawn) moveCar(cars[i], inputs[i] ?? idle, dt, contact)
   for (let i = 0; i < cars.length; i++) {
-    for (let j = i + 1; j < cars.length; j++) carContact(cars[i], cars[j], dt)
+    for (let j = i + 1; j < cars.length; j++) carContact(cars[i], cars[j], dt, contact)
   }
-  const goal = moveBall(cars, ball, dt)
+  const goal = moveBall(cars, ball, dt, contact)
   // Include any loss of momentum from car and ball contacts in this tick.
   for (const car of cars) if (car.grounded) releaseIfUnsupported(car)
   return goal

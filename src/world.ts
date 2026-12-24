@@ -7,7 +7,7 @@ import { Celebration } from './celebration'
 import { PADS } from './fuel'
 import { Pads } from './pads'
 import type { Highlight } from './replay'
-import { paintIds, modelIds, type Garage } from './garage'
+import { paintIds, modelIds, modelFor, type Garage } from './garage'
 import { surface, skidLevel } from './physics'
 import { bar, clipCamera, halfWidth, height, line, post } from './goal'
 import { MAX_CARS, type Driver, type Session } from './session'
@@ -250,7 +250,6 @@ export class Sideline {
   }
 }
 
-const botModels = [2, 4, 0, 5, 1, 3, 6, 8]
 const botColours = [1, 6, 0, 2, 3, 4, 5, 0]
 
 export class World {
@@ -444,7 +443,7 @@ export class World {
       }
       const bot = snapshot?.bot ?? p?.bot
       const slot = game?.mode === 'teams' ? i : i - 2
-      view.setModel(garage ? garage.model : bot ? botModels[slot] : modelIds[i])
+      view.setModel(garage ? garage.model : modelFor(i, !!bot, game?.mode === 'teams'))
       view.setFinish(garage ? garage.finish : bot ? botColours[slot] : paintIds[i], team, body?.grounded)
       if (body && (snapshot?.magnet ?? p?.magnet) && (frame || !game?.countdown) && this.ball.visible)
         this.magnets.draw(ball.position, body.pos, highlight?.age ?? this.elapsed)

@@ -31,6 +31,13 @@ export const paintIds = paint.values,
   modelIds = model.values,
   effectIds = effect.values
 
+const botModels = [2, 4, 0, 5, 1, 3, 6, 8]
+// Spectator audio and every viewport must follow the same car, even when
+// a bot gives its seat to a player halfway through a match.
+export function modelFor(id: number, bot: boolean, teamMatch: boolean) {
+  return bot ? botModels[teamMatch ? id : id - 2] : modelIds[id]
+}
+
 function arrow(action: string, label: string, forward = false) {
   return `<button data-do="${action}" aria-label="${label}"><svg viewBox="0 0 24 24"><path d="${forward ? 'M9 5l7 7-7 7' : 'M15 5l-7 7 7 7'}"/></svg></button>`
 }

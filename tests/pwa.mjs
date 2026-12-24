@@ -77,10 +77,12 @@ try {
     [old, other],
   )
   await page.goto(base + '?playtest')
-  await page.waitForFunction(
-    async () => (await navigator.serviceWorker.getRegistration())?.active?.state === 'activated',
-    null,
-    { polling: 150 },
+  // The registration can become active before the browser delivers
+  // controllerchange to this document. Wait for the page to be controlled.
+  await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated')
+  assert.equal(
+    await page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.active?.state),
+    'activated',
   )
   assert.equal(await page.evaluate(() => navigator.serviceWorker.controller?.scriptURL), base + 'sw.js')
   const manifest = await cdp.send('Page.getAppManifest')
@@ -138,7 +140,9 @@ try {
   await cdp.send('Network.setCacheDisabled', { cacheDisabled: true })
   await context.setOffline(true)
   const models = readdirSync('dist/models').filter((name) => name.endsWith('.glb'))
-  const missing = new Set(models.map((name) => base + 'models/' + name))
+  const sounds = files.filter((path) => path.endsWith('.mp3'))
+  assert.equal(sounds.length, 1)
+  const missing = new Set([...sounds, ...models.map((name) => base + 'models/' + name)])
   page.on('response', (res) => {
     if (res.ok() && res.fromServiceWorker()) missing.delete(res.url())
   })

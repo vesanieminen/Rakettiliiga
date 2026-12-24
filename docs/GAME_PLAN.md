@@ -1,10 +1,10 @@
 # Rakettiliiga | Game plan
 
-**v0.10.1 · Desktop and mobile browsers · One to four local players · Noncommercial**
+**v0.11.0 · Desktop and mobile browsers · One to four local players · Noncommercial**
 
 Choose one of four Finnish arenas and customise your car in the Garage. Lob the ball, jump level, pitch the nose up and boost into a volley. Watch the finish in slow motion.
 
-[Play now](https://vesanieminen.github.io/Rakettiliiga/) · [Offline HTML](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html) · [Controls](#2-controls-and-garage) · [Arenas and physics](#3-arenas-and-the-simulation) · [Playtest](#4-playtest-v0101) · [Roadmap](#5-next-steps) · [Scale comparison](#7-how-the-prototype-compares-with-rocket-league)
+[Play now](https://vesanieminen.github.io/Rakettiliiga/) · [Offline HTML](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html) · [Controls](#2-controls-and-garage) · [Arenas and physics](#3-arenas-and-the-simulation) · [Playtest](#4-playtest-v0110) · [Roadmap](#5-next-steps) · [Scale comparison](#7-how-the-prototype-compares-with-rocket-league)
 
 ![An airborne white Model Y lining up a volley over a dark teal court at sunset](satama-concept.png)
 
@@ -54,7 +54,9 @@ In Free play, Lob sets up an aerial shot, Ball returns the ball to the centre, a
 
 ### Sound
 
-The motor pitch follows wheel speed through a single reduction gear. Acceleration brings out the traction motor, braking shifts the sound towards higher harmonics and steady cruising lets the tyres and wind come forward. Tyre noise drops out in flight. A shared stereo source feeds the jet exhaust, with a different starting point for each local player.
+The [drive profiles](../src/driveAudio.ts) give each model a different motor pitch and balance of motor, tyre and wind sounds. The motor pitch follows wheel speed through a single reduction gear. Acceleration brings out the traction motor, braking shifts the sound towards higher harmonics and steady cruising lets the tyres and wind come forward. Tyre noise drops out in flight. Each boost uses a separate opening, loop and release. Loops start at a different point for each local player.
+
+The physics simulation reports launch, landing and impact events. Closing speed changes the pitch and volume of a hit. Posts and crossbars ring, softer ball touches thud and fast shots have a sharper attack. One shared mix places contacts relative to the nearest local car or spectator view. The crowd sits behind the action during matches and drops out in Free play.
 
 Open the speaker on the main menu or choose **Sound settings** from pause. Move up or down between rows and left or right to try each option. The boost choices apply immediately to all drivers and the Garage. The browser remembers your preferences when storage is available.
 
@@ -126,7 +128,7 @@ Open **Arenas** from the main menu or pause screen. Preview the courts with the 
 
 All four courts use the same physics, including tyre grip on ice. Mint and coral lights mark the goals. A curved seam shows the ball’s spin, and a ring on the floor marks the spot below it.
 
-| Element | v0.10.1 | Gameplay |
+| Element | v0.11.0 | Gameplay |
 | --- | --- | --- |
 | Court | 192 × 144 m, 36 m ceiling | The floor, four walls and ceiling flow into one continuous driving surface through 7.5 m bends. |
 | Goals | 32 m wide, 11 m high, 12 m deep | Cars and the ball can enter either goal. The curved net connects the floor, sides, back and inside roof. |
@@ -157,7 +159,7 @@ Momentum carries the car through an upper bend. On the flat ceiling, staying att
 
 A single level jump rises 2.52 m and lasts 1.06 s. A neutral second press about 0.27 s after launch raises the peak to 7.60 m without boost. On the ground at 28 m/s, releasing the throttle stops the car in 1.28 s over 17.70 m. Full braking takes 0.44 s and 6.01 m.
 
-## 4. Playtest v0.10.1
+## 4. Playtest v0.11.0
 
 ### Quick browser loop
 
@@ -208,7 +210,7 @@ Compare positioning and scoring rates across all three bot difficulties. Online 
 
 ## 6. Build and credits
 
-The [project](https://github.com/vesanieminen/Rakettiliiga) uses TypeScript, Three.js, the Gamepad API and WebGL 2. A single renderer draws each view into a separate rectangle and adjusts resolution as frame times change. Web Audio synthesizes the motor, boost thrusters, tyre scrub, impacts and goal music.
+The [project](https://github.com/vesanieminen/Rakettiliiga) uses TypeScript, Three.js, the Gamepad API and WebGL 2. A single renderer draws each view into a separate rectangle and adjusts resolution as frame times change. Web Audio decodes [38 sounds](../src/samples.ts) once and mixes them as you play. The game caches the compressed audio with the rest of the build for offline play.
 
 `npm run build` creates the site in `dist/` and a standalone `dist/Rakettiliiga.html`. The site includes a manifest and a service worker scoped to the game. The [worker](../src/sw.js) verifies and saves a complete build before activating. Each open game compares its release with the active worker and [reloads at the main menu](../src/updates.ts). The visible version comes from the running game bundle. The [update test](../tests/update.mjs) simulates a failed release, a foreground update, an update during play and an offline relaunch. The single HTML file embeds its assets and runs independently. GitHub Actions publishes both. Share the [game link](https://vesanieminen.github.io/Rakettiliiga/) for a preview of the [main menu](../public/social/main-menu.png). For offline play, right-click [Rakettiliiga.html](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html), choose **Save link as** and open the saved file in a WebGL 2 browser.
 

@@ -1,5 +1,5 @@
 import { line } from './goal'
-import { RESPAWN_TIME, spawnBall, spawnCar, step, type Car, type Input } from './physics'
+import { RESPAWN_TIME, spawnBall, spawnCar, step, type Car, type Input, type Listener } from './physics'
 import { Vector3 } from 'three'
 import { GoalRecorder, type GoalClip } from './replay'
 import { advanceJets, idleJets, type JetState } from './thrust'
@@ -285,7 +285,7 @@ export class Session {
     }
     if (pull) this.ball.vel.addScaledVector(pull.clampLength(0, 32), dt)
   }
-  tick(dt: number) {
+  tick(dt: number, contact?: Listener) {
     if (this.ended) return
     this.remaining = Math.max(0, this.remaining - dt)
     if (this.countdown > 0) {
@@ -323,6 +323,7 @@ export class Session {
       this.ball,
       inputs,
       dt,
+      contact,
     )
     for (const p of this.drivers) if (p.car.respawn === RESPAWN_TIME) this.demolitions++
     if (this.mode !== 'practice') this.pickups += this.fuel.update(this.drivers, dt)

@@ -26,9 +26,10 @@ import { Session, HZ, PAINT, TEAM, neutral, modeNames, defaults, type TeamSize, 
 import { difficulties } from './bots'
 import { EFFECTS } from './celebration'
 import { splitRects } from './positions'
-import { atRammingSpeed, canJump, skidLevel } from './physics'
+import { atRammingSpeed, skidLevel } from './physics'
 import {
-  stadium,
+  prepareAudio,
+  listener,
   endMusic,
   previewGas,
   engine,
@@ -40,7 +41,7 @@ import {
   boostSound,
   setBoostSound,
   toggle,
-  tone,
+  cue,
   unlock,
   audioLocked,
   restoreAudio,
@@ -61,6 +62,7 @@ function preferredDevice() {
   return pad ? 'pad' + pad.index : touchCapable() ? 'touch' : 'keys'
 }
 let audioPreview = 0
+let contact: ReturnType<typeof listener> | undefined
 const icons = {
   watch: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
   magnet: '<path d="M4 4h5v9a3 3 0 0 0 6 0V4h5v9a8 8 0 0 1-16 0ZM4 8h5m6 0h5"/>',
@@ -355,6 +357,7 @@ function setScreen(s: Screen) {
     applyUpdate()
     highlight = undefined
     game = undefined
+    contact = undefined
     owner = ''
     quality = 1
     hint = 0
@@ -492,6 +495,7 @@ function setScreen(s: Screen) {
 function start(mode: Mode, ids: string[]) {
   highlight = undefined
   game = new Session(mode, settings)
+  contact = listener(game)
   for (const id of ids) game.join(id)
   accumulator = 0
   hint = 6
@@ -516,7 +520,7 @@ function leave(id: string) {
 }
 function command(which: string, id = '') {
   unlock()
-  if (!document.hidden && screen !== 'audio') tone(500, 770, 0.12, 0.08)
+  if (!document.hidden && screen !== 'audio') cue('press')
   if (which === 'arenas') {
     returnTo = screen
     venues.preview = venues.active
@@ -542,8 +546,8 @@ function command(which: string, id = '') {
   if (which === 'skip' && highlight) return resumePlay()
   if (garage && /^(seat|paint|model|effect|preview|jets)/.test(which)) {
     garage.change(which)
-    if (garage.previewAge === 0) explosion(garage.effect, 0.6)
     setScreen('garage')
+    if (garage.previewAge === 0) explosion(garage.effect, 0.6)
   }
   if (which === 'apply' || which === 'cancel') {
     if (which === 'apply') garage?.apply()
@@ -685,7 +689,7 @@ function readDevices(dt: number) {
       const move = d.side || d.nav || d.model
       if (move) {
         venues.move(move)
-        tone(410, 560, 0.07, 0.045)
+        cue('move')
         setScreen('arenas')
       }
       continue
@@ -739,7 +743,7 @@ function readDevices(dt: number) {
           if (current) next = buttons.indexOf(current)
         }
         select(next)
-        tone(400, 495, 0.05, 0.04)
+        cue('move')
       }
       if (d.launch || (d.input.jump && d.id === 'keys')) {
         const button = buttons[focus]
@@ -786,7 +790,7 @@ function readDevices(dt: number) {
         if (joined) {
           hud()
           notice('P' + (joined.car.id + 1) + ' joined')
-          tone(330, 690, 0.18)
+          cue('join')
         } else notice(game.againstBots ? 'All teammate seats are taken' : 'Four players already connected')
       } else if (d.menu && d.id === 'keys') command('pause')
       continue
@@ -798,14 +802,10 @@ function readDevices(dt: number) {
     if (d.tracker) p.tracking = !p.tracking
     if (d.magnet && game.againstBots) {
       game.toggleMagnet(p)
-      tone(p.magnet ? 420 : 700, p.magnet ? 880 : 360, 0.13)
+      cue(p.magnet ? 'magnetOn' : 'magnetOff')
       notice(game.label(p.car.id, false) + ' · Magnet ' + (p.magnet ? 'on' : 'off'))
     }
     if (d.car || d.ball || d.lob) game.practiceAction(p, d.car ? 'car' : d.ball ? 'ball' : 'lob')
-    if (d.input.jump && canJump(p.car) && !game.countdown) {
-      if (p.car.grounded) tone(185, 550, 0.14)
-      else tone(330, 880, 0.17)
-    }
     d.input.jump ||= p.controls.jump
     p.controls = d.input
     p.orbitX = d.x
@@ -934,8 +934,7 @@ function update(dt: number) {
   readDevices(dt)
   if (audioPreview > 0) {
     audioPreview = Math.max(0, audioPreview - dt)
-    if (audioPreview) previewGas(0, 1, 0)
-    else engine()
+    previewGas(0, audioPreview ? 1 : 0, 0)
   }
   if (garage) {
     garage.previewAge += dt
@@ -954,13 +953,11 @@ function update(dt: number) {
       return
     }
     const prevGoals = game.goals,
-      prevPickups = game.pickups,
-      prevDemolitions = game.demolitions,
-      prevHits = game.hits
+      prevPickups = game.pickups
     hint -= dt
     accumulator += dt
     while (accumulator + 1e-10 >= 1 / HZ) {
-      game.tick(1 / HZ)
+      game.tick(1 / HZ, contact)
       accumulator -= 1 / HZ
       if (game.goals !== prevGoals && game.goalClip) {
         const { scorer } = game.goalClip
@@ -969,16 +966,13 @@ function update(dt: number) {
           scorer?.bot ? scorer.id % EFFECTS.length : effectIds[scorer?.id ?? 0],
         )
         engine()
-        explosion(highlight.effect)
-        stadium('goal')
+        explosion(highlight.effect, 1, true)
         accumulator = 0
         hud()
         return
       }
     }
-    if (prevDemolitions !== game.demolitions) stadium('demolition')
-    if (prevPickups !== game.pickups) tone(660, 1550, 0.24, 0.15)
-    if (prevHits !== game.hits) tone(160, 44, 0.16, 0.22)
+    if (prevPickups !== game.pickups) cue('refill')
     if (game.ended) setScreen('result')
     else engine(game)
   }
@@ -1023,7 +1017,7 @@ function frame(time: number) {
 }
 async function boot() {
   world = new World(document.querySelector('canvas')!)
-  await Promise.all([world.load(), document.fonts.ready])
+  await Promise.all([world.load(), document.fonts.ready, prepareAudio()])
   setScreen('home')
   paint(0.016)
   loading.remove()
