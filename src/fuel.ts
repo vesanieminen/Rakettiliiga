@@ -6,23 +6,21 @@ import { halfWidth, line, radius as bankRadius } from './goal'
 const full = { amount: 1, radius: 2.4, cooldown: 8 }
 const small = { amount: 0.12, radius: 1.5, cooldown: 4 }
 const inset = bankRadius + full.radius + 0.1
-const wing = halfWidth - inset
-const end = line - inset
-// Stagger the routes from each end to midfield. Mirror the same six
-// positions into every quadrant so both teams have equal access.
-const lanes = [
-  [18, 22],
-  [44, 22],
-  [30, 44],
-  [54, 44],
-  [16, 68],
-  [42, 68],
-]
-export const PADS = [
-  ...[-end, 0, end].flatMap((z) => [-wing, wing].map((x) => ({ x, z, ...full }))),
-  ...[-28, 28].map((x) => ({ x, z: 0, ...small })),
-  ...lanes.flatMap(([dx, dz]) => [-dx, dx].flatMap((x) => [-dz, dz].map((z) => ({ x, z, ...small })))),
-]
+
+export function perimeterPads(width: number, length: number) {
+  const wing = width / 2 - inset
+  const end = length / 2 - inset
+  // Keep the original 86 m spacing where possible, with one to four small
+  // pickups between the two corners on each side wall.
+  const gaps = Math.max(2, Math.min(5, Math.round((2 * end) / 86)))
+  return Array.from({ length: gaps + 1 }, (_, i) => {
+    const z = ((2 * i - gaps) * end) / gaps
+    const pad = i === 0 || i === gaps ? full : small
+    return [-wing, wing].map((x) => ({ x, z, ...pad }))
+  }).flat()
+}
+
+export const PADS = perimeterPads(2 * halfWidth, 2 * line)
 
 export class Fuel {
   times = PADS.map(() => 0)

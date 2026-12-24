@@ -1,10 +1,10 @@
 # Rakettiliiga | Game plan
 
-**v0.13.1 · Desktop and mobile browsers · One to four local players · Noncommercial**
+**v0.13.2 · Desktop and mobile browsers · One to four local players · Noncommercial**
 
 Choose one of twelve arenas and customise your car in the Garage. Lob the ball, jump level, pitch the nose up and boost into a volley. Watch the finish in slow motion.
 
-[Play now](https://vesanieminen.github.io/Rakettiliiga/) · [Offline HTML](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html) · [Controls](#2-controls-and-garage) · [Arenas and physics](#3-arenas-and-the-simulation) · [Playtest](#4-playtest-v0131) · [Roadmap](#5-next-steps) · [Scale comparison](#7-how-the-prototype-compares-with-rocket-league)
+[Play now](https://vesanieminen.github.io/Rakettiliiga/) · [Offline HTML](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html) · [Controls](#2-controls-and-garage) · [Arenas and physics](#3-arenas-and-the-simulation) · [Playtest](#4-playtest-v0132) · [Roadmap](#5-next-steps) · [Scale comparison](#7-how-the-prototype-compares-with-rocket-league)
 
 ![An airborne white Model Y lining up a volley over a dark teal court at sunset](satama-concept.png)
 
@@ -150,7 +150,7 @@ Open **Arenas** from the main menu or pause screen. Preview the courts with the 
 
 All twelve courts use the same physics, including tyre grip on ice. Mint and coral lights mark the goals. The ball’s stitched panels and luminous badges show its spin, and a ring on the floor marks the spot below it.
 
-| Element | v0.13.1 | Gameplay |
+| Element | v0.13.2 | Gameplay |
 | --- | --- | --- |
 | Court | 192 × 144 m, 36 m ceiling | The floor, four walls and ceiling flow into one continuous driving surface through 7.5 m bends. |
 | Goals | 32 m wide, 11 m high, 12 m deep | Cars and the ball can enter either goal. The curved net connects the floor, sides, back and inside roof. |
@@ -161,7 +161,7 @@ The [Showroom preset](https://github.com/vesanieminen/showroom/blob/ce9c1e592cd9
 
 ### Boost pads
 
-Each arena has 32 [shared pads](../src/fuel.ts) during matches and warm-ups. The 26 blue bolts add 12 percentage points up to a full tank. Each has a 1.5 m radius and a four-second cooldown. The six gold bolts at **x = ±62 m** and **z = −86, 0 and +86 m** fill the tank. Each has a 2.4 m radius and an eight-second cooldown.
+All twelve courts share the same dimensions and six [perimeter pads](../src/fuel.ts). Four gold bolts in the corners (x = ±62 m, z = ±86 m) fill the tank. They have a 2.4 m radius and return after eight seconds. Two small blue bolts halfway along the side walls (x = ±62 m, z = 0) add 12 percentage points each, up to a full tank. They have a 1.5 m radius and return after four seconds. The layout scales to longer courts by spacing one to four small pads evenly along each side wall.
 
 A full tank gives three seconds of continuous boost. Drive over an active pad on the floor to collect it. A full car leaves the pad available. If two eligible cars arrive together, the closer one gets it. The lightning bolt disappears and the ring fills during the cooldown. Kickoff restores all pads and tanks. Free play always has unlimited boost.
 
@@ -181,7 +181,7 @@ Momentum carries the car through an upper bend. On the flat ceiling, staying att
 
 A level tap rises 3.56 m. Holding for the full burn raises the peak to 9.11 m. Two short neutral taps 0.27 s apart reach 10.72 m without boost. On the ground at 28 m/s, releasing the throttle stops the car in 1.28 s over 17.70 m. Full braking takes 0.44 s and 6.01 m.
 
-## 4. Playtest v0.13.1
+## 4. Playtest v0.13.2
 
 ### Quick browser loop
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { Fuel, PADS } from '../src/fuel.ts'
+import { Fuel, PADS, perimeterPads } from '../src/fuel.ts'
 import { HZ, Session } from '../src/session.ts'
 
 const dt = 1 / HZ
@@ -13,23 +13,36 @@ function players() {
   return { game, first, second }
 }
 
-test('full and small pads mirror across both axes and sit clear of the banks', () => {
-  const full = PADS.filter((p) => p.amount === 1)
-  assert.equal(full.length, 6)
-  assert.equal(full.filter((p) => p.z === 0).length, 2)
-  assert.equal(PADS.filter((p) => p.amount === 0.12).length, 26)
+test('only the original six perimeter positions have pads, with full charge only in the corners', () => {
+  assert.equal(PADS.length, 6)
   for (const x of [-62, 62])
-    for (const z of [-86, 86]) {
-      assert.ok(
-        full.some((p) => p.x === x && p.z === z),
-        'missing corner at ' + x + ', ' + z,
-      )
+    for (const z of [-86, 0, 86]) {
+      const pad = PADS.find((p) => p.x === x && p.z === z)
+      assert.ok(pad, 'missing pad at ' + x + ', ' + z)
+      assert.equal(pad.amount, z === 0 ? 0.12 : 1)
+      assert.ok(Math.abs(x) + pad.radius < 64.5 && Math.abs(z) + pad.radius < 88.5)
     }
-  assert.equal(new Set(PADS.map(({ x, z }) => [x, z].join(','))).size, PADS.length)
-  for (const { x, z, amount, radius } of PADS) {
-    assert.ok(PADS.some((p) => p.x === -x && p.z === z && p.amount === amount))
-    assert.ok(PADS.some((p) => p.x === x && p.z === -z && p.amount === amount))
-    assert.ok(Math.abs(x) + radius < 64.5 && Math.abs(z) + radius < 88.5)
+})
+
+test('longer fields scale from two to eight small pads in mirrored pairs along the side walls', () => {
+  for (const [length, count] of [
+    [120, 2],
+    [192, 2],
+    [280, 4],
+    [360, 6],
+    [450, 8],
+    [640, 8],
+  ]) {
+    const pads = perimeterPads(160, length)
+    assert.equal(pads.filter((p) => p.amount === 1).length, 4)
+    assert.equal(pads.filter((p) => p.amount === 0.12).length, count)
+    assert.equal(new Set(pads.map(({ x, z }) => [x, z].join(','))).size, pads.length)
+    for (const { x, z, amount } of pads) {
+      assert.equal(Math.abs(x), 70)
+      assert.equal(amount === 1, Math.abs(z) === length / 2 - 10)
+      assert.ok(pads.some((p) => p.x === -x && p.z === z && p.amount === amount))
+      assert.ok(pads.some((p) => p.x === x && p.z === -z && p.amount === amount))
+    }
   }
 })
 
@@ -101,7 +114,7 @@ test('only the nearest eligible driver claims a contested pickup, regardless of 
   for (const reverse of [false, true]) {
     const fuel = new Fuel()
     const { first, second } = players()
-    const { x, z } = PADS[2]
+    const { x, z } = PADS[0]
     first.car.pos.set(x - 1.8, 0.83, z)
     second.car.pos.set(x + 0.8, 0.83, z)
     first.charge = second.charge = 0.25
@@ -111,16 +124,16 @@ test('only the nearest eligible driver claims a contested pickup, regardless of 
   }
 })
 
-test('a fast drive through a pad refills once, and the next kickoff resets all pads', () => {
+test('a fast drive through a corner refills once, and the next kickoff resets all pads', () => {
   const { game, first } = players()
-  first.car.pos.set(PADS[3].x, 0.83, 6)
+  first.car.pos.set(PADS[1].x, 0.83, PADS[1].z + 6)
   first.car.vel.z = -36
   first.charge = 0.25
   first.controls.boost = true
   for (let tick = 0; tick < 40; tick++) game.tick(dt)
   assert.equal(game.pickups, 1)
   assert.ok(first.charge > 0.9 && first.charge < 1)
-  assert.ok(game.fuel.times[3] > 7)
+  assert.ok(game.fuel.times[1] > 7)
   game.restart()
   assert.ok(game.fuel.times.every((time) => time === 0))
 })

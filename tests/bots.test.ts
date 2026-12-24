@@ -140,22 +140,22 @@ function flankApproach() {
     bots: [bot],
   } = start()
   const fuel = new Fuel()
-  bot.car.pos.set(56, 0.83, -10)
+  bot.car.pos.set(59, 0.83, -10)
   bot.charge = 0.1
   game.ball.pos.set(45, 2.7, 43)
   return { game, bot, fuel }
 }
 
-test('a low-charge bot takes a short midfield detour, collects fuel and resumes its attack', () => {
+test('a low-charge bot takes a short detour for a small side pad and resumes its attack', () => {
   const { game, bot, fuel } = flankApproach()
-  for (let i = 0; i < HZ && bot.charge < 1; i++) {
+  for (let i = 0; i < HZ && !fuel.times[3]; i++) {
     updateBots(game.drivers, game.ball, dt, fuel)
     assert.equal(bot.controls.boost, false)
     step([bot.car], game.ball, [bot.controls], dt)
     fuel.update(game.drivers, dt)
   }
-  assert.equal(bot.charge, 1)
-  assert.equal(fuel.times[3], 8)
+  assert.equal(bot.charge, 0.22)
+  assert.equal(fuel.times[3], 4)
   updateBots(game.drivers, game.ball, dt, fuel)
   assert.ok(bot.controls.steer > 0)
 })

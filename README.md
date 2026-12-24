@@ -1,4 +1,4 @@
-# Rakettiliiga · v0.13.1
+# Rakettiliiga · v0.13.2
 
 [Play in your browser](https://vesanieminen.github.io/Rakettiliiga/) · [Offline HTML](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html) · [Controls](#controls) · [Game plan](docs/GAME_PLAN.md) · [Physics comparison](docs/GAME_PLAN.md#7-how-the-prototype-compares-with-rocket-league) · [Credits and licences](ASSETS.md)
 
@@ -48,7 +48,7 @@ In 2v2, the second bot follows the play in a passing lane. When both opponents h
 
 **Kickoffs** put both drivers 36 m from the ball in 1v1. In 2v2, each pair starts 36 m back, with one car 10.5 m left of centre and one 10.5 m right. In 3v3 a third car starts 52 m back in the centre. In 4v4 the two rear cars start 52 m back and 25 m either side of centre. Every car faces the ball.
 
-**Boost lasts three seconds** from a full tank. Top speed is 54 m/s (194 km/h) with boost and 28 m/s (101 km/h) without it. Light streaks move past the edges of the view as speed builds. Small blue bolts add **12%** of a tank and return after four seconds. Gold bolts in the four corners and on either side of midfield restore **100%** and return after eight seconds. Every kickoff restores all cars and pads.
+**Boost lasts three seconds** from a full tank. Top speed is 54 m/s (194 km/h) with boost and 28 m/s (101 km/h) without it. Light streaks move past the edges of the view as speed builds. Each corner has a gold bolt that fills the tank and returns after eight seconds. Halfway along each side wall, a small blue bolt adds **12%** of a tank and returns after four seconds. Every kickoff restores all cars and pads.
 
 **Demolitions** take a rival out of play for 2.5 seconds. Build up at least 33 m/s (about 119 km/h) going forward and hit them nose-first while closing fast. The faster car survives. At equal speeds both cars explode. Teammates are safe. In Free play, you can demolish any other driver.
 
@@ -193,7 +193,7 @@ On Linux you can also set `CHROMIUM_BIN` to an installed Chromium executable. Th
 1. `npm test` exercises the 120 Hz physics and session code.
 2. `npm run build` type-checks and generates the static site in `dist/` and the standalone file `dist/Rakettiliiga.html`.
 3. `npm run playtest` serves the build under `/Rakettiliiga/`. Playwright checks gameplay, split screens, virtual gamepads, mouse and keyboard input, both rendering modes, touch gestures and controller handoff in Chromium. It also checks fullscreen, installation eligibility, offline driving with audio after an interruption and automatic updates before and during a match.
-4. Review the screenshots and audio in `test-results/` and repeat the [controller drills](docs/GAME_PLAN.md#4-playtest-v0131) on hardware to check input response, sound and four-player performance.
+4. Review the screenshots and audio in `test-results/` and repeat the [controller drills](docs/GAME_PLAN.md#4-playtest-v0132) on hardware to check input response, sound and four-player performance.
 
 The production build generates a versioned service worker from the game files in `dist/`. Use `npm run preview` on localhost or serve the build over HTTPS to test installation. To regenerate the app icons from [the master artwork](docs/icon.png), run `sh scripts/icons.sh` with ImageMagick installed.
 
