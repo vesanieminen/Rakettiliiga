@@ -1,9 +1,10 @@
 import * as T from 'three'
+import { ballRadius as radius } from './goal'
 
 const V = T.Vector3
 const tau = 2 * Math.PI
 const tile = 512
-const radius = 1.8
+
 const origin = new V()
 
 // Truncate an icosahedron at its edge thirds. Both sides of every seam

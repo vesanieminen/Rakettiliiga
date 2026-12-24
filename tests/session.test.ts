@@ -27,7 +27,7 @@ function near(value: number, expected: number) {
 
 // Enter a goal from just short of the whole-ball threshold in one tick.
 function score(game: Session, end: 1 | -1) {
-  game.ball.pos.set(0, 3, 97.7 * end)
+  game.ball.pos.set(0, 3, 98.6 * end)
   game.ball.vel.set(0, 0, 36 * end)
   advance(game, 1)
 }
@@ -116,7 +116,7 @@ test('new drivers avoid both a parked car and a ball occupying the spawn lanes',
   const game = new Session('practice')
   const parked = join(game, 'keys')
   parked.car.pos.x = 9
-  game.ball.pos.set(-9, 1.8, 24)
+  game.ball.pos.set(-9, 2.7, 24)
   const newcomer = join(game, 'pad0')
   assert.ok(newcomer.car.pos.distanceTo(parked.car.pos) >= 6)
   assert.ok(newcomer.car.pos.distanceTo(game.ball.pos) > 5)
@@ -139,7 +139,7 @@ test('free play offers unlimited boost and separate car, shared ball and lob res
   a.car.pos.z = 18
   game.practiceAction(a, 'ball')
   assert.equal(a.car.pos.z, 18)
-  assert.deepEqual(game.ball.pos.toArray(), [0, 1.8, 0])
+  assert.deepEqual(game.ball.pos.toArray(), [0, 2.7, 0])
   game.practiceAction(a, 'lob')
   assert.equal(a.car.vel.z, -11)
   assert.equal(game.ball.pos.x, a.car.pos.x)
@@ -150,7 +150,7 @@ test('free play offers unlimited boost and separate car, shared ball and lob res
   score(game, 1)
   assert.equal(game.goals, 1)
   assert.equal(a.car, previous)
-  assert.deepEqual(game.ball.pos.toArray(), [0, 1.8, 0])
+  assert.deepEqual(game.ball.pos.toArray(), [0, 2.7, 0])
   assert.deepEqual(game.scores, [0, 0])
   assert.equal(game.countdown, 0)
 })
@@ -167,7 +167,7 @@ test('waiting play cannot carry a shot into kickoff and countdown consumes jump 
   const b = join(game, 'pad1')
   assert.equal(game.waiting, false)
   assert.equal(game.countdown, 3)
-  assert.deepEqual(game.ball.pos.toArray(), [0, 1.8, 0])
+  assert.deepEqual(game.ball.pos.toArray(), [0, 2.7, 0])
   assert.equal(game.ball.vel.length(), 0)
   assert.equal(a.car.pos.z, 36)
   assert.equal(b.car.pos.z, -36)
@@ -305,7 +305,7 @@ test('a goal restarts bot matches with the same teams and fully charged cars', (
     assert.deepEqual(roster(), lineup)
     assert.deepEqual(game.scores, [1, 0])
     assert.equal(game.countdown, 3)
-    assert.deepEqual(game.ball.pos.toArray(), [0, 1.8, 0])
+    assert.deepEqual(game.ball.pos.toArray(), [0, 2.7, 0])
     assert.ok(game.drivers.every((p) => p.charge === 1 && p.car.vel.length() === 0))
     const clock = game.clock
     advance(game, 3 * HZ)
@@ -394,7 +394,7 @@ test('driving the ball into either home net awards the opponent a point', () => 
     advance(game, 3 * HZ)
     assert.equal(game.goals, 1)
     assert.equal(game.clock, time)
-    assert.deepEqual(game.ball.pos.toArray(), [0, 1.8, 0])
+    assert.deepEqual(game.ball.pos.toArray(), [0, 2.7, 0])
   }
 })
 

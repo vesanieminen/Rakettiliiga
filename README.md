@@ -1,4 +1,4 @@
-# Rakettiliiga · v0.12.0
+# Rakettiliiga · v0.13.0
 
 [Play in your browser](https://vesanieminen.github.io/Rakettiliiga/) · [Offline HTML](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html) · [Controls](#controls) · [Game plan](docs/GAME_PLAN.md) · [Physics comparison](docs/GAME_PLAN.md#7-how-the-prototype-compares-with-rocket-league) · [Credits and licences](ASSETS.md)
 
@@ -46,15 +46,21 @@ Press Cross / A on a spare controller or Enter on an unused keyboard to join. Ho
 
 **Kickoffs** put both drivers 36 m from the ball in 1v1. In 2v2, each pair starts 36 m back, with one car 10.5 m left of centre and one 10.5 m right. In 3v3 a third car starts 52 m back in the centre. In 4v4 the two rear cars start 52 m back and 25 m either side of centre. Every car faces the ball.
 
-**Boost lasts three seconds** from a full tank. In matches, look for a glowing lightning bolt near each corner and on either side of midfield. Drive over one to refill. Each pad takes eight seconds to light up again. Every kickoff restores all cars and pads.
+**Boost lasts three seconds** from a full tank. Top speed is 54 m/s (194 km/h) with boost and 28 m/s (101 km/h) without it. Light streaks move past the edges of the view as speed builds. In matches, look for a glowing lightning bolt near each corner and on either side of midfield. Drive over one to refill. Each pad takes eight seconds to light up again. Every kickoff restores all cars and pads.
 
 **Demolitions** take a rival out of play for 2.5 seconds. Build up at least 33 m/s (about 119 km/h) going forward and hit them nose-first while closing fast. The faster car survives. At equal speeds both cars explode. Teammates are safe. In Free play, you can demolish any other driver.
 
+## Camera and rendering
+
+Open the camera icon on the main menu or **Camera settings** while paused. Use the D-pad or arrow keys to select and adjust a row, or drag a slider. The preview uses your first car at kickoff. Try the right stick to check the swivel. The browser saves changes immediately and uses the same settings for all local chase cameras.
+
+**Wide** matches a 110° field of view, distance 270, height 90 and angle −5°. Choose **Standard** for the original framing, **Close** to bring the car forward or **Elevated** for a higher view. Adjusting any slider makes a custom setup. **Reset defaults** restores Standard with shake and inverted swivel off.
+
 ## Arenas
 
-Choose **Graphics** on the main menu or while paused. **Performance** is the default and keeps the original lighting. **High detail** adds clear-coat highlights, physically based court materials, arena lighting, shadows and reflections on polished surfaces. The ball has 32 curved panels in both modes. High detail adds relief, variable roughness and glowing insets.
+Choose **Graphics** on the main menu or while paused. **High detail** is the default, with clear-coat highlights, physically based court materials, arena lighting, shadows and reflections on polished surfaces. Choose **Performance** to use the lighter lighting and effects. The ball has 32 curved panels in both modes. High detail adds relief, variable roughness and glowing insets.
 
-The choice is saved on this device. Both settings adjust resolution as you play. High detail also turns off the extra reflection pass in split screen or under heavy load. You can switch back mid-match without losing your score or resetting the cars.
+The browser remembers your choice, including an earlier selection of Performance. Both settings adjust resolution as you play. High detail also turns off the extra reflection pass in split screen or under heavy load. You can switch back mid-match without losing your score or resetting the cars.
 
 Open **Arenas** from the main menu or pause screen. Use the D-pad, shoulder buttons (L1 / R1 or LB / RB) or arrow keys to preview a court. Press Cross / A / Enter to select it or Circle / B / Esc to cancel. You can change the scenery mid-match without restarting the rally.
 
@@ -73,7 +79,7 @@ Open **Arenas** from the main menu or pause screen. Use the D-pad, shoulder butt
 | **Valimo** | A steelworks at night with glowing furnaces and showers of sparks |
 | **Huippu** | Gondolas above a mountain observatory |
 
-Every pitch measures 192 × 144 m with a 36 m ceiling. Each goal is 32 m wide, 11 m high and 12 m deep. Boost into an empty goal to climb the back net, follow the inside roof and emerge above the crossbar. Only the ball scores.
+The ball is 5.4 m across. Every pitch measures 192 × 144 m with a 36 m ceiling. Each goal is 32 m wide, 11 m high and 12 m deep. Boost into an empty goal to climb the back net, follow the inside roof and emerge above the crossbar. Only the ball scores.
 
 ![The twelve arenas in High detail](docs/arenas.jpg)
 
@@ -145,16 +151,16 @@ Tap once to start audio if you launched with a controller. Returning from anothe
 
 **Cornering.** The tyres slip slightly in tight turns. Hold Square / X while steering at speed to swing the tail out. Watch for tyre smoke and listen for the squeal. Release to regain grip. Hold the brake after stopping to reverse at up to 90 km/h.
 
-**First jump.** Press Jump to launch straight away from the driving surface. As soon as you’re airborne, pushing forward gently lowers the nose and pulling back raises it. This works even if you were holding the stick or W / S at takeoff.
+**First jump.** Tap Jump for a short hop or hold it for up to 0.26 seconds for a higher launch. Release to cut the extra thrust. The first jump always pushes away from the surface. As soon as you’re airborne, pushing forward gently lowers the nose and pulling back raises it. This works even if you were holding the stick or W / S at takeoff.
 
-**Second jump.** Release and press Jump again while **2nd jump** is visible. The stick position at that moment decides the move.
+**Second jump.** Release and press Jump again within two seconds of takeoff, while **2nd jump** is visible. The stick position at that moment decides the move.
 
 - **Extra lift** — Centre the stick or release the movement keys. You can keep holding R2 / RT or the touch Drive button.
-- **Flip** — Hold the stick at least halfway in the direction you want to flip. Hold forward through both jumps for a forward flip, or hold W and right-click twice. There’s no need to centre the stick between presses.
+- **Flip** — Hold the stick at least halfway in the direction you want to flip. Hold forward through both jumps for a forward flip, or hold W and right-click twice. Push against the flip or click the left stick (L3 / LS) to slow the spin. On keyboard, press the opposite movement key.
 
 **Flight.** In Free play, press D-pad up and Jump together. Pull back briefly, release the stick and hold Circle / B to fly towards the lob. Steer to turn or hold L2 / LT / Shift and steer to roll. The camera keeps the horizon level, even upside down.
 
-**Wall rides.** Ordinary throttle carries you up a wall and around the bend. Gravity pulls you off the flat ceiling. Hold boost to stay up. You can jump away while the tyres grip or use your remaining jump as you fall.
+**Wall rides.** Ordinary throttle carries you up a wall and around the bend. Gravity pulls you off the flat ceiling. Hold boost to stay up. Jump while the tyres still grip to start a double jump. Simply falling off a wall or the ceiling gives you no extra jump.
 
 ![Four local players in Free play](docs/four.png)
 
@@ -181,7 +187,7 @@ On Linux you can also set `CHROMIUM_BIN` to an installed Chromium executable. Th
 1. `npm test` exercises the 120 Hz physics and session code.
 2. `npm run build` type-checks and generates the static site in `dist/` and the standalone file `dist/Rakettiliiga.html`.
 3. `npm run playtest` serves the build under `/Rakettiliiga/`. Playwright checks gameplay, split screens, virtual gamepads, mouse and keyboard input, both rendering modes, touch gestures and controller handoff in Chromium. It also checks fullscreen, installation eligibility, offline driving with audio after an interruption and automatic updates before and during a match.
-4. Review the screenshots and audio in `test-results/` and repeat the [controller drills](docs/GAME_PLAN.md#4-playtest-v0120) on hardware to check input response, sound and four-player performance.
+4. Review the screenshots and audio in `test-results/` and repeat the [controller drills](docs/GAME_PLAN.md#4-playtest-v0130) on hardware to check input response, sound and four-player performance.
 
 The production build generates a versioned service worker from the game files in `dist/`. Use `npm run preview` on localhost or serve the build over HTTPS to test installation. To regenerate the app icons from [the master artwork](docs/icon.png), run `sh scripts/icons.sh` with ImageMagick installed.
 

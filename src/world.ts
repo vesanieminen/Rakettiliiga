@@ -10,8 +10,10 @@ import { PADS } from './fuel'
 import { Pads } from './pads'
 import type { Highlight } from './replay'
 import { paintIds, modelIds, modelFor, type Garage } from './garage'
-import { surface, skidLevel } from './physics'
-import { bar, clipCamera, halfWidth, height, line, post } from './goal'
+import { cameraSettings as settings } from './cameraSettings'
+import { SpeedTrails } from './speedTrails'
+import { maxSpeed, surface, skidLevel } from './physics'
+import { ballRadius, bar, clipCamera, halfWidth, height, line, post } from './goal'
 import { MAX_CARS, type Driver, type Session } from './session'
 import { MagnetTrails } from './magnet'
 import { splitRects, type Rect } from './positions'
@@ -22,7 +24,7 @@ const V = T.Vector3,
 const clamp = T.MathUtils.clamp
 
 const demoSpot = new V(halfWidth * 0.16, 0.83, line * 0.19)
-const previewGoal = new V(0, 3, -line - 1.8)
+const previewGoal = new V(0, 3, -line - ballRadius)
 function shadowMap() {
   const c = document.createElement('canvas')
   c.width = c.height = 128
@@ -63,6 +65,7 @@ export class Chase {
   private azimuth = 0
   private yaw = 0
   private pitch = 0
+  private shakeTime = 0
   private targetBlend = 0
   private lastArm = new V()
 
@@ -71,6 +74,7 @@ export class Chase {
     const cam = this.camera
     const nose = FORWARD.clone().applyQuaternion(c.q)
     const aim = world.ball.pos.clone().sub(c.pos)
+    const swivel = settings.swivel / 6
     const orbit = player.orbitX !== 0 || player.orbitY !== 0
     const tracking = player.tracking && !orbit
 
@@ -85,34 +89,46 @@ export class Chase {
       this.targetBlend = Number(tracking)
     } else if (c.flipTime <= 0 && flat > 0.1) {
       const turn = wrap(bearing(nose) - this.heading)
-      const rate = T.MathUtils.smoothstep(flat, 0.1, 0.4) * 5.8 * dt
+      const rate = T.MathUtils.smoothstep(flat, 0.1, 0.4) * (2.6 + 6.4 * settings.stiffness) * dt
       this.heading += clamp(turn, -rate, rate)
     }
     if (orbit) {
       if (this.targetBlend > 0.9) this.yaw = wrap(this.azimuth - this.heading)
-      this.yaw = wrap(this.yaw - player.orbitX * dt * 4.2)
-      this.pitch = clamp(this.pitch + player.orbitY * dt * 2, -0.68, 1.08)
+      this.yaw = wrap(this.yaw - player.orbitX * dt * 4.2 * swivel)
+      this.pitch = clamp(
+        this.pitch + player.orbitY * dt * 2 * swivel * (settings.invert ? -1 : 1),
+        -0.68,
+        1.08,
+      )
     } else {
-      this.yaw *= Math.exp(-dt * 8)
-      this.pitch *= Math.exp(-dt * 8)
+      this.yaw *= Math.exp(-dt * 8 * settings.transition)
+      this.pitch *= Math.exp(-dt * 8 * settings.transition)
     }
     const ballBearing = horizontal(aim) > 0.9 ? bearing(aim) : this.azimuth
     const turn = wrap((tracking ? ballBearing : this.heading + this.yaw) - this.azimuth)
-    const follow = tracking ? 1 - Math.exp(-dt * 12) : 1
-    this.azimuth += clamp(turn * follow, -6.5 * dt, 6.5 * dt)
-    this.targetBlend = T.MathUtils.damp(this.targetBlend, Number(tracking), 7, dt)
+    const follow = tracking ? 1 - Math.exp(-dt * 12 * settings.transition) : 1
+    const turnLimit = Math.min(8, 6.5 * (orbit ? Math.max(1, swivel) : settings.transition)) * dt
+    this.azimuth += clamp(turn * follow, -turnLimit, turnLimit)
+    this.targetBlend = T.MathUtils.damp(this.targetBlend, Number(tracking), 7 * settings.transition, dt)
     this.ready = true
 
     const forward = FORWARD.clone().applyAxisAngle(UP, this.azimuth)
     const tall = !player.bot && VEHICLES[modelIds[c.id]].file === 'semi'
-    const speed = c.vel.length() / 36
+    const speed = c.vel.length() / maxSpeed
     // Pull out and flatten the camera arm for a ball directly overhead or
     // beneath the car. Approach the ceiling from below with world up intact.
     const vertical = Math.abs(aim.y) / Math.max(1, aim.length())
     const overhead = this.targetBlend * vertical ** 2 * T.MathUtils.smoothstep(Math.abs(aim.y), 3, 21)
     const ceiling = 1 - 2 * T.MathUtils.smoothstep(c.pos.y, height - 11, height - 1)
-    const pitch = clamp((tall ? 0.485 : 0.32) * ceiling * (1 - 0.92 * overhead) + this.pitch, -1.3, 1.3)
-    const length = 9.6 + 1.4 * speed + 8.5 * overhead
+    // Camera units are scaled to the car. Keep the two arm adjustments independent.
+    const distance = settings.distance * 0.03375
+    const lift = settings.height * 0.03355 + (tall ? 1.8 : 0)
+    const pitch = clamp(
+      Math.atan2(lift, distance) * ceiling * (1 - 0.92 * overhead) + this.pitch,
+      -1.3,
+      1.3,
+    )
+    const length = Math.hypot(distance, lift) + 1.4 * speed * (1.5 - settings.stiffness) + 8.5 * overhead
     cam.position
       .copy(c.pos)
       .addScaledVector(forward, -Math.cos(pitch) * length)
@@ -168,11 +184,24 @@ export class Chase {
     const ballTilt = Math.atan2(ball.y, horizontal(ball) * depth)
     const tilt = T.MathUtils.lerp(elevation(look), (carTilt + ballTilt) * 0.5, blend)
     // Yaw then pitch only. No chassis rotation ever reaches the horizon.
-    cam.rotation.set(clamp(tilt, -1.4, 1.4), yaw, 0, 'YXZ')
+    this.shakeTime += dt
+    const shake = settings.shake ? speed * speed * (player.controls.boost ? 0.009 : 0.004) : 0
+    const offset = T.MathUtils.degToRad(settings.angle + 5) * room * (1 - blend)
+    cam.rotation.set(
+      clamp(tilt + offset + shake * Math.sin(this.shakeTime * 65), -1.4, 1.4),
+      yaw + shake * Math.sin(this.shakeTime * 49),
+      0,
+      'YXZ',
+    )
     cam.aspect = r.w / r.h
-    const base = clamp(T.MathUtils.radToDeg(2 * Math.atan(Math.tan(0.78) / cam.aspect)), 46, 87)
+    const lens = Math.tan(T.MathUtils.degToRad(settings.fov) * 0.5)
+    const base = clamp(
+      T.MathUtils.radToDeg(2 * Math.atan(lens / cam.aspect)),
+      settings.fov * 0.5,
+      settings.fov * 0.97,
+    )
     const margin = Math.asin(
-      Math.min(0.85, Math.max((tall ? 2.1 : 1.8) / car.length(), 1.8 / ball.length())),
+      Math.min(0.85, Math.max((tall ? 2.1 : 1.8) / car.length(), ballRadius / ball.length())),
     )
     const verticalFrame = Math.abs(carTilt - ballTilt) + 2 * margin
     const horizontalFrame = 2 * Math.atan(Math.abs(Math.tan(ballTurn * 0.5)) / cam.aspect)
@@ -255,10 +284,11 @@ export class World {
       triangles: r.info.render.triangles,
     }
   }
+  private speedTrails = new SpeedTrails()
   private contactShadow = shadowMap()
-  private ballShadow = shadow(5.4, 5.4, this.contactShadow)
+  private ballShadow = shadow(ballRadius * 3, ballRadius * 3, this.contactShadow)
   private ring = new T.Mesh(
-    new T.RingGeometry(1.9, 1.97, 80).rotateX(-Math.PI / 2),
+    new T.RingGeometry(ballRadius + 0.1, ballRadius + 0.19, 80).rotateX(-Math.PI / 2),
     new T.MeshBasicMaterial({ color: 0xfffce2, transparent: true, opacity: 0.88, depthWrite: false }),
   )
   private models: ReturnType<typeof createVehicle>[] = []
@@ -405,6 +435,7 @@ export class World {
     garage?: Garage,
     highlight?: Highlight,
     browse = false,
+    cameraPreview = false,
   ) {
     this.elapsed += dt
     const renderer = this.renderer
@@ -435,14 +466,14 @@ export class World {
       ball.position.copy(current.pos)
       ball.quaternion.copy(current.q)
     } else {
-      ball.position.set(demoSpot.x + 3.65, 2.26 + 0.1 * Math.sin(this.elapsed * 0.9), demoSpot.z - 11.2)
+      ball.position.set(demoSpot.x + 6.96, 2.8 + 0.08 * Math.sin(this.elapsed * 0.9), demoSpot.z - 28.5)
       ball.rotation.set(0.15, 0.06 * this.elapsed, -0.6)
     }
     this.ball.visible = this.ballShadow.visible =
       !garage && !browse && (!highlight || highlight.age < 0) && !(demo && w / h < 1.12)
     this.ballShadow.position.copy(ball.position)
     this.ballShadow.position.y = 0.027
-    this.ballShadow.material.opacity = clamp(1.15 - ball.position.y * 0.09, 0.24, 0.98)
+    this.ballShadow.material.opacity = clamp(0.98 - (ball.position.y - ballRadius) * 0.09, 0.24, 0.98)
     this.ring.position.copy(this.ballShadow.position)
     this.ring.position.y = 0.039
     this.ring.visible = !demo && this.ball.visible
@@ -560,9 +591,15 @@ export class World {
         const driver = p ?? { ...subject, tracking: true }
         camera = this.cameras.get(subject.car)!.adjust(driver, game, r, dt)
       } else camera = this.sideline.adjust(game, w, h, dt)
+      if (cameraPreview) {
+        if (w > h) camera.setViewOffset(w, h, -Math.min(w * 0.23, 234), 0, w, h)
+        else camera.setViewOffset(w, h, 0, h * 0.32, w, h)
+      }
       renderer.setScissor(r.left, h - r.top - r.h, r.w, r.h)
       renderer.setViewport(r.left, h - r.top - r.h, r.w, r.h)
       renderer.render(this.scene, camera)
+      if (p && !p.car.respawn && !cameraPreview)
+        this.speedTrails.render(renderer, camera, p.car.vel, this.elapsed, r.h)
       const loc = ball.position.clone().applyMatrix4(camera.matrixWorldInverse)
       const ndc = ball.position.clone().project(camera)
       const arrow =
@@ -578,7 +615,7 @@ export class World {
           anchor.applyMatrix4(camera.projectionMatrix)
           if (Math.abs(anchor.x) > 0.95 || Math.abs(anchor.y) > 0.94) return null
           // Keep the opponent visible at kickoff, above the ball instead of behind it.
-          const radius = (-1.85 * camera.projectionMatrix.elements[5]) / loc.z
+          const radius = (-(ballRadius + 0.05) * camera.projectionMatrix.elements[5]) / loc.z
           if (
             loc.z < 0 &&
             Math.hypot((ndc.x - anchor.x) * camera.aspect, ndc.y - anchor.y) < radius + 0.055

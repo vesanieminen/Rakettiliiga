@@ -26,7 +26,7 @@ test('impact audio distinguishes the frame, back wall, grass and rolling', () =>
     [40, 9],
   ]) {
     const ball = spawnBall()
-    ball.pos.set(x, y, line - 1.85)
+    ball.pos.set(x, y, line - 2.75)
     ball.vel.z = 25
     step([], ball, [], dt, record)
   }

@@ -1,0 +1,199 @@
+.camera-setup {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  padding: max(12px, var(--inset-top)) max(12px, var(--inset-right)) max(12px, var(--inset-bottom))
+    max(3.2vw, var(--inset-left) + 10px);
+  background: linear-gradient(90deg, #04162180, transparent 55%);
+}
+.cam-panel {
+  background: linear-gradient(145deg, #102f3ef7, #061e2bf5);
+  width: clamp(332px, 37vw, 435px);
+  max-height: 100%;
+  border-radius: 20px;
+  padding: clamp(12px, 2.4vh, 24px);
+  border: 1px solid #cefdf840;
+  box-shadow: 0 18px 75px #001b2966;
+  display: flex;
+  flex-direction: column;
+}
+.cam-panel header,
+.cam-row,
+.cam-panel footer,
+.cam-preset span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.cam-panel header {
+  padding: 0 10px clamp(8px, 2vh, 18px);
+}
+.cam-panel h2 {
+  margin: 0;
+  font-size: clamp(30px, 5vh, 46px);
+}
+.save-state {
+  color: var(--mint);
+  font-size: 13px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.save-state:before {
+  content: '';
+  border-radius: 50%;
+  background: currentColor;
+  width: 6px;
+  height: 6px;
+}
+.cam-scroll {
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+  scrollbar-color: #fff4 transparent;
+}
+.cam-row {
+  width: 100%;
+  min-height: clamp(36px, 6vh, 52px);
+  padding: 0 10px;
+  font-size: clamp(14px, 1.3vw, 16px);
+  font-weight: 600;
+  border-top: 1px solid #daeeff18;
+}
+.cam-row:has(input) {
+  display: grid;
+  grid-template-columns: 37% 1fr 16%;
+}
+.cam-row.selected,
+.cam-row:has(.selected),
+.cam-row:focus-within {
+  background: #81fdd018;
+  box-shadow: inset 3px 0 var(--mint);
+  border-radius: 5px;
+  color: var(--mint);
+}
+.cam-row input {
+  appearance: none;
+  width: 100%;
+  height: 32px;
+  margin: 0;
+  background: linear-gradient(to right, var(--mint) var(--fill), #dff6ff38 var(--fill)) no-repeat center /
+    100% 4px;
+  cursor: pointer;
+  touch-action: none;
+}
+.cam-row input::-webkit-slider-thumb {
+  appearance: none;
+  background: #fff;
+  border-radius: 50%;
+  width: 14px;
+  height: 14px;
+  box-shadow: 0 2px 6px #0007;
+}
+.cam-row input::-moz-range-thumb {
+  background: white;
+  border: none;
+  border-radius: 50%;
+  width: 14px;
+  height: 14px;
+}
+.cam-row output {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--mint);
+}
+.cam-preset span {
+  min-width: 48%;
+  color: var(--mint);
+  font-weight: 600;
+}
+.cam-preset i {
+  font: 500 28px/1 Barlow;
+  padding: 0 12px 4px;
+}
+.cam-toggle span {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 0.86em;
+  color: #d1dde2;
+}
+.cam-toggle span:after {
+  content: '';
+  width: 34px;
+  height: 19px;
+  border-radius: 20px;
+  background: radial-gradient(circle at 10px, #e6f4f8 6px, transparent 7px), #ffffff30;
+}
+.cam-toggle[aria-pressed='true'] span {
+  color: var(--mint);
+}
+.cam-toggle[aria-pressed='true'] span:after {
+  background: radial-gradient(circle at 24px, #062b34 6px, transparent 7px), var(--mint);
+}
+.cam-panel footer {
+  gap: 10px;
+  padding-top: clamp(8px, 2vh, 18px);
+}
+.cam-panel footer button {
+  flex: 1;
+  background: #ffffff10;
+  border: 1px solid #fff3;
+  border-radius: 10px;
+  min-height: 44px;
+  font-weight: 700;
+}
+.cam-panel footer [data-do='back'] {
+  background: var(--mint);
+  color: var(--night);
+}
+.cam-panel footer button:is(:hover, .selected) {
+  box-shadow: inset 0 0 0 2px white;
+}
+@media (max-aspect-ratio: 1/1) {
+  .camera-setup {
+    align-items: flex-end;
+    justify-content: center;
+    padding-inline: max(8px, var(--inset-left), var(--inset-right));
+    background: linear-gradient(transparent 25%, #04162180);
+  }
+  .cam-panel {
+    max-height: 55%;
+    width: min(100%, 520px);
+    padding: 12px;
+  }
+}
+@media (max-height: 550px) {
+  .cam-panel h2 {
+    font-size: 26px;
+  }
+  .cam-panel footer button {
+    min-height: 34px;
+    font-size: 14px;
+  }
+  .cam-panel {
+    width: clamp(270px, 44vw, 360px);
+  }
+  .cam-row {
+    font-size: 13px;
+    min-height: 34px;
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 520px) {
+  .home .location {
+    max-width: calc(100vw - 280px);
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    display: block;
+  }
+}
+@media (max-width: 360px) {
+  .home .location {
+    display: none;
+  }
+}

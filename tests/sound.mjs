@@ -312,10 +312,10 @@ async function testSplitScreen(page, source) {
       const voice = driveVoice(bank, ctx.destination, volume, () => seat % 3, seat)
       for (let frame = 0; frame < 144; frame++) {
         const t = frame / 60
-        const speed = Math.min(36, 60 * t)
+        const speed = Math.min(54, 80 * t)
         const boost = frame < 60 || frame % 10 < 5
         voice(
-          { model, speed, boost, power: 1, braking: 0, attached: true, skid: +(t > 1.4) },
+          { model, speed, topSpeed: 54, boost, power: 1, braking: 0, attached: true, skid: +(t > 1.4) },
           seat % 2 ? 0.36 : -0.36,
           0.5,
           t,

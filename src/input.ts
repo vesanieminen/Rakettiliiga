@@ -144,6 +144,8 @@ export function poll(dt: number) {
         steer: dead(a[0] || 0),
         pitch: dead(axis),
         jump: edge(0),
+        jumpDown: b[0],
+        cancelFlip: b[10],
         slide: b[2],
         // A little trigger noise must never turn steering into a roll.
         airRoll: id === 'keys' ? b[4] : v[6] > 0.35,
@@ -225,6 +227,10 @@ export function poll(dt: number) {
   kb.launch = !!k('Enter') && !old[18]
   kb.side = k('ArrowRight') && !old[24] ? 1 : k('ArrowLeft') && !old[23] ? -1 : 0
   kb.nav = k('ArrowDown') && !old[20] ? 1 : k('ArrowUp') && !old[19] ? -1 : 0
+  // The press edge is consumed by a single physics tick. The physical
+  // button level continues independently until a release, even at 30 Hz.
+  kb.input.jumpDown = mouse ? heldMouse.has(2) : keys.has('Space')
+  if (!mouse) kb.input.jump ||= taps.has('Space')
   if (mouse) {
     kb.input.roll = k('KeyE') - k('KeyQ')
     kb.input.jump ||= clickMouse.has(2)

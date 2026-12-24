@@ -43,7 +43,7 @@ test('kickoff lanes face centre and are mirrored after joins, departures and goa
     // Parking in the other car's next lane must not move that spawn.
     g.countdown = 0
     g.drivers[1].car.pos.set(-10.5, 0.83, 36)
-    g.ball.pos.set(0, 3, -97.7)
+    g.ball.pos.set(0, 3, -98.6)
     g.ball.vel.z = -36
     g.tick(1 / HZ)
     assert.equal(g.goals, 1)

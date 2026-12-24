@@ -24,6 +24,8 @@ CyberUI aligned, simplified, grouped, recoloured and compressed these vehicles. 
 
 Rakettiliiga scaled all eight additional bodies to the same gameplay length, adjusted proportions for the pickup and tractor, simplified surfaces, split wheel groups, reassigned materials, adapted lights and created two levels of detail. These are artistic approximations. Model years follow source labels. Every vehicle uses the same collision body. Vehicle names identify the designs. The project is independent of Tesla and no sponsorship is implied.
 
+The Model 3, Model S, Model X and 2020 Roadster use rebuilt exports from the same credited CyberUI source files. The close views now preserve the source normals and split edges of the body and glass. Both views account for surface direction during mesh simplification so reflections follow the curved panels.
+
 ### Original 2026 models
 
 - `newroadster.glb` depicts the [Roadster Rocket](https://www.tesla.com/roadster). The new body, bronze canopy and wheels were modelled for Rakettiliiga. The active wing, fans, outlets and gas plumes are procedural. The nozzle layout follows Tesla’s rear and side photographs and [Electrek’s technical coverage](https://electrek.co/2026/10/15/an-updated-technical-look-at-teslas-kick-flipping-0-60-in-1s-next-gen-roadster/). Mount coordinates, animation timing and individual firing strengths are estimates for the game. The older 2020 concept remains a separate car.

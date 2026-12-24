@@ -10,7 +10,8 @@ export const halfWidth = 72,
   bar = 11,
   line = 96,
   back = 108
-export const lip = 1.8,
+export const ballRadius = 2.7
+export const lip = ballRadius,
   bank = 3.25
 export const seam = back - bank
 

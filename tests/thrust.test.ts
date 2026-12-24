@@ -109,7 +109,7 @@ test('the replay retains actual thruster pulses even after the next kickoff rese
   tick(25)
   const sample = { ...p.jets }
   p.controls.boost = false
-  game.ball.pos.set(0, 3, -(line + 1.7))
+  game.ball.pos.set(0, 3, -(line + 2.6))
   game.ball.vel.set(0, 0, -36)
   tick(1)
   assert.equal(p.jets.rear, 0)

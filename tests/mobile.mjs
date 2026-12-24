@@ -145,7 +145,7 @@ async function mobile({ page, frames, capture, pad }) {
   assert.ok((await driver(18)).speed > 5)
   await down(forward, jump)
   const takeoff = await driver(12)
-  assert.ok(takeoff.airJump && !takeoff.flip && takeoff.rot[0] < -0.001 && takeoff.rot[0] > -0.13)
+  assert.ok(takeoff.airJump && !takeoff.flip && takeoff.rot[0] < -0.001 && takeoff.rot[0] > -0.16)
   await up(jump)
   await tick(2)
   await down(forward, jump)
@@ -217,7 +217,7 @@ async function mobile({ page, frames, capture, pad }) {
   assert.ok(!(await tap('track')).players[0].tracking)
   await tap('lob')
   assert.ok((await tick(10)).ball[1] > 3)
-  assert.deepEqual((await tap('ball')).ball, [0, 1.8, 0])
+  assert.deepEqual((await tap('ball')).ball, [0, 2.7, 0])
 
   await menu('pause')
   const paused = await tick()

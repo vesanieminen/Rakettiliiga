@@ -4,7 +4,7 @@ import { soundUrl } from './assets'
 import { modelFor } from './garage'
 import { VEHICLES } from './vehicle'
 import { Vector3 } from 'three'
-import { skidLevel, type Listener } from './physics'
+import { maxSpeed, skidLevel, type Listener } from './physics'
 import type { Session } from './session'
 import { boostGains, driveVoice } from './driveAudio'
 let ctx: AudioContext | undefined, master: GainNode, boostVolume: ConstantSourceNode
@@ -181,6 +181,7 @@ export function engine(game?: Session) {
       {
         model: VEHICLES[modelFor(p.car.id, p.bot, game?.mode === 'teams')].file,
         speed: p.car.vel.length(),
+        topSpeed: maxSpeed,
         power: Math.abs(pedal),
         braking: longitudinal * pedal < 0 ? Math.abs(pedal) : 0,
         attached: p.car.grounded,

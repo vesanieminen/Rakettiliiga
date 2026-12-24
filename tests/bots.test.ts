@@ -103,7 +103,7 @@ function flankApproach() {
   const fuel = new Fuel()
   bot.car.pos.set(56, 0.83, -10)
   bot.charge = 0.1
-  game.ball.pos.set(45, 1.8, 43)
+  game.ball.pos.set(45, 2.7, 43)
   return { game, bot, fuel }
 }
 
@@ -126,7 +126,7 @@ test('bots skip unavailable or unnecessary fuel and prioritise shots and defence
     const { game, bot, fuel } = flankApproach()
     if (scenario === 'empty pad') fuel.times[3] = 4
     if (scenario === 'ample charge') bot.charge = 0.9
-    if (scenario === 'shot') game.ball.pos.set(20, 1.8, 3)
+    if (scenario === 'shot') game.ball.pos.set(20, 2.7, 3)
     if (scenario === 'defence') game.ball.pos.z = -2
     if (scenario === 'incoming') game.ball.vel.z = -18
     updateBots(game.drivers, game.ball, dt, fuel)

@@ -20,6 +20,7 @@ export const boostGains = [0, 0.23, 0.42, 0.7] as const
 const exhausts = ['air', 'electric', 'pulse'] as const
 type Drive = {
   speed: number
+  topSpeed?: number
   boost: boolean
   power: number
   braking: number
@@ -70,10 +71,14 @@ export function driveVoice(
 
     // A single reduction gear gives a continuous speed sweep. As torque
     // drops the inverter recedes. Braking brings out the generator instead.
-    const v = Math.min(1, (drive?.speed ?? 0) / 36)
+    const speed = drive?.speed ?? 0
+    const maxSpeed = drive?.topSpeed ?? 36
+    // Keep the existing motor note up to cruise, then stretch the top
+    // of the sweep over the longer boost range.
+    const limit = 28 / 36
+    const v = speed <= 28 ? speed / 36 : limit + (1 - limit) * Math.min(1, (speed - 28) / (maxSpeed - 28))
     const contact = drive?.attached ? Math.min(1, v * 13) : 0
     // Reduce torque at the speed limiter even with the accelerator held.
-    const limit = 28 / 36
     const load =
       Math.max(0, (drive?.power ?? 0) - (drive?.braking ?? 0)) *
       (0.39 + 0.61 * Math.max(0, Math.min(1, (limit - v) * 7)))

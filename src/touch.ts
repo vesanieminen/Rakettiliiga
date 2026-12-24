@@ -167,6 +167,7 @@ export class TouchPad {
         steer,
         pitch,
         jump,
+        jumpDown: this.held('jump'),
         throttle: drive ? 1 : pitch < 0 ? pedal : 0,
         brake: brake ? 1 : pitch > 0 ? pedal : 0,
         boost: down('boost'),

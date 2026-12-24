@@ -91,7 +91,7 @@ test('goals and replays include all eight cars and the scorer in the last slot',
   const g = new Session('teams', { size: 4 })
   g.countdown = 0
   g.ball.lastTouch = 7
-  g.ball.pos.set(0, 3, 97.7)
+  g.ball.pos.set(0, 3, 98.6)
   g.ball.vel.z = 36
   run(g, 1)
   assert.deepEqual(g.scores, [0, 1])

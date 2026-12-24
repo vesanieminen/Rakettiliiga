@@ -26,7 +26,7 @@ test('gamepad and keyboard keep slide, roll, pitch, jump and boost independent',
   }
   const [gamepad, keys] = read()
   for (const input of [gamepad, keys]) {
-    assert.ok(input.slide && input.jump && input.boost)
+    assert.ok(input.slide && input.jump && input.boost && input.jumpDown)
     assert.equal(input.airRoll, false)
   }
   assert.deepEqual([gamepad.steer, gamepad.pitch, gamepad.throttle], [0.75, -0.5, 1])
@@ -36,12 +36,16 @@ test('gamepad and keyboard keep slide, roll, pitch, jump and boost independent',
   for (const input of read()) {
     assert.ok(input.slide && input.boost && input.airRoll)
     assert.equal(input.jump, false)
+    assert.equal(input.jumpDown, true)
   }
+  pad.buttons[0].value = 0
+  pad.buttons[10].value = 1
   pad.buttons[2].value = 0
   pad.buttons[6].value = 0
   pad.buttons[4].value = 1
   events.dispatchEvent(new Event('blur'))
   const [shoulder, cleared] = read()
+  assert.ok(shoulder.cancelFlip && !shoulder.jumpDown && !cleared.jumpDown)
   assert.ok(!shoulder.airRoll && !shoulder.slide)
   assert.ok(!cleared.slide && !cleared.boost && !cleared.airRoll && !cleared.brake)
   // Hard steering must never switch the magnet. Only the button edge toggles it.

@@ -34,7 +34,7 @@ test('replay stores the last three seconds up to the exact goal, independently o
   assert.deepEqual(clip.frames.find((f) => f.cars[0].pos.equals(pos))?.cars[0].boost, true)
   const reel = new Highlight(clip, 2)
   assert.equal(reel.final.cars.length, 2)
-  assert(reel.final.ball.pos.z <= -97.8)
+  assert(reel.final.ball.pos.z <= -98.7)
   assert.equal(game.ball.pos.z, 0)
   assert.equal(reel.live, true)
   assert.equal(reel.frame, reel.final)
@@ -59,13 +59,13 @@ test('practice resets discard earlier footage and one-tick shots have a safe rep
   const driver = game.join('a')!
   advance(game, 4 * HZ)
   game.practiceAction(driver, 'ball')
-  game.ball.pos.set(0, 3, 97.7)
+  game.ball.pos.set(0, 3, 98.6)
   game.ball.vel.set(0, 0, 36)
   advance(game, 1)
   const reel = new Highlight(game.goalClip!, 0)
   assert.equal(reel.clip.frames.length, 1)
   assert.equal(reel.clip.scorer, undefined)
-  assert.equal(reel.final.ball.pos.z > 97.8, true)
+  assert.equal(reel.final.ball.pos.z > 98.7, true)
   for (let n = 0; n < 180; n++) {
     reel.time = n / 60
     assert.equal(reel.frame, reel.final)

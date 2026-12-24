@@ -2,6 +2,8 @@ import './style.css'
 import './mobile.css'
 import './display.css'
 import './matches.css'
+import './camera.css'
+import { cameraSettings, cameraMenu, syncCamera, changeCamera, setSlider } from './cameraSettings'
 import { version } from '../package.json'
 import { applyUpdate, registerGame } from './updates'
 import {
@@ -73,11 +75,13 @@ function preferredDevice() {
 let audioPreview = 0
 let contact: ReturnType<typeof listener> | undefined
 const graphicsKey = 'rakettiliiga.graphics.v1'
-let high = false
+let high = true
 try {
-  high = localStorage.getItem(graphicsKey) === 'high'
+  high = localStorage.getItem(graphicsKey) !== 'performance'
 } catch {}
 const icons = {
+  camera:
+    '<path d="M3 6h4l2-3h6l2 3h4a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Z"/><circle cx="12" cy="12.5" r="4.25"/>',
   graphics: '<path d="M3 4h18v13H3zM8 21h8m-4-4v4M3 14l5-6 4 5 3-3 6 6"/><circle cx="16" cy="7.5" r="1"/>',
   watch: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
   magnet: '<path d="M4 4h5v9a3 3 0 0 0 6 0V4h5v9a8 8 0 0 1-16 0ZM4 8h5m6 0h5"/>',
@@ -196,6 +200,9 @@ function matchMenu() {
     </div></div>`
 }
 let world: World, game: Session | undefined
+// Preview a fixed kickoff so adjusting the camera never advances a paused match.
+const previewSession = new Session('practice')
+const previewDriver = previewSession.join('preview')!
 let garage: Garage | undefined
 let highlight: Highlight | undefined
 type Screen =
@@ -207,6 +214,7 @@ type Screen =
   | 'controls'
   | 'audio'
   | 'graphics'
+  | 'camera'
   | 'credits'
   | 'install'
   | 'game'
@@ -215,7 +223,7 @@ let screen: Screen = 'home',
   returnTo: Screen = 'home'
 let focus = 0,
   owner = '',
-  buttons: HTMLButtonElement[] = []
+  buttons: HTMLElement[] = []
 let devices: Device[] = []
 let accumulator = 0,
   quality = 1,
@@ -358,6 +366,14 @@ function setScreen(s: Screen) {
     engine()
     endMusic()
   }
+  if (s === 'camera') {
+    toast.textContent = ''
+    ui.innerHTML = cameraMenu()
+    syncCamera(ui)
+    buttons = Array.from(ui.querySelectorAll<HTMLElement>('button,input'))
+    select(0)
+    return
+  }
   if (s === 'arenas') {
     ui.innerHTML = venues.markup()
     buttons = []
@@ -389,7 +405,7 @@ function setScreen(s: Screen) {
         <div class="home-actions">${action('practice', 'Free play', 'play')}${action('matches', 'Play match', 'match')}${action('garage', 'Garage', 'garage')}${action('arenas', 'Arenas', 'arenas')}</div>
         <small>${svg('players')}1–4 players &nbsp;·&nbsp; Local split screen</small>
       </div>
-      <nav class="tools">${tool('controls', 'Controls', 'gamepad', true)}${tool('graphics', 'Graphics', 'graphics', true)}${tool('audio', 'Sound settings', soundOn() ? 'sound' : 'muted')}${fullscreenTool()}</nav>
+      <nav class="tools">${tool('controls', 'Controls', 'gamepad', true)}${tool('graphics', 'Graphics', 'graphics', true)}${tool('camera', 'Camera settings', 'camera')}${tool('audio', 'Sound settings', soundOn() ? 'sound' : 'muted')}${fullscreenTool()}</nav>
       <div class="under"><button class="link" data-do="credits">Credits</button>
         ${canInstall() ? `<button class="link install-link" data-do="install">${svg('install')}Install app</button>` : ''}
         <span class="version" aria-label="Game version ${version}">v${version}</span>
@@ -423,7 +439,7 @@ function setScreen(s: Screen) {
         '</b><p>' +
         (high
           ? 'Clear coat, textured surfaces, real-time shadows and arena reflections. Uses more GPU power.'
-          : 'The original lighting and lighter effects. Recommended for laptops, mobile and split screen.') +
+          : 'Lighter lighting and effects for smoother play on laptops, mobile and split screen.') +
         '</p></div>' +
         '<p>Both modes adjust resolution during play. Changes apply immediately and are saved on this device.</p>' +
         action('back', 'Back', 'back')
@@ -452,7 +468,7 @@ function setScreen(s: Screen) {
         guide()
           .map((row, i) => row.map((t) => (i ? '<span>' + t + '</span>' : '<b>' + t + '</b>')).join(''))
           .join('') +
-        '</div><p>Jump once to lift off. Left and right turn the nose around the vertical axis. Hold L2 / LT to roll. Push forward or pull back to pitch. Tap Jump again with the stick centred for extra height or hold a direction to flip that way. Hold forward or W through both jumps for a front flip. Pull back and boost to fly. Carry speed up walls and keep boosting across the ceiling. Release boost to drop.</p><p>Hold Square / X to swing the tail out. In the air, steer to turn or hold L2 / LT and steer to roll. A direct hit at gold speed (119 km/h) demolishes the slower rival for 2.5 seconds. Equal speeds destroy both cars. Teammates are safe. Join during play with a spare controller. Drive over a gold bolt in any corner or on either side of midfield to refill boost. Pads recharge after 8 seconds. Free play has unlimited boost and no opponents.</p><p>In bot matches, press D-pad right, M or the Magnet button to pull the ball from up to 54 m away. Press again to switch off. When spectating, use Triangle / Y or the ball camera key to cycle views and Cross / A or Enter to take the wheel.</p>' +
+        '</div><p>Tap Jump for a short hop or hold for a higher launch. Jump again within two seconds. Falling off a wall or the ceiling gives no extra jump. Left and right turn the nose around the vertical axis. Hold L2 / LT to roll. Push forward or pull back to pitch. Tap Jump again with the stick centred for extra height or hold a direction to flip that way. Hold forward or W through both jumps for a front flip. Push against the flip or click the left stick to brake the rotation. Pull back and boost to fly. Carry speed up walls and keep boosting across the ceiling. Release boost to drop.</p><p>Hold Square / X to swing the tail out. In the air, steer to turn or hold L2 / LT and steer to roll. A direct hit at gold speed (119 km/h) demolishes the slower rival for 2.5 seconds. Equal speeds destroy both cars. Teammates are safe. Join during play with a spare controller. Drive over a gold bolt in any corner or on either side of midfield to refill boost. Pads recharge after 8 seconds. Free play has unlimited boost and no opponents.</p><p>In bot matches, press D-pad right, M or the Magnet button to pull the ball from up to 54 m away. Press again to switch off. When spectating, use Triangle / Y or the ball camera key to cycle views and Cross / A or Enter to take the wheel.</p>' +
         action('back', 'Back', 'back')
     }
     if (s === 'credits') {
@@ -477,6 +493,7 @@ function setScreen(s: Screen) {
         action('controls', 'Controls', 'gamepad') +
         action('audio', 'Sound settings', soundOn() ? 'sound' : 'muted') +
         action('graphics', 'Graphics', 'graphics') +
+        action('camera', 'Camera settings', 'camera') +
         action('restart', 'Restart session') +
         (p
           ? action(
@@ -566,6 +583,7 @@ function leave(id: string) {
 function command(which: string, id = '') {
   unlock()
   if (!document.hidden && screen !== 'audio') cue('press')
+  if (screen === 'camera' && which !== 'back') return changeCamera(ui, which)
   if (which === 'arenas') {
     returnTo = screen
     toast.textContent = ''
@@ -642,6 +660,7 @@ function command(which: string, id = '') {
     return
   }
   if (
+    which === 'camera' ||
     which === 'graphics' ||
     which === 'controls' ||
     which === 'credits' ||
@@ -690,17 +709,26 @@ function command(which: string, id = '') {
       game.humans.map((p) => p.device),
     )
 }
+ui.addEventListener('input', (e) => {
+  if (screen === 'camera' && e.target instanceof HTMLInputElement) setSlider(ui, e.target)
+})
+ui.addEventListener('focusin', (e) => {
+  if (screen === 'camera' && e.target instanceof HTMLElement && buttons.includes(e.target))
+    select(buttons.indexOf(e.target))
+})
 ui.addEventListener('pointermove', (e) => {
   if (garage && e.buttons === 1) garage.angle += e.movementX * 0.013
   if (e.pointerType === 'touch') return
   // Replacing a menu fires pointerover even for a parked mouse. Only real
   // pointer motion should take selection away from the controller.
   if (!e.movementX && !e.movementY) return
-  const target = (e.target as HTMLElement).closest('button')
+  const target = (e.target as HTMLElement).closest<HTMLElement>('button,input')
   if (target && buttons.includes(target) && buttons[focus] !== target) select(buttons.indexOf(target))
 })
 ui.addEventListener('click', (e) => {
   const target = (e.target as HTMLElement).closest<HTMLElement>('[data-do]')
+  if (target?.dataset.do === 'preset' && (e.target as HTMLElement).matches('i:first-child'))
+    return changeCamera(ui, 'preset', -1)
   if (target) command(target.dataset.do!)
 })
 watchDisplay(refreshDisplay, fullscreenFailed)
@@ -728,6 +756,7 @@ document.addEventListener('visibilitychange', () => {
 })
 function readDevices(dt: number) {
   devices = poll(dt)
+  if (screen === 'camera') previewDriver.orbitX = previewDriver.orbitY = 0
   const pad = devices.find((d) => d.id.startsWith('pad'))
   if (game && touchCapable()) {
     // Keep the car and score when the browser exposes a controller or the
@@ -754,6 +783,24 @@ function readDevices(dt: number) {
     }
   }
   for (const d of devices) {
+    if (screen === 'camera') {
+      if (d.back || d.menu) return command('back')
+      if (d.nav) select(focus + d.nav)
+      const current = buttons[focus]
+      if (current instanceof HTMLInputElement) {
+        if (d.side) {
+          if (d.side > 0) current.stepUp()
+          else current.stepDown()
+          setSlider(ui, current)
+        }
+      } else if (d.side && current.closest('.cam-scroll')) changeCamera(ui, current.dataset.do!, d.side)
+      else if (d.launch || d.input.jump) return command(current.dataset.do!)
+      if (d.id !== 'keys' && (d.x || d.y)) {
+        previewDriver.orbitX = d.x
+        previewDriver.orbitY = d.y
+      }
+      continue
+    }
     if (screen === 'arenas') {
       if (d.launch || d.input.jump) return command('venueApply')
       if (d.back || d.menu) return command('venueBack')
@@ -1055,12 +1102,13 @@ function paint(dt: number) {
   const browse = screen === 'arenas'
   world.setArena(browse ? venues.preview : venues.active, high)
   const views = world.draw(
-    garage || browse ? undefined : game,
+    screen === 'camera' ? previewSession : garage || browse ? undefined : game,
     dt,
     quality,
     garage,
-    garage || browse ? undefined : highlight,
+    garage || browse || screen === 'camera' ? undefined : highlight,
     browse,
+    screen === 'camera',
   )
   if (game && screen === 'game') {
     if (highlight) {
@@ -1110,6 +1158,8 @@ async function boot() {
           previewArena: venues.preview,
           high,
           graphics: world.stats(),
+          cameraSettings,
+          cameraPreview: screen === 'camera' ? world.cameraState(previewDriver.car) : undefined,
           layout: keyboardLayout(),
           garage: garage?.draft,
           models: garage?.models ?? modelIds,

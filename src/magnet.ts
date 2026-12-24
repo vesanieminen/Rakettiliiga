@@ -1,5 +1,6 @@
 import { Group, Vector3, type Scene } from 'three'
 import { LightBatch } from './celebration'
+import { ballRadius } from './goal'
 import { MAGNET_RANGE } from './session'
 
 // A broken double helix flows from the ball to each active magnet. Billboards
@@ -13,7 +14,7 @@ export class MagnetTrails {
   draw(ball: Vector3, car: Vector3, time: number) {
     const axis = car.clone().sub(ball)
     const length = axis.length()
-    if (length <= 2 || length >= MAGNET_RANGE) return
+    if (length <= ballRadius + 0.2 || length >= MAGNET_RANGE) return
     axis.normalize()
     const right = new Vector3(0, 1, 0)
     if (Math.abs(axis.y) > 0.96) right.set(1, 0, 0)
@@ -27,7 +28,7 @@ export class MagnetTrails {
       for (let i = 0; i <= 56; i++) {
         const f = i / 56
         const angle = f * 9 + strand * Math.PI - time * 4
-        const radius = 1.94 - 1.1 * f
+        const radius = ballRadius + 0.14 - (ballRadius - 0.7) * f
         b.copy(ball)
           .addScaledVector(axis, f * length)
           .addScaledVector(right, radius * Math.cos(angle))

@@ -31,7 +31,7 @@ test('upright chase through side walls, end walls, corners and a ceiling transit
     const chase = new Chase()
     car.pos.set(yaw === 0 ? -32 : 0, 0.83, 0)
     car.q.setFromAxisAngle(up, yaw)
-    game.ball.pos.set(0, 1.8, 20)
+    game.ball.pos.set(0, 2.7, 20)
     let crossed = false
     for (let frame = 0; frame < 1500; frame++) {
       const previous = chase.camera.quaternion.clone()
@@ -133,10 +133,71 @@ test('broadcast frames all eight cars at kickoff and follows high balls and corn
       for (const y of [2, 18, 30, 32, 33])
         for (const z of [-92, -86, -80, -70, -42, 0, 55, 80, 92]) {
           g.ball.pos.set(x, y, z)
-          if (surface(g.ball.pos).distance < 1.8) continue
+          if (surface(g.ball.pos).distance < 2.7) continue
           const cam = camera.adjust(g, w, h, 1)
           checkView(cam, g.ball.pos)
           assert.ok(cam.position.distanceTo(g.ball.pos) > 8, 'camera too close at ' + [x, y, z])
         }
+  }
+})
+
+test('camera loading handles malformed, unavailable and out-of-range preferences', async () => {
+  const { standard, readCamera } = await import('../src/cameraSettings.ts')
+  assert.deepEqual(
+    readCamera({
+      getItem() {
+        throw Error('Storage disabled')
+      },
+    }),
+    standard,
+  )
+  assert.deepEqual(readCamera({ getItem: () => '{' }), standard)
+  const values = readCamera({
+    getItem: () =>
+      JSON.stringify({
+        height: 500,
+        angle: -999,
+        fov: '85',
+        swivel: 0,
+        transition: null,
+        shake: 'false',
+        invert: true,
+      }),
+  })
+  assert.deepEqual(values, { ...standard, height: 200, angle: -15, swivel: 1, invert: true })
+})
+test('camera extremes preserve clearance and the upright horizon, including inverted swivel', async (t) => {
+  const { cameraSettings: settings, standard } = await import('../src/cameraSettings.ts')
+  t.after(() => {
+    Object.assign(settings, standard)
+  })
+  const game = new Session('practice')
+  const driver = game.join('pad0')!
+  const car = driver.car
+  for (const [distance, height, fov, angle] of [
+    [180, 40, 70, 0],
+    [400, 200, 110, -15],
+  ]) {
+    Object.assign(settings, { distance, height, fov, angle })
+    const base = new Chase().adjust(driver, game, viewport, dt).position.y
+    for (const invert of [true, false]) {
+      settings.invert = invert
+      driver.orbitY = 1
+      const camera = new Chase().adjust(driver, game, viewport, dt)
+      assert.equal(camera.position.y < base, invert)
+      driver.orbitY = 0
+    }
+    const chase = new Chase()
+    const saved = car.pos.clone()
+    for (const [x, y, z] of [
+      [0, 0.83, 24],
+      [71.17, 18, 0],
+      [0, 35.17, 0],
+      [0, 10.17, 102],
+    ]) {
+      car.pos.set(x, y, z)
+      for (let i = 0; i < 130; i++) checkView(chase.adjust(driver, game, viewport, dt), car.pos)
+    }
+    car.pos.copy(saved)
   }
 })

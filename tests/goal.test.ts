@@ -75,7 +75,8 @@ test('boost carries the car around either goal roof, while ordinary throttle dro
           break
         }
         assert.ok(car.grounded)
-        assert.ok(before.angleTo(car.q) < 0.36)
+        // The sharpest bend is the outside lip, with a 0.83 m arm.
+        assert.ok(before.angleTo(car.q) <= (54 * dt) / 0.83)
         assert.ok(Math.abs(distance - 0.83) < 1e-6)
         assert.ok(up.clone().applyQuaternion(car.q).dot(normal) > 0.99999)
         if (end * car.pos.z > line + 3 && normal.y > 0.999) floor = true
@@ -116,7 +117,7 @@ test('a keeper can stop inside the net and save a ball before the whole-ball cro
     const car = spawnCar(0),
       ball = spawnBall()
     car.pos.set(0, 0.83, end * (line + 4))
-    ball.pos.set(0, 1.8, end * (line - 4))
+    ball.pos.set(0, 2.7, end * (line - 4))
     ball.vel.z = end * 28
     for (let i = 0; i < 40; i++) assert.equal(step([car], ball, [], dt), 0)
     assert.ok(car.pos.z * end > line + 3)

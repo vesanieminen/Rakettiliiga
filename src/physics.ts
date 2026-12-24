@@ -1,5 +1,5 @@
 import { Quaternion, Vector3 } from 'three'
-import { bar, goalSurface, halfWidth, height, line, post, radius } from './goal'
+import { ballRadius, bar, goalSurface, halfWidth, height, line, post, radius } from './goal'
 
 // Only the live simulation supplies a listener. AI predictions and
 // practice probes can run the exact same physics without audible events.
@@ -12,6 +12,8 @@ export type Input = {
   steer: number
   pitch: number
   jump: boolean
+  jumpDown?: boolean
+  cancelFlip?: boolean
   boost: boolean
   slide: boolean
   airRoll?: boolean
@@ -28,7 +30,15 @@ export type Car = {
   flipAxis: Vector3
   angular: Vector3
   jumpHeld: boolean
-  airJump: boolean
+  readonly airJump: boolean
+  jumpWindow: number
+  liftTime: number
+  liftAxis: Vector3
+  flipDrive: number
+  flipSpeed: number
+  flipTorque: number
+  flipBrake: number
+  pitchAssist: boolean
   team?: number
   respawn: number
   demolishedBy?: number
@@ -50,19 +60,23 @@ const nose = new Vector3(0, 0, -1)
 const coreMin = new Vector3(radius - halfWidth, radius, radius - line)
 const coreMax = new Vector3(halfWidth - radius, height - radius, line - radius)
 const ride = 0.83
-const ballRadius = 1.8
 const gravity = 18
-const thrust = 32
-const maxSpeed = 36
+export const thrust = 48
+export const maxSpeed = 54
 const coastDeceleration = 22
 const brakeDeceleration = 64
 const steeringRate = 3.28
 const sharpSteeringRate = 4.88
-const jumpLift = 9.6
-const doubleLift = 14.4
-const flipLift = 12
-const flipClearance = 0.16
-export const flipDuration = 0.6
+const jumpLift = 11.4
+const liftAcceleration = 30
+const jumpHold = 0.26
+export const doubleWindow = 2
+// A short thruster burn followed by angular braking. Integrating the two
+// torque impulses from rest yields about one revolution in free space.
+const flipBurn = 0.15
+const spinAcceleration = 140
+const peakSpin = flipBurn * spinAcceleration
+const spinBrake = peakSpin ** 2 / (4 * Math.PI - peakSpin * flipBurn)
 const clamp = (x: number, min: number, max: number) => Math.min(max, Math.max(min, x))
 const smooth = (x: number) => x * x * (3 - 2 * x)
 
@@ -77,7 +91,17 @@ export function spawnCar(id: number): Car {
     flipAxis: new Vector3(),
     angular: new Vector3(),
     jumpHeld: false,
-    airJump: false,
+    get airJump() {
+      return this.jumpWindow > 0
+    },
+    jumpWindow: 0,
+    liftTime: 0,
+    liftAxis: new Vector3(),
+    flipDrive: 0,
+    flipSpeed: 0,
+    flipTorque: 0,
+    flipBrake: 0,
+    pitchAssist: false,
     respawn: 0,
   }
 }
@@ -148,7 +172,7 @@ function releaseIfUnsupported(car: Car) {
   const up = Y.clone().applyQuaternion(car.q)
   if (supported(car, up)) return
   car.grounded = false
-  car.airJump = true
+  car.jumpWindow = 0
   // A small separation avoids catching the same vertical face as we fall.
   // Separation on the ceiling comes entirely from gravity.
   car.vel.addScaledVector(up, 1.2 * (1 - Math.abs(up.y)))
@@ -163,9 +187,10 @@ function attach(car: Car, normal: Vector3, distance: number) {
   car.q.premultiply(transport).normalize()
   keepLongitudinalVelocity(car)
   car.grounded = true
-  car.airJump = false
+  car.jumpWindow = car.liftTime = 0
+  car.pitchAssist = false
   car.angular.set(0, 0, 0)
-  car.flipTime = 0
+  stopFlip(car)
 }
 
 function drive(car: Car, input: Input, dt: number) {
@@ -193,7 +218,9 @@ function drive(car: Car, input: Input, dt: number) {
   if (speed !== 0) speed -= gravity * (forward.y * Math.cos(slip) + right.y * Math.sin(slip)) * dt
   if (input.boost) speed += thrust * dt
   speed = clamp(speed, -maxSpeed, maxSpeed)
-  const rate = (input.slide ? sharpSteeringRate : steeringRate) / (1 + Math.abs(speed) * 0.021)
+  // Retain low-speed manoeuvrability and the separate handbrake turn.
+  const steering = 1 - 0.6 * smooth(clamp((Math.abs(speed) - 6) / 22, 0, 1))
+  const rate = (input.slide ? sharpSteeringRate : steeringRate * steering) / (1 + Math.abs(speed) * 0.021)
   const yaw = -input.steer * rate * clamp(speed / 2.5, -1, 1) * dt
   car.q.multiply(new Quaternion().setFromAxisAngle(Y, yaw)).normalize()
   // Turning the chassis leaves momentum on the old heading. Lateral tyre
@@ -216,70 +243,91 @@ export function canJump(car: Car) {
   return !car.respawn && !car.jumpHeld && (car.grounded || car.airJump)
 }
 
+function stopFlip(car: Car) {
+  car.flipTime = car.flipDrive = car.flipTorque = car.flipSpeed = car.flipBrake = 0
+}
+
 function jump(car: Car, input: Input) {
   const up = Y.clone().applyQuaternion(car.q)
-  if (car.grounded) {
-    car.grounded = false
-    car.airJump = true
-    car.vel.addScaledVector(up, jumpLift)
-    return
-  }
-  car.airJump = false
-  if (Math.hypot(input.steer, input.pitch) < 0.5) {
-    // Keep an immediate double tap below twice the launch speed. A car
-    // already climbing faster on boost keeps all of its momentum.
-    car.vel.addScaledVector(up, clamp(doubleLift - car.vel.dot(up), 0, jumpLift))
+  const first = car.grounded
+  if (first) car.pitchAssist = input.throttle > 0 && input.pitch < -0.15
+  car.jumpWindow = first ? doubleWindow : 0
+  car.grounded = false
+  car.liftTime = 0
+  if (first || Math.hypot(input.steer, input.pitch) < 0.5) {
+    // Initial suspension impulse followed by a finite burn. Remember the
+    // launch normal so turning does not redirect the remaining jump thrust.
+    car.liftAxis.copy(up)
+    car.vel.addScaledVector(up, first ? jumpLift : 10.8)
+    car.liftTime = first ? jumpHold : 0.18
     return
   }
   const direction = new Vector3(input.steer, 0, input.pitch).normalize()
   car.flipAxis.crossVectors(Y, direction)
-  car.angular.set(0, 0, 0)
+  car.flipDrive = flipBurn
   car.vel.addScaledVector(direction.applyQuaternion(car.q), 7)
 
-  // An early dodge needs clearance for a 4.79 m body even at full boost.
-  // Once high enough, rotate immediately without replacing flight velocity.
+  // A low dodge needs clearance for the nose and an early downward boost.
+  // Apply a normal impulse only near the takeoff surface.
   const { distance, normal } = surface(car.pos)
   const clearance = Math.max(0, distance - ride)
-  const lift = flipLift - 0.5 * clearance ** 2
-  const low = lift > 0 && up.dot(normal) > 0.5
-  if (low && car.vel.dot(normal) < lift) {
-    const tangentLimit = Math.sqrt(maxSpeed ** 2 - lift ** 2)
-    car.vel.projectOnPlane(normal).clampLength(0, tangentLimit).addScaledVector(normal, lift)
+  if (up.dot(normal) > 0.5 && clearance < 5) {
+    const lift = 16 * (1 - smooth(clearance / 5))
+    car.vel.addScaledVector(normal, Math.max(0, lift - car.vel.dot(normal)))
   }
-  const delay = low ? Math.max(0, flipClearance - clearance / jumpLift) : 0
-  car.flipTime = delay + flipDuration
 }
 
 function fly(car: Car, input: Input, dt: number, launch: boolean) {
-  if (car.flipTime > 0) {
-    // Delay the rotation until the 4.79 m body clears its launch surface.
-    const phase = (remaining: number) => smooth(clamp(1 - remaining / flipDuration, 0, 1))
-    const before = phase(car.flipTime)
-    car.flipTime = Math.max(0, car.flipTime - dt)
-    const angle = 2 * Math.PI * (phase(car.flipTime) - before)
-    car.q.multiply(new Quaternion().setFromAxisAngle(car.flipAxis, angle))
+  car.jumpWindow = car.jumpWindow <= dt + 1e-8 ? 0 : car.jumpWindow - dt
+  if (input.pitch >= -0.15) car.pitchAssist = false
+  if (!launch) {
+    if (!(input.jumpDown ?? input.jump)) car.liftTime = 0
+    const burn = Math.min(dt, car.liftTime)
+    car.vel.addScaledVector(car.liftAxis, liftAcceleration * burn)
+    car.liftTime -= burn
+  }
+
+  // The stick selects a torque axis on the second press. An opposing
+  // input cuts the motor and adds braking torque, never setting an angle.
+  const flipping = car.flipDrive > 0 || car.flipSpeed > 0
+  let spin = 0
+  if (flipping) {
+    const opposition = clamp(input.steer * car.flipAxis.z - input.pitch * car.flipAxis.x, 0, 1)
+    if (!launch && (opposition > 0.3 || input.cancelFlip)) {
+      car.flipDrive = 0
+      car.flipBrake = Math.max(car.flipBrake, input.cancelFlip ? 1 : opposition)
+    }
+    const before = car.flipSpeed
+    const burn = Math.min(dt, car.flipDrive)
+    car.flipDrive = Math.max(0, car.flipDrive - burn)
+    const brake = spinBrake + 64 * car.flipBrake
+    car.flipSpeed = Math.max(0, before + spinAcceleration * burn - brake * (dt - burn))
+    car.flipTorque = (car.flipSpeed - before) / dt
+    spin = (before + car.flipSpeed) * 0.5
+    // This estimate is for the camera and HUD only. Collisions and input
+    // change the remaining spin on the very next tick.
+    car.flipTime = car.flipDrive + (car.flipSpeed + spinAcceleration * car.flipDrive) / brake
+    car.angular.multiplyScalar(Math.exp(-22 * dt))
   } else if (!launch) {
-    // Forward also drives on touch and keyboard. Ease the nose down while
-    // keeping pull-up responsive for flight. Flips use the full stick in jump().
-    const pitchRate = input.pitch < 0 ? 1.05 : 2.65
+    // W doubles as throttle and pitch. If already held on takeoff, ease
+    // off as the nose dips. A fresh pitch command has full authority.
+    const dip = car.pitchAssist ? -nose.clone().applyQuaternion(car.q).dot(car.liftAxis) : 0
+    const pitchRate = input.pitch < 0 ? 2.1 * clamp(1 - dip / 0.47, 0, 1) : 5.3
     const target = new Vector3(
       pitchRate * input.pitch,
       input.airRoll ? 0 : -2.7 * input.steer,
-      -4.5 * (input.roll || (input.airRoll ? input.steer : 0)),
+      -9 * (input.roll || (input.airRoll ? input.steer : 0)),
     )
-    // Disengaging the trigger must stop the previous axis immediately.
-    // Otherwise an interrupted roll keeps banking under an ordinary turn.
     if (input.airRoll) car.angular.y = 0
     else if (!input.roll) car.angular.z = 0
     car.angular.lerp(target, 1 - Math.exp(-22 * dt))
-    // Steer around world up even if the nose is raised or the car is banked.
-    // Pitch and roll instead use the chassis axes, so a roll keeps the aim.
-    car.q.premultiply(new Quaternion().setFromAxisAngle(Y, car.angular.y * dt))
-    const local = new Vector3(car.angular.x, 0, car.angular.z)
-    const speed = local.length()
-    if (speed > 1e-6)
-      car.q.multiply(new Quaternion().setFromAxisAngle(local.divideScalar(speed), speed * dt))
   }
+  // Heading is world-relative. Integrate both player and dodge torques in
+  // the car's pitch/roll plane, preserving inertia during a change of input.
+  car.q.premultiply(new Quaternion().setFromAxisAngle(Y, car.angular.y * dt))
+  const local = new Vector3(car.angular.x, 0, car.angular.z).addScaledVector(car.flipAxis, spin)
+  const speed = local.length()
+  if (speed > 1e-6) car.q.multiply(new Quaternion().setFromAxisAngle(local.divideScalar(speed), speed * dt))
   car.q.normalize()
   if (input.boost) car.vel.addScaledVector(nose.clone().applyQuaternion(car.q), thrust * dt)
   car.vel.y -= gravity * dt
@@ -298,7 +346,7 @@ function constrainCar(car: Car, dt: number, contact?: Listener) {
   // Rounded box support in the direction of the contact. Land wheels-first.
   const local = normal.clone().applyQuaternion(car.q.clone().invert())
   if (distance > supportAlong(local) + 1e-8) return
-  car.flipTime = 0
+  stopFlip(car)
   // Below the grip threshold, resolve penetration without catching the
   // car on the wall as it falls. A landing on the floor always has grip.
   const approach = car.vel.dot(normal)
@@ -353,7 +401,8 @@ function demolish(target: Car, attacker: Car) {
   target.demolishedBy = attacker.id
   target.vel.set(0, 0, 0)
   target.angular.set(0, 0, 0)
-  target.flipTime = 0
+  stopFlip(target)
+  target.jumpWindow = target.liftTime = 0
   target.grounded = false
 }
 
@@ -396,7 +445,8 @@ function carContact(a: Car, b: Car, dt: number, contact?: Listener) {
   const impulse = Math.max(0, closing) * 0.72
   a.vel.addScaledVector(n, -impulse).clampLength(0, maxSpeed)
   b.vel.addScaledVector(n, impulse).clampLength(0, maxSpeed)
-  a.flipTime = b.flipTime = 0
+  stopFlip(a)
+  stopFlip(b)
   constrainCar(a, dt)
   constrainCar(b, dt)
 }
@@ -412,7 +462,7 @@ function hitBall(
   contact?: Listener,
 ) {
   const relative = contactPosition.clone().sub(car.pos)
-  if (relative.lengthSq() > 25) return
+  if (relative.lengthSq() > (ballRadius + 2.6) ** 2) return
   const local = relative.applyQuaternion(car.q.clone().invert())
   const n = local.clone().sub(local.clamp(carMin, carHalf))
   const distance = n.length()
@@ -424,15 +474,19 @@ function hitBall(
   ball.pos.addScaledVector(n, combined - distance)
   // The ball can deflect the car, but a touch must not stop a somersault
   // mid-rotation and leave the driver stuck on the nose or roof.
+  // A grounded bumper drives through the larger ball rather than
+  // scooping under it. Keep the true sphere normal for penetration above.
+  if (car.grounded && car.pos.y < 1 && contactPosition.y <= ballRadius + 0.1 && n.y > 0) {
+    n.y *= 0.38
+    n.normalize()
+  }
   const closing = car.vel.dot(n) - contactVelocity.dot(n)
   if (closing <= 0) return
   if (closing > 1.3) contact?.('strike', car.pos, closing)
   ball.lastTouch = car.id
   const impulse = closing * 1.64
-  ball.vel.addScaledVector(n, impulse)
-  car.vel.addScaledVector(n, -impulse * 0.085).clampLength(0, maxSpeed)
-  if (car.grounded) keepLongitudinalVelocity(car)
-  ball.spin.addScaledVector(n.cross(car.vel), -0.12)
+  ball.spin.addScaledVector(n.clone().cross(car.vel), -0.12)
+  return n.multiplyScalar(impulse)
 }
 
 function bounce(ball: Ball, normal: Vector3, distance: number, dt: number, contact?: Listener) {
@@ -467,7 +521,24 @@ function moveBall(cars: Car[], ball: Ball, dt: number, contact?: Listener): numb
   // driver would hit a ball already displaced and accelerated by the first.
   const contactPosition = ball.pos.clone(),
     contactVelocity = ball.vel.clone()
-  for (const car of cars) if (!car.respawn) hitBall(car, ball, contactPosition, contactVelocity, contact)
+  const hits: { car: Car; impulse: Vector3 }[] = []
+  for (const car of cars) {
+    if (car.respawn) continue
+    const impulse = hitBall(car, ball, contactPosition, contactVelocity, contact)
+    if (impulse) {
+      ball.vel.add(impulse)
+      hits.push({ car, impulse })
+    }
+  }
+  for (const { car, impulse } of hits) {
+    // When the ball is squeezed, a fraction of the opposing impulse
+    // returns through the ball. A single shot keeps the usual light recoil.
+    let opposition = 0
+    for (const other of hits) if (other.car !== car) opposition += Math.max(0, -other.impulse.dot(impulse))
+    const blocked = Math.min(1, opposition / impulse.lengthSq())
+    car.vel.addScaledVector(impulse, -(0.085 + 0.29 * blocked)).clampLength(0, maxSpeed)
+    if (car.grounded) keepLongitudinalVelocity(car)
+  }
   ball.vel.clampLength(0, 60)
   ball.spin.clampLength(0, 12)
   const p = ball.pos
@@ -497,7 +568,7 @@ function moveBall(cars: Car[], ball: Ball, dt: number, contact?: Listener): numb
 }
 
 // Called with a fixed 1/120 s tick. At the speed limits even a head-on
-// car/ball pair closes by at most 0.8 m per tick, well below a ball radius.
+// car/ball pair closes by at most 0.95 m per tick, well below a ball radius.
 export function step(cars: Car[], ball: Ball, inputs: Input[], dt: number, contact?: Listener): number {
   for (let i = 0; i < cars.length; i++)
     if (!cars[i].respawn) moveCar(cars[i], inputs[i] ?? idle, dt, contact)

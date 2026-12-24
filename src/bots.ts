@@ -1,15 +1,15 @@
-import { halfWidth, line, post, radius } from './goal'
+import { ballRadius, halfWidth, line, post, radius } from './goal'
 import { MathUtils, Vector3 } from 'three'
 import { PADS, type Fuel } from './fuel'
-import { step, type Ball, type Car } from './physics'
+import { maxSpeed, step, type Ball, type Car } from './physics'
 import type { Driver } from './session'
 
 export const difficulties = ['Easy', 'Normal', 'Hard'] as const
 export type Difficulty = (typeof difficulties)[number]
 const skills = {
   Easy: { interval: 0.26, horizon: 10, pace: 21, steering: 3, aim: 2.8 },
-  Normal: { interval: 0.06, horizon: 36, pace: 36, steering: 4.1, aim: 0 },
-  Hard: { interval: 0.032, horizon: 47, pace: 36, steering: 5.2, aim: 0 },
+  Normal: { interval: 0.06, horizon: 36, pace: maxSpeed, steering: 4.1, aim: 0 },
+  Hard: { interval: 0.032, horizon: 47, pace: maxSpeed, steering: 5.2, aim: 0 },
 }
 const { clamp } = MathUtils
 const memory = new WeakMap<
@@ -42,11 +42,14 @@ function state(car: Car) {
 // disposable copy is simulated. Real cars and charge advance in Session.tick.
 function predict(car: Car, ball: Ball, target: Vector3, horizon: number) {
   target.copy(ball.pos)
-  if (ball.vel.lengthSq() < 0.1 && ball.pos.y < 2) return
+  if (ball.vel.lengthSq() < 0.1 && ball.pos.y < ballRadius + 0.2) return
   const future = { ...ball, pos: target, vel: ball.vel.clone(), spin: ball.spin.clone(), q: ball.q.clone() }
-  const pace = clamp(car.vel.length() + 6, 18, 35)
+  const pace = clamp(car.vel.length() + 6, 18, maxSpeed)
   for (let i = 0; i < horizon; i++) {
-    if (target.y < 5.7 && Math.hypot(target.x - car.pos.x, target.z - car.pos.z) < 4 + (pace * i) / 24)
+    if (
+      target.y < 5.7 &&
+      Math.hypot(target.x - car.pos.x, target.z - car.pos.z) < ballRadius + 2 + (pace * i) / 24
+    )
       break
     if (step([], future, [], 1 / 24)) break
   }
@@ -225,7 +228,7 @@ function drive(
 
   input.slide = turn > 0.3
   input.steer = clamp(error * skill.steering, -1, 1)
-  const cornerSpeed = turn > 0.95 ? 7 : turn > 0.48 ? 12 : turn > 0.2 ? 21 : 36
+  const cornerSpeed = turn > 0.95 ? 7 : turn > 0.48 ? 12 : turn > 0.2 ? 21 : maxSpeed
   const limit = Math.min(
     skill.pace,
     shoot || pad ? cornerSpeed : Math.min(cornerSpeed, Math.sqrt(44 * gap)),
@@ -236,6 +239,7 @@ function drive(
   const recovery = hard && !striker && defending && gap > 22 && charge > 0.3
   input.boost =
     charge > 0.04 &&
+    speed < limit &&
     turn < (hard ? 0.19 : 0.14) &&
     pos.y < 1.6 &&
     (recovery || (striker && (shoot || gap > (hard ? 16 : 24)) && (behind > 1 || danger)))

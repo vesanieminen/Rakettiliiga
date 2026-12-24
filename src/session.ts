@@ -1,4 +1,4 @@
-import { line } from './goal'
+import { ballRadius, line } from './goal'
 import { RESPAWN_TIME, spawnBall, spawnCar, step, type Car, type Input, type Listener } from './physics'
 import { Vector3 } from 'three'
 import { GoalRecorder, type GoalClip } from './replay'
@@ -232,7 +232,7 @@ export class Session {
     for (const x of lanes) {
       c.pos.set(end * x, 0.83, (returning ? returnDepth : practice ? 24 : kickoff) * end)
       if (
-        this.ball.pos.distanceTo(c.pos) > 5 &&
+        this.ball.pos.distanceTo(c.pos) > ballRadius + 2.8 &&
         !this.drivers.some((d) => d !== p && !d.car.respawn && d.car.pos.distanceTo(c.pos) < 6)
       )
         break
@@ -261,7 +261,7 @@ export class Session {
     if (action === 'lob') {
       this.position(p)
       p.car.vel.set(0, 0, -11)
-      this.ball.pos.set(p.car.pos.x, 1.81, 4)
+      this.ball.pos.set(p.car.pos.x, ballRadius + 0.01, 4)
       this.ball.vel.set(0, 13.8, 0)
     }
   }

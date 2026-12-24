@@ -1,10 +1,10 @@
 # Rakettiliiga | Game plan
 
-**v0.12.0 · Desktop and mobile browsers · One to four local players · Noncommercial**
+**v0.13.0 · Desktop and mobile browsers · One to four local players · Noncommercial**
 
 Choose one of twelve arenas and customise your car in the Garage. Lob the ball, jump level, pitch the nose up and boost into a volley. Watch the finish in slow motion.
 
-[Play now](https://vesanieminen.github.io/Rakettiliiga/) · [Offline HTML](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html) · [Controls](#2-controls-and-garage) · [Arenas and physics](#3-arenas-and-the-simulation) · [Playtest](#4-playtest-v0120) · [Roadmap](#5-next-steps) · [Scale comparison](#7-how-the-prototype-compares-with-rocket-league)
+[Play now](https://vesanieminen.github.io/Rakettiliiga/) · [Offline HTML](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html) · [Controls](#2-controls-and-garage) · [Arenas and physics](#3-arenas-and-the-simulation) · [Playtest](#4-playtest-v0130) · [Roadmap](#5-next-steps) · [Scale comparison](#7-how-the-prototype-compares-with-rocket-league)
 
 ![An airborne white Model Y lining up a volley over a dark teal court at sunset](satama-concept.png)
 
@@ -88,16 +88,18 @@ Use a controller with a standard browser mapping. The keyboard can occupy one of
 | Leave | Hold Create | Hold View | Hold Backspace |
 | Skip goal replay | Cross or Square | A or X | Right click, Enter or X |
 
-**Jump timing.** The first press launches the car straight away from the driving surface. Release Jump and press it again before landing. The second press reads the current stick position, including any direction held through takeoff.
+**Jump timing.** The first press launches straight away from the driving surface. Hold Jump to rise higher or release it early to cut thrust. Release and press Jump again within two seconds, before landing. The second press reads the current stick position, including any direction held through takeoff.
 
 - **Extra lift** pushes the car in the direction its roof points. Keep the stick centred or release the movement keys. You can hold R2 / RT or the touch Drive button throughout.
 - **Flip** by pointing the stick at least halfway in any direction, including diagonals. Hold forward through both jumps for a forward flip. On the keyboard, hold W and right-click twice.
 
-The **2nd jump** indicator stays visible until you use that press or land. You also get one jump or flip if you fall off a wall or ceiling. Holding Jump never triggers another jump. The stick has a 15% dead zone on each axis.
+The **2nd jump** indicator clears when the two seconds expire, you use the press or the wheels land. Falling off the wall or ceiling gives no extra jump. Push the stick against a flip or click L3 / LS to brake the spin progressively. On keyboard, use the opposite movement key. Holding Jump never triggers another jump. The stick has a 15% dead zone on each axis.
 
 **Air steering.** Pitch responds as soon as the car leaves the surface, even if you were already holding a direction. Push forward or hold W to gently lower the nose. Pull back or hold S to raise it. Move the stick left or right to turn around the arena’s vertical axis, even when the car is tilted. Hold L2 / LT / Shift to roll around the car’s nose instead. You can still pitch and boost while rolling.
 
 **Camera.** The horizon stays level through flips, wall rides and inverted driving. Move the right stick horizontally to orbit the car through 360° and vertically to change elevation. Release it to ease back to chase or ball tracking. The camera adjusts near the glass and goalposts to keep the car in view.
+
+Open the camera icon on the main menu or **Camera settings** while paused for a live preview. Standard, Wide, Close and Elevated set the field of view, distance, height, angle, stiffness, swivel speed and transition speed. Higher stiffness keeps the camera closer during acceleration and follows turns faster. Swivel controls manual orbit. Transition controls ball tracking and how quickly the camera returns. Shake and vertical swivel inversion are independent switches. Settings apply to all local drivers and save immediately in this browser when storage is available.
 
 ### Garage
 
@@ -121,9 +123,9 @@ The **2026 Roadster Rocket** and **Cybercab** use original meshes built for the 
 
 ## 3. Arenas and the simulation
 
-Choose **Graphics** on the main menu or while paused. **Performance** is the default and keeps the original lighting. **High detail** adds clear-coat highlights, physically based court materials, arena lighting, shadows and reflections on polished surfaces. The ball has 32 curved panels in both modes. High detail adds relief, variable roughness and glowing insets.
+Choose **Graphics** on the main menu or while paused. **High detail** is the default, with clear-coat highlights, physically based court materials, arena lighting, shadows and reflections on polished surfaces. Choose **Performance** to use the lighter lighting and effects. The ball has 32 curved panels in both modes. High detail adds relief, variable roughness and glowing insets.
 
-The choice is saved on this device. Both settings adjust resolution as you play. High detail also turns off the extra reflection pass in split screen or under heavy load. You can switch back mid-match without losing your score or resetting the cars.
+The browser remembers your choice, including an earlier selection of Performance. Both settings adjust resolution as you play. High detail also turns off the extra reflection pass in split screen or under heavy load. You can switch back mid-match without losing your score or resetting the cars.
 
 Open **Arenas** from the main menu or pause screen. Preview the courts with the D-pad, L1 / R1, LB / RB or the arrow keys. Press Cross / A / Enter to select a court or Circle / B / Esc to cancel. The browser remembers the selection when local storage is available. Switching courts from pause preserves the ball, cars, score and match clock.
 
@@ -144,14 +146,14 @@ Open **Arenas** from the main menu or pause screen. Preview the courts with the 
 
 All twelve courts use the same physics, including tyre grip on ice. Mint and coral lights mark the goals. The ball’s stitched panels and luminous badges show its spin, and a ring on the floor marks the spot below it.
 
-| Element | v0.12.0 | Gameplay |
+| Element | v0.13.0 | Gameplay |
 | --- | --- | --- |
 | Court | 192 × 144 m, 36 m ceiling | The floor, four walls and ceiling flow into one continuous driving surface through 7.5 m bends. |
 | Goals | 32 m wide, 11 m high, 12 m deep | Cars and the ball can enter either goal. The curved net connects the floor, sides, back and inside roof. |
-| Ball | 3.6 m diameter | About three quarters of a Model Y length. Off-centre hits change its direction and spin. |
+| Ball | 5.4 m diameter | About 1.13 Model Y lengths. Off-centre hits change its direction and spin. |
 | Juniper | 4.79 m long | Separate wheel pivots, brake lights, twin boost trails and a simpler mesh at distance. |
 
-The [Showroom preset](https://github.com/vesanieminen/showroom/blob/ce9c1e592cd92ff33707f83f1667e4ba9a0064ec/vehicles/tesla/model-y/index.js#L68) provides the Model Y length used in the comparison below. The arena dimensions are original playtest choices. At steady speed the 96 m run from midfield to goal takes about 3.43 seconds on throttle or 2.67 seconds at maximum boost.
+The [Showroom preset](https://github.com/vesanieminen/showroom/blob/ce9c1e592cd92ff33707f83f1667e4ba9a0064ec/vehicles/tesla/model-y/index.js#L68) provides the Model Y length used in the comparison below. The arena dimensions are original playtest choices. At steady speed the 96 m run from midfield to goal takes about 3.43 seconds on throttle or 1.78 seconds at maximum boost.
 
 ### Boost pads
 
@@ -163,19 +165,19 @@ A full tank gives three seconds of continuous boost. Drive within 2.4 m of an ac
 
 The [physics module](../src/physics.ts) runs at 120 fixed steps per second. It combines gravity, speed-dependent downforce and the curvature along the car’s path to estimate how hard the tyres press against the surface. On a wall, a slowing car can slide downhill before losing grip.
 
-Momentum carries the car through an upper bend. On the flat ceiling, staying attached takes more than 34 m/s. At the normal throttle limit of 28 m/s, the car falls as soon as the bend ends. Boost sustains 36 m/s. Coasting from that speed releases the car in about 0.1 s. The same rules apply to the [goal roofs](../src/goal.ts).
+Momentum carries the car through an upper bend. On the flat ceiling, staying attached takes more than 34 m/s. At the normal throttle limit of 28 m/s, the car falls as soon as the bend ends. Boost sustains 54 m/s. Coasting from that speed releases the car in about 0.91 s. The same rules apply to the [goal roofs](../src/goal.ts).
 
-- **Drive.** On level ground, speed tops out at 28 m/s on forward throttle, 25 m/s in reverse and 36 m/s with boost. Boost also applies forward throttle. Gravity slows a climb and speeds up a descent.
-- **Turn.** At 28 m/s and full steering, the tyres slip about 2.6° from the direction the car faces. Steering builds from zero at rest to full response at 2.5 m/s, then eases as speed increases.
+- **Drive.** On level ground, speed tops out at 28 m/s on forward throttle, 25 m/s in reverse and 54 m/s with boost. Speed streaks appear along the edge of each driver’s view above 12 m/s. Boost also applies forward throttle. Gravity slows a climb and speeds up a descent.
+- **Turn.** Full steering turns the nose about 47° per second at 28 m/s and 35° per second at 54 m/s. Steering builds from zero at rest to full response at 2.5 m/s. The additional reduction starts at 6 m/s and reaches 60% at 28 m/s. Powerslide keeps its own steering rate.
 - **Powerslide.** Hold Square / X while steering to swing the tail out. Starting at 28 m/s with full throttle and steering, the car slides at about 31° after a quarter second and 46° after half a second. [Smoke](../src/skid.ts) and [tyre squeal](../src/driveAudio.ts) build with sideways speed. Release the button and centre the stick to regain grip in about a quarter second.
-- **Jump.** The first press adds 9.6 m/s away from the surface. With less than 50% directional input, a second press adds up to 9.6 m/s in the direction the roof points. It stops adding lift at 14.4 m/s and preserves faster climbs.
-- **Flip.** With at least 50% directional input, the second press adds 7 m/s in the selected direction and starts a 0.6 s rotation. Close to the ground, the game adds clearance and delays rotation by up to 0.16 s to protect the nose. A ball hit changes the car’s velocity without interrupting the flip. The arena or another car can still stop the rotation.
-- **Fly.** Boost adds 32 m/s² along the nose against 18 m/s² of downward gravity. Release it to coast. Poor landings roll back onto the tyres.
+- **Jump.** The first press adds 11.4 m/s away from the surface. A neutral second press adds 10.8 m/s towards the roof of the car. Holding the button supplies 30 m/s² along the launch axis for up to 0.26 s on the first press and 0.18 s on the second. Releasing stops that extra force.
+- **Flip.** With at least 50% directional input, the second press adds 7 m/s in the selected direction and applies torque about the corresponding pitch and roll axes for 0.15 s. Angular braking brings the car through roughly one turn in 0.6 s. Near the launch surface, a short upward impulse gives the nose clearance. Countersteering cuts the torque and increases braking. A ball hit changes the car’s velocity without interrupting the flip. The arena or another car can still stop the rotation.
+- **Fly.** Boost adds 48 m/s² along the nose against 18 m/s² of downward gravity. Pitch rates reach 5.3 rad/s up and 2.1 rad/s down. Roll reaches 9 rad/s. Holding forward throttle and pitch through launch eases the initial nose dip. Centre and push again for full authority. Release it to coast. Poor landings roll back onto the tyres.
 - **Contact.** An oriented rounded box follows the chassis for ball hits. A pair of lengthwise capsules handles two-car contact. The ball loses speed to drag, caps at 60 m/s and keeps 67% of incoming speed perpendicular to a fixed surface on hard rebounds. Very soft contacts settle. The goal check counts each complete crossing once.
 
-A single level jump rises 2.52 m and lasts 1.06 s. A neutral second press about 0.27 s after launch raises the peak to 7.60 m without boost. On the ground at 28 m/s, releasing the throttle stops the car in 1.28 s over 17.70 m. Full braking takes 0.44 s and 6.01 m.
+A level tap rises 3.56 m. Holding for the full burn raises the peak to 9.11 m. Two short neutral taps 0.27 s apart reach 10.72 m without boost. On the ground at 28 m/s, releasing the throttle stops the car in 1.28 s over 17.70 m. Full braking takes 0.44 s and 6.01 m.
 
-## 4. Playtest v0.12.0
+## 4. Playtest v0.13.0
 
 ### Quick browser loop
 
@@ -188,16 +190,19 @@ Use Node 24 and run `npm ci` once from the repository root. Start the game with 
 | On a phone, steer with one thumb and use Boost and Jump with the other | Check both orientations. Try a double jump, a flip, an air roll and a powerslide. Pause while holding Drive and check that it releases. |
 | Connect a controller during a touch match and then disconnect it | Check that the touch controls disappear and return, without losing the car, score or boost. |
 | Change boost volume and sound while paused | Compare each preview and reopen the game to check persistence. With boost set to Off, the motor, wind and scoring cues should remain audible. |
-| Press D-pad up and jump together with the stick centred, pull back for a quarter second, then hold Circle / B | The car starts at 11 m/s with a lob 20 m ahead. The ball rises and then descends through about 5.8 m after 1.1 s if untouched. Repeat to practise an aerial. |
+| Press D-pad up and jump together with the stick centred, pull back briefly, then hold Circle / B | The car starts at 11 m/s with a lob 20 m ahead. The ball rises and then descends through about 5.8 m after 1.1 s if untouched. Repeat to practise an aerial. |
 | Hold the gamepad or touch stick fully forward or keep W down through both jumps | The first press launches the car straight off the surface. The nose immediately begins to dip gently. The second press starts a forward flip without releasing forward. Repeat with back or S and check for the opposite pitch and flip. |
 | Jump twice while holding only R2 / RT or Drive. Repeat with W held for the first jump and released before the second | The second press adds lift in both cases. Check that the **2nd jump** indicator clears and a third press has no effect until landing. |
+| Vary the length of one jump, then try the second press just before and after two seconds | Height increases with hold time. The indicator disappears at the deadline. |
+| Start a front flip and pull back briefly or click the left stick | Watch the spin slow over several ticks and recover with air steering. |
+| Choose Wide, move a slider and reload | Look for Custom, the same saved numbers and a level horizon. |
 | Jump while steering, then change direction before the second press | Try a quarter stick for extra lift and three quarters for a flip. The flip follows the direction at the second press. |
 | Try a directional second press in all eight directions | Check front and rear clearance, diagonal rotation and recovery after hitting a bank. |
 | Repeat a tight turn with and without Square / X | Compare slight tyre slip with a sustained powerslide. Look for smoke and listen for tyre scrub only during a slide. Release and check how quickly grip returns. |
 | Brake to a stop and keep holding the trigger | Check that reverse reaches 90 km/h in under a second from rest. Steer both ways in reverse. |
 | Raise the nose and steer, then hold L2 / LT / Shift and steer again | The first input turns the car around the vertical axis. The second rolls it around its nose. Try boosting and pitching during the roll. |
 | Drive into each goal without the ball | Compare falling off the inside roof on throttle with boosting around the net and out above the bar. Check the camera at both posts. Only the ball can score. |
-| Boost up a wall and across the ceiling | Coast to drop, then use the aerial jump. Repeat on throttle alone and watch the car fall as the upper bend ends. |
+| Boost up a wall and across the ceiling | Coast to drop and verify that Jump has no effect. Repeat with a deliberate ceiling jump and verify that a second press works. Repeat on throttle alone and watch the car fall as the upper bend ends. |
 | Orbit while driving, rolling and crossing the ceiling | Check that the horizon stays level and the right stick moves only your camera. Release it near a wall with ball tracking on. |
 | Join, leave and rejoin during a rally | Check the layout at each player count, separate views, shared ball and unaffected controls for remaining players. |
 | Start Solo vs bot, then join and leave mid-rally | Check that 1v1 becomes 2v2 and returns to 1v1. Watch for a continuous ball path and clock, with a split screen only for the two humans. |
@@ -248,7 +253,7 @@ The [project](https://github.com/vesanieminen/Rakettiliiga) uses TypeScript, Thr
 
 ### Arena and ball
 
-All dimensions are in metres. The two middle columns show hypothetical sizes using a single multiplier throughout each column. Each starts from the same standard field. The last column shows the dimensions shared by all four playable arenas.
+All dimensions are in metres. The two middle columns show hypothetical sizes using a single multiplier throughout each column. Each starts from the same standard field. The last column shows the dimensions shared by all twelve playable arenas.
 
 | Measurement | Rocket League | By car length | By car width | Rakettiliiga |
 | --- | ---: | ---: | ---: | ---: |
@@ -258,11 +263,11 @@ All dimensions are in metres. The two middle columns show hypothetical sizes usi
 | Goal width | 17.86 | 71.0 | 39.6 | 32 |
 | Goal height | 6.43 | 25.6 | 14.2 | 11 |
 | Goal depth | 8.80 | 35.0 | 19.5 | 12 |
-| Ball diameter | 1.825 | 7.25 | 4.04 | 3.60 |
+| Ball diameter | 1.825 | 7.25 | 4.04 | 5.40 |
 
 [RLBot’s field measurements](https://wiki.rlbot.org/v5/botmaking/useful-game-values/#basic-dimensions) give half-width and half-length to the walls, and the distance from goal centre to each post. The table doubles these distances. [RocketSim](https://github.com/ZealanL/RocketSim/blob/c2baacb8f4b441dd8505e63c2aeb5a1679b60b02/src/RLConst.h#L12-L16) agrees on the 20.48 m ceiling. [RLGym](https://github.com/RLGym/rlgym/blob/2fc8d435663454b7fe45d2556777efd65cba8c2d/rlgym/rocket_league/common_values.py#L1-L18) lists 20.44 m. The [ball radius is 0.9125 m](https://github.com/RLGym/rlgym/blob/2fc8d435663454b7fe45d2556777efd65cba8c2d/rlgym/rocket_league/common_values.py#L65-L66), while its centre rests 0.9315 m above the floor.
 
-The Rakettiliiga ball spans **1.88 car widths** versus **2.10** for the reference. Our goal spans **8.89 ball diameters** across and **3.06** high versus **9.79** across and **3.52** high. Expect less margin near the posts and crossbar. A single defender also occupies more of the opening.
+The Rakettiliiga ball spans **2.81 car widths** versus **2.10** for the reference. Our goal spans **5.93 ball diameters** across and **2.04** high versus **9.79** across and **3.52** high. Expect less margin near the posts and crossbar. A single defender also occupies more of the opening.
 
 ### Driving and flight
 
@@ -271,28 +276,28 @@ The table gives reported values, a mathematical comparison at the same **car-len
 | Quantity | Rocket League | By car length, same time | Rakettiliiga |
 | --- | ---: | ---: | ---: |
 | Speed on throttle alone | 14.10 m/s | 56.0 m/s | 28 m/s |
-| Maximum car speed | 23 m/s | 91.4 m/s | 36 m/s |
+| Maximum car speed | 23 m/s | 91.4 m/s | 54 m/s |
 | Deceleration with throttle released | 5.25 m/s² | 20.9 m/s² | 22 m/s² |
 | Deceleration under full braking | 35 m/s² | 139.1 m/s² | 64 m/s² |
 | Gravity, downward | 6.50 m/s² | 25.8 m/s² | 18 m/s² |
-| Added ground boost | 9.92 m/s² | 39.4 m/s² | 32 m/s² |
-| Forward acceleration in boosted flight | 10.58 m/s² | 42.1 m/s² | 32 m/s² |
-| Initial upward jump speed | 2.92 m/s | 11.6 m/s | 9.6 m/s |
-| Jump rise, tap / full hold, estimated | 0.77 / 2.25 m | 3.08 / 8.94 m | 2.52 m either way |
-| Time aloft, tap / full hold, estimated | 0.98 / 1.72 s | 0.98 / 1.72 s | 1.06 s either way |
+| Added ground boost | 9.92 m/s² | 39.4 m/s² | 48 m/s² |
+| Forward acceleration in boosted flight | 10.58 m/s² | 42.1 m/s² | 48 m/s² |
+| Initial upward jump speed | 2.92 m/s | 11.6 m/s | 11.4 m/s |
+| Jump rise, tap / full hold, estimated | 0.77 / 2.25 m | 3.08 / 8.94 m | 3.56 / 9.11 m |
+| Time aloft, tap / full hold, estimated | 0.98 / 1.72 s | 0.98 / 1.72 s | 1.26 / 2.07 s |
 | Continuous boost from full charge | About 3 s | About 3 s | 3 s in a match, unlimited in Free play |
 | Physics updates | 120 Hz | 120 Hz | 120 Hz |
 | Maximum ball speed | 60 m/s | 238.5 m/s | 60 m/s |
 | Ball rebound speed normal to a fixed surface | About 60% | About 60% | 67% for impacts of 1 m/s or more |
 
-The [RLBot jump model](https://wiki.rlbot.org/v5/botmaking/jumping-physics/) adds lift for 0.025 to 0.20 s depending on the button hold. The estimates above integrate one upright, unboosted jump at 120 Hz with the wiki’s rounded values and brief downward force. Rise is measured from the starting height. The calculation excludes the second jump. Both games allow a second press in the air. In Rakettiliiga that press stays available until landing, and the first jump has the same height whether tapped or held.
+The [RLBot jump model](https://wiki.rlbot.org/v5/botmaking/jumping-physics/) adds lift for 0.025 to 0.20 s depending on the button hold. The estimates above integrate one upright, unboosted jump at 120 Hz with the wiki’s rounded values and brief downward force. Rise is measured from the starting height. The calculation excludes the second jump. Both games allow a second press in the air. In Rakettiliiga, a deliberate first jump opens a two-second window. Landing ends the window early.
 
-Using [documented boost and gravity](https://wiki.rlbot.org/v5/botmaking/useful-game-values/#physics), forward acceleration divided by gravity is 1.63 in boosted flight versus 1.78 in Rakettiliiga. The [10.58 m/s² figure](https://github.com/ZealanL/RocketSim/blob/c2baacb8f4b441dd8505e63c2aeb5a1679b60b02/src/RLConst.h#L52-L60) already includes [forward air throttle](https://github.com/RuairiOF/rl-physics/blob/771594d956761cbe27a338e2b6922e52c5f81a8c/docs/findings.md#L62-L70) in this comparison. With the jump impulse spent, the pitch needed to balance gravity is about 38° versus 34° in Rakettiliiga. At 45° the Model Y gains vertical speed more quickly, but the higher gravity also cuts the correction window after releasing boost. The calculation ignores the speed cap.
+Using [documented boost and gravity](https://wiki.rlbot.org/v5/botmaking/useful-game-values/#physics), forward acceleration divided by gravity is 1.63 in boosted flight versus 2.67 in Rakettiliiga. The [10.58 m/s² figure](https://github.com/ZealanL/RocketSim/blob/c2baacb8f4b441dd8505e63c2aeb5a1679b60b02/src/RLConst.h#L52-L60) already includes [forward air throttle](https://github.com/RuairiOF/rl-physics/blob/771594d956761cbe27a338e2b6922e52c5f81a8c/docs/findings.md#L62-L70) in this comparison. With the jump impulse spent, the pitch needed to balance gravity is about 38° versus 22° in Rakettiliiga. At 45° the Model Y gains vertical speed more quickly, but the higher gravity also cuts the correction window after releasing boost. The calculation ignores the speed cap.
 
 [Ground measurements](https://www.smish.dev/rocket_league/ground_control/) supply the reference braking and coasting values. In Rakettiliiga, forward acceleration at full throttle starts at 40 m/s² and falls towards 20 m/s² as the car approaches 28 m/s. Both games use boost pickups. [Ball measurements](https://www.smish.dev/rocket_league/ball_simulation_1/) describe the fraction of incoming normal speed retained on a bounce, which differs from the fraction of height recovered.
 
 ### What to test first
 
-1. **Time to defend.** Time the run back from the opposing goal on the 192 m pitch. Compare straight throttle with a boost route via midfield. One full tank lasts three seconds, enough for 108 m at top speed.
+1. **Time to defend.** Time the run back from the opposing goal on the 192 m pitch. Compare straight throttle with a boost route via midfield. One full tank lasts three seconds, enough for 162 m at top speed.
 2. **Shot placement.** Repeat the lob and record clean goals, post hits and crossbar hits. If shots feel cramped, widen only the opening before increasing ball size.
 3. **Air correction.** Compare an early double tap, a second jump after a quarter second and a late flip into the ball. Check whether players can aim before landing and keep the ball in view with the horizon level.
