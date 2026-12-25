@@ -38,6 +38,7 @@ import {
 } from './input'
 import { Session, HZ, PAINT, TEAM, neutral, modeNames, defaults, type TeamSize } from './session'
 import { difficulties } from './bots'
+import { MatchSignals, finalSeconds, seconds } from './matchSignals'
 import { teamMenu } from './teamMenu'
 import { EFFECTS } from './celebration'
 import { splitRects } from './positions'
@@ -57,6 +58,7 @@ import {
   setBoostSound,
   toggle,
   cue,
+  signal,
   unlock,
   audioLocked,
   restoreAudio,
@@ -217,6 +219,7 @@ let garage: Garage | undefined
 // Remember the split garage assignments for this visit. Controller indices
 // can change between browser sessions, so only the car choices persist.
 const garageSlots = new Map<string, number>()
+let signals = new MatchSignals()
 let highlight: Highlight | undefined
 let lineupFrom: 'matches' | 'pause' = 'matches'
 type Screen =
@@ -583,6 +586,7 @@ function setScreen(s: Screen) {
 }
 function start(session: Session, device?: string) {
   highlight = undefined
+  signals = new MatchSignals()
   game = session
   contact = listener(game)
   if (device) game.join(device, garageSlots.get(device))
@@ -1114,19 +1118,23 @@ function set(el: Element, s: string) {
 }
 function updateHUD(g: Session, views: ReturnType<World['draw']>) {
   ui.querySelector<HTMLElement>('.unlock')!.hidden = !audioLocked()
-  const time = Math.ceil(g.clock)
+  const time = seconds(g.clock)
+  const banner = ui.querySelector<HTMLElement>('.banner')!
+  const lights = String(seconds(g.countdown))
+  if (banner.dataset.lights !== lights) banner.dataset.lights = lights
   set(
-    ui.querySelector('.banner')!,
+    banner,
     g.remaining
       ? g.message
       : g.countdown > 0
-        ? String(Math.ceil(g.countdown))
+        ? lights
         : g.overtime
           ? 'Overtime'
           : '',
   )
   const board = ui.querySelector('.timebar')!
   if (g.mode !== 'practice') {
+    const left = finalSeconds(g)
     const label =
       '<b>' +
       g.scores[0] +
@@ -1136,7 +1144,8 @@ function updateHUD(g: Session, views: ReturnType<World['draw']>) {
       String(time % 60).padStart(2, '0') +
       '<b>' +
       g.scores[1] +
-      '</b>'
+      '</b>' +
+      (left ? '<span class="final-seconds" aria-hidden="true">' + left + '</span>' : '')
     if (board.innerHTML !== label) board.innerHTML = label
   }
   const stat = ui.querySelector('.status')!
@@ -1275,6 +1284,8 @@ function update(dt: number) {
         return
       }
     }
+    const sound = signals.update(game)
+    if (sound) signal(sound)
     if (prevPickups !== game.pickups) cue('refill')
     if (game.ended) setScreen('result')
     else engine(game)

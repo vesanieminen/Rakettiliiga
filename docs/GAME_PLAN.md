@@ -1,10 +1,10 @@
 # Rakettiliiga | Game plan
 
-**v0.15.0 · Desktop and mobile browsers · One to four local players · Noncommercial**
+**v0.15.1 · Desktop and mobile browsers · One to four local players · Noncommercial**
 
 Choose one of twelve arenas and customise your car in the Garage. Lob the ball, jump level, pitch the nose up and boost into a volley. Watch the finish in slow motion.
 
-[Play now](https://vesanieminen.github.io/Rakettiliiga/) · [Offline HTML](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html) · [Controls](#2-controls-and-garage) · [Arenas and physics](#3-arenas-and-the-simulation) · [Playtest](#4-playtest-v0150) · [Roadmap](#5-next-steps) · [Scale comparison](#7-how-the-prototype-compares-with-rocket-league)
+[Play now](https://vesanieminen.github.io/Rakettiliiga/) · [Offline HTML](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html) · [Controls](#2-controls-and-garage) · [Arenas and physics](#3-arenas-and-the-simulation) · [Playtest](#4-playtest-v0151) · [Roadmap](#5-next-steps) · [Scale comparison](#7-how-the-prototype-compares-with-rocket-league)
 
 ![An airborne white Model Y lining up a volley over a dark teal court at sunset](satama-concept.png)
 
@@ -35,7 +35,7 @@ Mint attacks the coral goal and Coral attacks the mint goal. Stripes, underglow 
 
 **Ball magnet.** This assist starts off. The match setting determines how each human starts against bots. Use D-pad right, M, Numpad 6 or the touch Magnet button to toggle it individually. A spiral shows the pull on a ball within 54 m. Attraction falls off over the outer 22 m. All magnets together can accelerate the ball by up to 32 m/s². Using the magnet does not count as a touch. The assist pauses during countdowns and respawns.
 
-**Kickoff.** Everyone faces the ball during the three-second countdown. In 1v1 both cars start in the middle, 36 m from the ball. In 2v2 the teams mirror each other at 36 m back and 10.5 m left or right of centre. This puts all four cars 37.5 m from the ball. In 2v1 the lone driver starts 37.5 m back in the middle. In 3v3 a third car covers the centre 52 m back. In 4v4 a pair starts 52 m back at offsets of ±25 m. Every slot has a mirrored opponent in even matches.
+**Kickoff.** Everyone faces the ball during the three-second countdown. Three red lights and beeps lead into a higher start tone. The last ten seconds of regulation have a separate countdown with double beeps for the last three. In 1v1 both cars start in the middle, 36 m from the ball. In 2v2 the teams mirror each other at 36 m back and 10.5 m left or right of centre. This puts all four cars 37.5 m from the ball. In 2v1 the lone driver starts 37.5 m back in the middle. In 3v3 a third car covers the centre 52 m back. In 4v4 a pair starts 52 m back at offsets of ±25 m. Every slot has a mirrored opponent in even matches.
 
 **Demolitions.** Boost into a rival nose-first to knock them out of play for 2.5 seconds. You need at least 33 m/s (about 119 km/h) of forward speed and more than 10 m/s of closing speed along the impact direction. Glancing blows and bumps between teammates leave both cars in play. The faster car survives the hit. At equal speeds both cars explode. The blast leaves a team-coloured shockwave, flying debris and smoke. In Free play, you can hit any other driver. A countdown shows when your car will return with full boost.
 
@@ -155,7 +155,7 @@ Open **Arenas** from the main menu or pause screen. Preview the courts with the 
 
 All twelve courts use the same physics, including tyre grip on ice. Mint and coral lights mark the goals. The ball’s stitched panels and luminous badges show its spin, and a ring on the floor marks the spot below it.
 
-| Element | v0.15.0 | Gameplay |
+| Element | v0.15.1 | Gameplay |
 | --- | --- | --- |
 | Court | 192 × 144 m, 36 m ceiling | The floor, four walls and ceiling flow into one continuous driving surface through 7.5 m bends. |
 | Goals | 32 m wide, 11 m high, 12 m deep | Cars and the ball can enter either goal. The curved net connects the floor, sides, back and inside roof. |
@@ -186,7 +186,7 @@ Momentum carries the car through an upper bend. On the flat ceiling, staying att
 
 A level tap rises 3.56 m. Holding for the full burn raises the peak to 9.11 m. Two short neutral taps 0.27 s apart reach 10.72 m without boost. On the ground at 28 m/s, releasing the throttle stops the car in 1.28 s over 17.70 m. Full braking takes 0.44 s and 6.01 m.
 
-## 4. Playtest v0.15.0
+## 4. Playtest v0.15.1
 
 ### Quick browser loop
 

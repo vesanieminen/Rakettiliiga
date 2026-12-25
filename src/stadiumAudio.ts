@@ -98,3 +98,35 @@ function perspective(game: Session, pos: Vector3) {
   }
   return { gain: 1 / (1 + (distance / 30) ** 1.43), pan }
 }
+
+// Short electronic race signals. Each pulse follows a simulated clock edge,
+// so no future beeps are queued while the game is paused.
+export function raceSignal(output: AudioNode, kind: import('./matchSignals').Signal) {
+  const at = output.context.currentTime
+  const ctx = output.context
+  function pulse(hz: number, level: number, length: number, delay = 0) {
+    const start = at + delay
+    const tone = ctx.createOscillator()
+    const envelope = ctx.createGain()
+    tone.frequency.value = hz
+    envelope.gain.setValueAtTime(0, start)
+    envelope.gain.linearRampToValueAtTime(level, start + 0.005)
+    envelope.gain.setValueAtTime(level * 0.85, start + length * 0.58)
+    envelope.gain.exponentialRampToValueAtTime(0.0001, start + length)
+    tone.connect(envelope).connect(output)
+    tone.start(start)
+    tone.stop(start + length)
+  }
+  if (kind === 'ready' || kind === 'go') {
+    const go = kind === 'go'
+    const hz = go ? 960 : 480
+    const length = go ? 0.46 : 0.19
+    pulse(hz, go ? 0.083 : 0.09, length)
+    pulse(hz * 2, 0.021, length * 0.75)
+    pulse(hz, 0.014, length, 0.093)
+  } else {
+    pulse(760, 0.062, 0.105)
+    pulse(1520, 0.026, 0.045)
+    if (kind === 'urgent') pulse(760, 0.055, 0.095, 0.155)
+  }
+}

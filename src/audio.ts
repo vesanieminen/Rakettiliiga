@@ -1,4 +1,4 @@
-import { celebration, fieldMix } from './stadiumAudio'
+import { celebration, fieldMix, raceSignal } from './stadiumAudio'
 import { Samples, decodeSamples } from './samples'
 import { soundUrl } from './assets'
 import { modelFor } from './garage'
@@ -133,6 +133,10 @@ export function toggle() {
   if (enabled) unlock()
   if (ctx) master.gain.setTargetAtTime(enabled ? 1 : 0, ctx.currentTime, 0.01)
 }
+export function signal(kind: import('./matchSignals').Signal) {
+  if (enabled && ctx?.state === 'running' && !document.hidden) raceSignal(master, kind)
+}
+
 const levels = { move: 0.105, press: 0.185, join: 0.36, magnetOn: 0.21, magnetOff: 0.2, refill: 0.39 }
 export function cue(name: keyof typeof levels) {
   if (!bank || !enabled || document.hidden) return

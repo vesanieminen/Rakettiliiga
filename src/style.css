@@ -1569,3 +1569,62 @@ h2 {
     margin: 8px 0 15px;
   }
 }
+
+/* Keep the last seconds below the shared clock, clear of the ball. */
+.final-seconds {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  place-items: center;
+  width: 1.4em;
+  height: 1.4em;
+  border-radius: 50%;
+  background: #071e2ded;
+  border: 2px solid currentColor;
+  color: #ffda80;
+  font: italic 800 clamp(21px, 4.2vmin, 42px)/1 var(--sport);
+  letter-spacing: 0;
+  animation: clock-pulse 220ms ease-out;
+}
+.timebar:has(.final-seconds) {
+  color: #ffda80;
+}
+@keyframes clock-pulse {
+  from { transform: translateX(-50%) scale(1.18); }
+}
+.banner[data-lights]:not([data-lights='0'])::before {
+  content: '';
+  display: block;
+  width: 2.45em;
+  height: 0.74em;
+  margin: 0 auto 0.1em;
+  border-radius: 0.18em;
+  background:
+    radial-gradient(circle at 20% 50%, #ff5346 0.21em, transparent 0.25em),
+    radial-gradient(circle at 50% 50%, var(--second, #394654) 0.21em, transparent 0.25em),
+    radial-gradient(circle at 80% 50%, var(--third, #394654) 0.21em, transparent 0.25em),
+    #071e2df5;
+}
+.banner[data-lights='2'],
+.banner[data-lights='1'] {
+  --second: #ff5346;
+}
+.banner[data-lights='1'] {
+  --third: #ff5346;
+}
+.split .banner[data-lights]:not([data-lights='0']) {
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: 0.18em;
+  font-size: clamp(26px, 7vmin, 58px);
+  padding: 0.04em 0.36em 0.1em 0.15em;
+  border-radius: 0.22em;
+  background: #071e2df5;
+}
+.split .banner[data-lights]:not([data-lights='0'])::before {
+  margin: 0;
+}
