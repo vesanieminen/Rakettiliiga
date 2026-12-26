@@ -46,4 +46,5 @@ const html = page
       `<script type="module">${js}</script>`,
   )
 writeFileSync(new URL('Rakettiliiga.html', dist), html)
-console.log(`dist/Rakettiliiga.html  ${(Buffer.byteLength(html) / 1e6).toFixed(2)} MB (offline)`)
+writeFileSync(new URL('Tesla-League.html', dist), html)
+console.log(`dist/Tesla-League.html  ${(Buffer.byteLength(html) / 1e6).toFixed(2)} MB (offline)`)

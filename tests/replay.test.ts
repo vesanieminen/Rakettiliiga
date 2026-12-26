@@ -38,7 +38,21 @@ test('replay stores the last three seconds up to the exact goal, independently o
   assert.equal(game.ball.pos.z, 0)
   assert.equal(reel.live, true)
   assert.equal(reel.frame, reel.final)
+  reel.time = 0.8
+  for (const car of reel.final.cars) {
+    if (car.respawn) {
+      assert.equal(reel.blastPose(car.id), undefined)
+      continue
+    }
+    const pose = reel.blastPose(car.id)!
+    assert(pose.pos.y > car.pos.y + 3)
+    assert(pose.q.angleTo(car.q) > 0.5)
+    reel.time = 1.2 + reel.duration + 0.8
+    assert.deepEqual(reel.blastPose(car.id), pose)
+    reel.time = 0.8
+  }
   reel.time = 1.2
+  assert.equal(reel.blastPose(mint.car.id), undefined)
   assert(!reel.live)
   assert.equal(reel.frame, clip.frames[0])
   assert.equal(reel.frame.cars[0].boost, false)

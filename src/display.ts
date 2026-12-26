@@ -84,14 +84,14 @@ export async function requestInstall() {
 
 export function installGuide() {
   if (!hosted)
-    return 'Open <a href="https://vesanieminen.github.io/Rakettiliiga/" target="_blank" rel="noopener">the game website</a> to install Rakettiliiga.'
-  if (installed) return 'Launch Rakettiliiga from its app icon to play without browser tabs.'
+    return 'Open <a href="https://vesanieminen.github.io/Rakettiliiga/" target="_blank" rel="noopener">the game website</a> to install Tesla League.'
+  if (installed) return 'Launch Tesla League from its app icon to play without browser tabs.'
   if (standalone()) return 'You’re already in the app. Your device controls which system bars stay visible.'
   if (hasPrompt())
-    return 'Install Rakettiliiga, then open its icon to play without browser tabs or an address bar.'
+    return 'Install Tesla League, then open its icon to play without browser tabs or an address bar.'
   if (appleMobile())
-    return 'In Safari, tap <b>Share</b> and choose <b>Add to Home Screen</b>. Turn on <b>Open as Web App</b> if shown, then tap <b>Add</b>. Open Rakettiliiga from its new icon.'
+    return 'In Safari, tap <b>Share</b> and choose <b>Add to Home Screen</b>. Turn on <b>Open as Web App</b> if shown, then tap <b>Add</b>. Open Tesla League from its new icon.'
   if (/Android/i.test(navigator.userAgent))
     return 'In Chrome, open the <b>⋮ menu</b> and choose <b>Install app</b> or <b>Add to Home screen</b>. Select <b>Install</b>, then launch the game from its icon.'
-  return 'In Chrome or Edge, choose <b>Install Rakettiliiga</b> in the address bar or browser menu. On Mac, use Safari’s <b>File → Add to Dock</b>. Open the app from its icon.'
+  return 'In Chrome or Edge, choose <b>Install Tesla League</b> in the address bar or browser menu. On Mac, use Safari’s <b>File → Add to Dock</b>. Open the app from its icon.'
 }

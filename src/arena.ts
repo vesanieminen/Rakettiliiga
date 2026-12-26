@@ -886,10 +886,11 @@ export function buildArena(scene: THREE.Scene, index = 0, high = false) {
   sky.repeat.x = -1
   addSky(scene, sky)
   const mirror = addCourt(scene, index, sky, high)
-  if (addition) landmarks(scene, index - 4, high)
+  let crowd
+  if (addition) crowd = landmarks(scene, index - 4, high)
   else if (index) buildLandscape(scene, index)
   else beams(scene)
   goal(scene, -1, high)
   goal(scene, 1, high)
-  return { sun, mirror }
+  return { sun, mirror, crowd }
 }

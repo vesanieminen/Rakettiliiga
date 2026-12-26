@@ -42,8 +42,8 @@ export async function browserRun(
     // isolation check can run on managed browsers that restrict file URLs.
     const base =
       standalone && process.env.OFFLINE_FILE_TEST === '1'
-        ? pathToFileURL('dist/Rakettiliiga.html').href
-        : server.resolvedUrls.local[0] + (standalone ? 'Rakettiliiga.html' : '')
+        ? pathToFileURL('dist/Tesla-League.html').href
+        : server.resolvedUrls.local[0] + (standalone ? 'Tesla-League.html' : '')
     const documentUrl = base + (auto ? '' : '?playtest')
     if (standalone) {
       // The distributable may never fetch anything after its own HTML.

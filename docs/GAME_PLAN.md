@@ -1,10 +1,10 @@
-# Rakettiliiga | Game plan
+# Tesla League | Game plan
 
-**v0.15.1 · Desktop and mobile browsers · One to four local players · Noncommercial**
+**v0.16.0 · Desktop and mobile browsers · One to four local players · Noncommercial**
 
 Choose one of twelve arenas and customise your car in the Garage. Lob the ball, jump level, pitch the nose up and boost into a volley. Watch the finish in slow motion.
 
-[Play now](https://vesanieminen.github.io/Rakettiliiga/) · [Offline HTML](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html) · [Controls](#2-controls-and-garage) · [Arenas and physics](#3-arenas-and-the-simulation) · [Playtest](#4-playtest-v0151) · [Roadmap](#5-next-steps) · [Scale comparison](#7-how-the-prototype-compares-with-rocket-league)
+[Play now](https://vesanieminen.github.io/Rakettiliiga/) · [Offline HTML](https://vesanieminen.github.io/Rakettiliiga/Tesla-League.html) · [Controls](#2-controls-and-garage) · [Arenas and physics](#3-arenas-and-the-simulation) · [Playtest](#4-playtest-v0160) · [Roadmap](#5-next-steps) · [Scale comparison](#7-how-the-prototype-compares-with-rocket-league)
 
 ![An airborne white Model Y lining up a volley over a dark teal court at sunset](satama-concept.png)
 
@@ -12,7 +12,7 @@ Choose one of twelve arenas and customise your car in the Garage. Lob the ball, 
 
 ## 1. Play together
 
-**Free play** starts immediately with one to four local players, one shared ball and unlimited boost. There is no clock or opposing bot. After a goal, the ball returns to midfield. Reset your own car independently, reset the shared ball, or launch a repeatable lob for a teammate.
+**Free play** starts immediately with one to four local players, one shared ball and unlimited boost. There is no clock or opposing bot. After a goal, all cars return to their starting lanes and the ball returns to midfield. Reset your own car independently, reset the shared ball, or launch a repeatable lob for a teammate.
 
 **Play match** lets you drive or watch. Select the team size and bot difficulty before kickoff. Press left or right on Play vs bots, Spectate, Co-op vs bots or Choose teams to change the size. Co-op starts at 2v2.
 
@@ -155,7 +155,7 @@ Open **Arenas** from the main menu or pause screen. Preview the courts with the 
 
 All twelve courts use the same physics, including tyre grip on ice. Mint and coral lights mark the goals. The ball’s stitched panels and luminous badges show its spin, and a ring on the floor marks the spot below it.
 
-| Element | v0.15.1 | Gameplay |
+| Element | v0.16.0 | Gameplay |
 | --- | --- | --- |
 | Court | 192 × 144 m, 36 m ceiling | The floor, four walls and ceiling flow into one continuous driving surface through 7.5 m bends. |
 | Goals | 32 m wide, 11 m high, 12 m deep | Cars and the ball can enter either goal. The curved net connects the floor, sides, back and inside roof. |
@@ -186,7 +186,7 @@ Momentum carries the car through an upper bend. On the flat ceiling, staying att
 
 A level tap rises 3.56 m. Holding for the full burn raises the peak to 9.11 m. Two short neutral taps 0.27 s apart reach 10.72 m without boost. On the ground at 28 m/s, releasing the throttle stops the car in 1.28 s over 17.70 m. Full braking takes 0.44 s and 6.01 m.
 
-## 4. Playtest v0.15.1
+## 4. Playtest v0.16.0
 
 ### Quick browser loop
 
@@ -246,13 +246,13 @@ Compare positioning and scoring rates across all three bot difficulties. Online 
 
 The [project](https://github.com/vesanieminen/Rakettiliiga) uses TypeScript, Three.js, the Gamepad API and WebGL 2. A single renderer draws each view into a separate rectangle and adjusts resolution as frame times change. Web Audio decodes [38 sounds](../src/samples.ts) once and mixes them as you play. The game caches the compressed audio with the rest of the build for offline play.
 
-`npm run build` creates the site in `dist/` and a standalone `dist/Rakettiliiga.html`. The site includes a manifest and a service worker scoped to the game. The [worker](../src/sw.js) verifies and saves a complete build before activating. Each open game compares its release with the active worker and [reloads at the main menu](../src/updates.ts). The visible version comes from the running game bundle. The [update test](../tests/update.mjs) simulates a failed release, a foreground update, an update during play and an offline relaunch. The single HTML file embeds its assets and runs independently. GitHub Actions publishes both. Share the [game link](https://vesanieminen.github.io/Rakettiliiga/) for a preview of the [main menu](../public/social/main-menu.png). For offline play, right-click [Rakettiliiga.html](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html), choose **Save link as** and open the saved file in a WebGL 2 browser.
+`npm run build` creates the site in `dist/` and a standalone `dist/Tesla-League.html`. The site includes a manifest and a service worker scoped to the game. The [worker](../src/sw.js) verifies and saves a complete build before activating. Each open game compares its release with the active worker and [reloads at the main menu](../src/updates.ts). The visible version comes from the running game bundle. The [update test](../tests/update.mjs) simulates a failed release, a foreground update, an update during play and an offline relaunch. The single HTML file embeds its assets and runs independently. GitHub Actions publishes both. Share the [game link](https://vesanieminen.github.io/Rakettiliiga/) for a preview of the [main menu](../public/social/main-menu.png). For offline play, right-click [Tesla-League.html](https://vesanieminen.github.io/Rakettiliiga/Tesla-League.html), choose **Save link as** and open the saved file in a WebGL 2 browser.
 
 [BloxBloger’s 2026 Tesla Model Y Performance](https://sketchfab.com/3d-models/2026-tesla-model-y-performance-8a0bc252f9da4015a02a7bd99efd4847) is licensed under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). The game uses an adapted copy of the [Showroom GLB](https://github.com/vesanieminen/showroom/blob/ce9c1e592cd92ff33707f83f1667e4ba9a0064ec/public/models/model-y.glb). Preserve the author, source, licence and modifications in the [asset notices](../ASSETS.md) and in-game credits. Commercial use requires permission or a replacement asset.
 
 ## 7. How the prototype compares with Rocket League
 
-**The end-to-end run takes about 20% longer in Rakettiliiga.** A straight run between goal lines spans 40.1 Model Y lengths here and about 85 Octane collision-box lengths in standard Rocket League. At a sustained maximum speed the run takes 5.33 s here and 4.45 s there. Both times assume a flying start and enough boost to maintain speed.
+**The end-to-end run takes about 20% longer in Tesla League.** A straight run between goal lines spans 40.1 Model Y lengths here and about 85 Octane collision-box lengths in standard Rocket League. At a sustained maximum speed the run takes 5.33 s here and 4.45 s there. Both times assume a flying start and enough boost to maintain speed.
 
 ### How to read the scale
 
@@ -266,7 +266,7 @@ The [project](https://github.com/vesanieminen/Rakettiliiga) uses TypeScript, Thr
 
 All dimensions are in metres. The two middle columns show hypothetical sizes using a single multiplier throughout each column. Each starts from the same standard field. The last column shows the dimensions shared by all twelve playable arenas.
 
-| Measurement | Rocket League | By car length | By car width | Rakettiliiga |
+| Measurement | Rocket League | By car length | By car width | Tesla League |
 | --- | ---: | ---: | ---: | ---: |
 | Pitch length, excluding goals | 102.40 | 407.0 | 226.8 | 192 |
 | Pitch width | 81.92 | 325.6 | 181.4 | 144 |
@@ -278,13 +278,13 @@ All dimensions are in metres. The two middle columns show hypothetical sizes usi
 
 [RLBot’s field measurements](https://wiki.rlbot.org/v5/botmaking/useful-game-values/#basic-dimensions) give half-width and half-length to the walls, and the distance from goal centre to each post. The table doubles these distances. [RocketSim](https://github.com/ZealanL/RocketSim/blob/c2baacb8f4b441dd8505e63c2aeb5a1679b60b02/src/RLConst.h#L12-L16) agrees on the 20.48 m ceiling. [RLGym](https://github.com/RLGym/rlgym/blob/2fc8d435663454b7fe45d2556777efd65cba8c2d/rlgym/rocket_league/common_values.py#L1-L18) lists 20.44 m. The [ball radius is 0.9125 m](https://github.com/RLGym/rlgym/blob/2fc8d435663454b7fe45d2556777efd65cba8c2d/rlgym/rocket_league/common_values.py#L65-L66), while its centre rests 0.9315 m above the floor.
 
-The Rakettiliiga ball spans **2.81 car widths** versus **2.10** for the reference. Our goal spans **5.93 ball diameters** across and **2.04** high versus **9.79** across and **3.52** high. Expect less margin near the posts and crossbar. A single defender also occupies more of the opening.
+The Tesla League ball spans **2.81 car widths** versus **2.10** for the reference. Our goal spans **5.93 ball diameters** across and **2.04** high versus **9.79** across and **3.52** high. Expect less margin near the posts and crossbar. A single defender also occupies more of the opening.
 
 ### Driving and flight
 
 The table gives reported values, a mathematical comparison at the same **car-length scale and elapsed time**, and the running prototype. For the middle column, linear distance, speed and acceleration each multiply by 3.975. Time, angles and dimensionless ratios stay the same. This exercise illustrates the effect of the scale choice. The last column gives current playtest values.
 
-| Quantity | Rocket League | By car length, same time | Rakettiliiga |
+| Quantity | Rocket League | By car length, same time | Tesla League |
 | --- | ---: | ---: | ---: |
 | Speed on throttle alone | 14.10 m/s | 56.0 m/s | 28 m/s |
 | Maximum car speed | 23 m/s | 91.4 m/s | 54 m/s |
@@ -301,11 +301,11 @@ The table gives reported values, a mathematical comparison at the same **car-len
 | Maximum ball speed | 60 m/s | 238.5 m/s | 60 m/s |
 | Ball rebound speed normal to a fixed surface | About 60% | About 60% | 67% for impacts of 1 m/s or more |
 
-The [RLBot jump model](https://wiki.rlbot.org/v5/botmaking/jumping-physics/) adds lift for 0.025 to 0.20 s depending on the button hold. The estimates above integrate one upright, unboosted jump at 120 Hz with the wiki’s rounded values and brief downward force. Rise is measured from the starting height. The calculation excludes the second jump. Both games allow a second press in the air. In Rakettiliiga, a deliberate first jump opens a two-second window. Landing ends the window early.
+The [RLBot jump model](https://wiki.rlbot.org/v5/botmaking/jumping-physics/) adds lift for 0.025 to 0.20 s depending on the button hold. The estimates above integrate one upright, unboosted jump at 120 Hz with the wiki’s rounded values and brief downward force. Rise is measured from the starting height. The calculation excludes the second jump. Both games allow a second press in the air. In Tesla League, a deliberate first jump opens a two-second window. Landing ends the window early.
 
-Using [documented boost and gravity](https://wiki.rlbot.org/v5/botmaking/useful-game-values/#physics), forward acceleration divided by gravity is 1.63 in boosted flight versus 2.67 in Rakettiliiga. The [10.58 m/s² figure](https://github.com/ZealanL/RocketSim/blob/c2baacb8f4b441dd8505e63c2aeb5a1679b60b02/src/RLConst.h#L52-L60) already includes [forward air throttle](https://github.com/RuairiOF/rl-physics/blob/771594d956761cbe27a338e2b6922e52c5f81a8c/docs/findings.md#L62-L70) in this comparison. With the jump impulse spent, the pitch needed to balance gravity is about 38° versus 22° in Rakettiliiga. At 45° the Model Y gains vertical speed more quickly, but the higher gravity also cuts the correction window after releasing boost. The calculation ignores the speed cap.
+Using [documented boost and gravity](https://wiki.rlbot.org/v5/botmaking/useful-game-values/#physics), forward acceleration divided by gravity is 1.63 in boosted flight versus 2.67 in Tesla League. The [10.58 m/s² figure](https://github.com/ZealanL/RocketSim/blob/c2baacb8f4b441dd8505e63c2aeb5a1679b60b02/src/RLConst.h#L52-L60) already includes [forward air throttle](https://github.com/RuairiOF/rl-physics/blob/771594d956761cbe27a338e2b6922e52c5f81a8c/docs/findings.md#L62-L70) in this comparison. With the jump impulse spent, the pitch needed to balance gravity is about 38° versus 22° in Tesla League. At 45° the Model Y gains vertical speed more quickly, but the higher gravity also cuts the correction window after releasing boost. The calculation ignores the speed cap.
 
-[Ground measurements](https://www.smish.dev/rocket_league/ground_control/) supply the reference braking and coasting values. In Rakettiliiga, forward acceleration at full throttle starts at 40 m/s² and falls towards 20 m/s² as the car approaches 28 m/s. Both games use boost pickups. [Ball measurements](https://www.smish.dev/rocket_league/ball_simulation_1/) describe the fraction of incoming normal speed retained on a bounce, which differs from the fraction of height recovered.
+[Ground measurements](https://www.smish.dev/rocket_league/ground_control/) supply the reference braking and coasting values. In Tesla League, forward acceleration at full throttle starts at 40 m/s² and falls towards 20 m/s² as the car approaches 28 m/s. Both games use boost pickups. [Ball measurements](https://www.smish.dev/rocket_league/ball_simulation_1/) describe the fraction of incoming normal speed retained on a bounce, which differs from the fraction of height recovered.
 
 ### What to test first
 

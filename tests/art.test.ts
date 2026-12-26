@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Box3, Mesh, Scene, Triangle, Vector3 } from 'three'
+import { Box3, Mesh, ShaderMaterial, BufferGeometry, Scene, Triangle, Vector3 } from 'three'
 import { panelGeometry } from '../src/ball.ts'
 import { expansion, landmarks } from '../src/landmarks.ts'
 import { halfWidth, height, line, back, post, bar } from '../src/goal.ts'
@@ -46,4 +46,20 @@ test('landmark triangles clear the walls, goal tunnels and ceiling in both modes
           assert.fail(arena.name + ' scenery intersects court near ' + triangle.a.toArray().join(', '))
       }
     }
+})
+
+test('Katsomo spectators wave, celebrate and settle in both detail modes', () => {
+  for (const high of [false, true]) {
+    const scene = new Scene()
+    const animate = landmarks(scene, 0, high)!
+    const fans = scene.getObjectByName('Katsomo crowd') as Mesh<BufferGeometry, ShaderMaterial>
+    const { clock, cheer } = fans.material.uniforms
+    animate(1, false, 1)
+    assert.equal(clock.value, 1)
+    assert.equal(cheer.value, 0)
+    animate(1.3, true, 0.3)
+    assert(cheer.value > 0.9)
+    animate(3, false, 1.7)
+    assert(cheer.value < 0.05)
+  }
 })

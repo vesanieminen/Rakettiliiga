@@ -291,7 +291,7 @@ export class Session {
     }
   }
 
-  position(p: Driver, returning = false) {
+  position(p: Driver, returning = false, resetting = false) {
     const c = this.resetCar(p)
     const practice = this.mode === 'practice'
     const end = !practice && p.team === 1 ? -1 : 1
@@ -302,6 +302,7 @@ export class Session {
       : [lane, 9, -9, 18, -18, 27, -27]
     for (const x of lanes) {
       c.pos.set(end * x, 0.83, (returning ? returnDepth : practice ? 24 : kickoff) * end)
+      if (resetting) break
       if (
         this.ball.pos.distanceTo(c.pos) > ballRadius + 2.8 &&
         !this.drivers.some((d) => d !== p && !d.car.respawn && d.car.pos.distanceTo(c.pos) < 6)
@@ -316,7 +317,7 @@ export class Session {
     if (this.mode === 'teams') this.kickoffSide = -Math.sign(this.kickoffSide) * (0.7 + Math.random() * 0.6)
     this.fuel.reset()
     this.ball = spawnBall()
-    if (this.mode === 'practice') for (const p of this.drivers) this.position(p)
+    if (this.mode === 'practice') for (const p of this.drivers) this.position(p, false, true)
     else this.lineUp()
     this.countdown = this.mode !== 'practice' && !this.waiting ? 3 : 0
   }
@@ -416,7 +417,8 @@ export class Session {
           return
         }
         this.restart()
-      } else this.ball = spawnBall()
+      } else if (this.mode === 'practice') this.restart()
+      else this.ball = spawnBall()
     }
     if (match && !this.overtime) {
       this.clock = Math.max(0, this.clock - dt)

@@ -410,6 +410,12 @@ export class World {
     const target = new V(end.x * 0.45, bar * 0.54, side * (line - 1))
     const orbit = highlight?.live ? 6 - age * 4 : -5 - Math.max(0, age) * 2
     cam.position.set(end.x * 0.45 + orbit, bar * 0.7, side * (line - post * (highlight ? 2.15 : 2.75)))
+    if (highlight && age >= 0) {
+      const rise = T.MathUtils.smoothstep(age, 0, 1.2)
+      cam.position.z -= side * 15 * rise
+      cam.position.y += 6 * rise
+      target.y += 3 * rise
+    }
     if (highlight && age < 0) {
       const aim = highlight.frame.ball.pos
       // Settle into a wider view before the shot crosses the line.
@@ -443,6 +449,7 @@ export class World {
     cameraPreview = false,
   ) {
     this.elapsed += dt
+    this.rig?.crowd?.(this.elapsed, !!highlight && highlight.age >= 0, dt)
     const renderer = this.renderer
     const w = innerWidth,
       h = innerHeight
@@ -519,8 +526,9 @@ export class World {
       if (body && (snapshot?.magnet ?? p?.magnet) && (frame || !game?.countdown) && this.ball.visible)
         this.magnets.draw(ball.position, body.pos, highlight?.age ?? this.elapsed)
       if (snapshot) {
-        view.root.position.copy(snapshot.pos)
-        view.root.quaternion.copy(snapshot.q)
+        const pose = highlight!.blastPose(i) ?? snapshot
+        view.root.position.copy(pose.pos)
+        view.root.quaternion.copy(pose.q)
         view.update(
           highlight!.age >= 0 ? 0 : dt * 0.8,
           snapshot.speed,

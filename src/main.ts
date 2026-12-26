@@ -427,7 +427,7 @@ function setScreen(s: Screen) {
     ui.innerHTML = `<section class="home">
       <div class="location"><span class="flag"></span>${venues.name.toUpperCase()}<span class="country">&nbsp; / &nbsp; ${venues.active === 6 ? 'SPACE' : 'FINLAND'}</span></div>
       <div class="home-menu">
-        <h1 aria-label="Rakettiliiga">RAKETTI<span>LIIGA<svg viewBox="0 0 96 40"><path d="M0 39 16 1h16L16 39zm23 0L39 1h16L39 39zm23 0L62 1h15L61 39Z"/><circle cx="85" cy="11" r="10"/></svg></span></h1>
+        <h1 aria-label="Tesla League">TESLA<span>LEAGUE<svg viewBox="0 0 96 40"><path d="M0 39 16 1h16L16 39zm23 0L39 1h16L39 39zm23 0L62 1h15L61 39Z"/><circle cx="85" cy="11" r="10"/></svg></span></h1>
         <div class="home-actions">${action('practice', 'Free play', 'play')}${action('matches', 'Play match', 'match')}${action('garage', 'Garage', 'garage')}${action('arenas', 'Arenas', 'arenas')}</div>
         <small>${svg('players')}1–4 players &nbsp;·&nbsp; Local split screen</small>
       </div>
@@ -441,14 +441,14 @@ function setScreen(s: Screen) {
   } else {
     let title = '',
       content = '',
-      kicker = 'Rakettiliiga'
+      kicker = 'Tesla League'
     if (s === 'matches') {
       kicker = venues.name + ' · 3 minutes · Sudden death on ties'
       title = 'Play match'
       content = matchMenu()
     }
     if (s === 'install') {
-      kicker = 'Rakettiliiga'
+      kicker = 'Tesla League'
       title = canInstall() ? 'Play as an app' : 'Fullscreen'
       content =
         `<div class="install-copy">${installGuide()}</div>` +
@@ -503,7 +503,7 @@ function setScreen(s: Screen) {
     if (s === 'credits') {
       title = 'Credits'
       content =
-        '<p>Rakettiliiga · A noncommercial car-soccer game.</p><p><a target="_blank" rel="noopener" href="https://sketchfab.com/3d-models/2026-tesla-model-y-performance-8a0bc252f9da4015a02a7bd99efd4847">2026 Tesla Model Y Performance</a> by BloxBloger, <a target="_blank" rel="noopener" href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>. Adapted via <a target="_blank" rel="noopener" href="https://github.com/vesanieminen/showroom/blob/main/ASSETS.md">Showroom</a>. Simplified meshes, separate wheel pivots, custom paint, lights and boost effects.</p><p>Model 3 by Ameer Studio, Model S by 3D Hawk, Model X by jokergamer, Roadster by metarex.4d and Semi by Oleksii Rozumnyi. Adapted from CC BY 4.0 models via CyberUI. Cybertruck by CyberUI contributors under the MIT licence. The Cybercab and 2026 Roadster Rocket were modelled for this game.</p><p>Built with Three.js. Barlow typefaces by Jeremy Tribby. Independent project, unaffiliated with Tesla. <a target="_blank" rel="noopener" href="' +
+        '<p>Tesla League · A noncommercial car-soccer game.</p><p><a target="_blank" rel="noopener" href="https://sketchfab.com/3d-models/2026-tesla-model-y-performance-8a0bc252f9da4015a02a7bd99efd4847">2026 Tesla Model Y Performance</a> by BloxBloger, <a target="_blank" rel="noopener" href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>. Adapted via <a target="_blank" rel="noopener" href="https://github.com/vesanieminen/showroom/blob/main/ASSETS.md">Showroom</a>. Simplified meshes, separate wheel pivots, custom paint, lights and boost effects.</p><p>Model 3 by Ameer Studio, Model S by 3D Hawk, Model X by jokergamer, Roadster by metarex.4d and Semi by Oleksii Rozumnyi. Adapted from CC BY 4.0 models via CyberUI. Cybertruck by CyberUI contributors under the MIT licence. The Cybercab and 2026 Roadster Rocket were modelled for this game.</p><p>Built with Three.js. Barlow typefaces by Jeremy Tribby. Independent project, unaffiliated with Tesla. <a target="_blank" rel="noopener" href="' +
         noticesUrl +
         '">Asset licences</a></p>' +
         action('back', 'Back', 'back')
@@ -1416,5 +1416,5 @@ async function boot() {
 boot().catch((err) => {
   console.error(err)
   loading.querySelector('p')!.textContent =
-    'Could not open Rakettiliiga. Check WebGL 2 and reload. ' + String(err)
+    'Could not open Tesla League. Check WebGL 2 and reload. ' + String(err)
 })

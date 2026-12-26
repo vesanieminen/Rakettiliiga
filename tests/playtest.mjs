@@ -143,6 +143,8 @@ await browserRun(
     await capture('boost')
     const scored = await tick(126)
     assert.equal(scored.goals, 1)
+    assert.equal(scored.players[0].pos[2], 24)
+    assert.equal(scored.players[0].speed, 0)
     assert.equal(scored.replay.scorer, 0)
     assert.equal(scored.replay.effect, 1)
     assert(scored.replay.live)

@@ -1,3 +1,4 @@
+import { crowd } from './crowd'
 import * as T from 'three'
 import { Scenery, randomStream } from './scenery'
 type Point = [number, number, number]
@@ -289,6 +290,8 @@ function tower(
 
 // Distribute spectators and lights in raked tiers on a superellipse.
 function stadium(m: Scenery, high: boolean) {
+  const seats: number[] = [],
+    shirts: number[] = []
   const r = m.random,
     div = 88
   const point = (k: number, rise: number, depth: number): Point => {
@@ -311,18 +314,16 @@ function stadium(m: Scenery, high: boolean) {
       m.beam(point(k, y, y), point(k + 1, y, y), 0.7, 0x26314f, 3.7)
       m.beam(point(k, y + 1.6, y - 0.5), point(k + 1, y + 1.6, y - 0.5), 0.44, color)
       if (k % 6 === 0) continue
-      for (let j = 0; j < (high ? 100 : 52); j++) {
-        const t = k + 0.89 * r(),
-          a = r() * 9.3
-        const p = (u: number, v: number) => point(t + u, 2 + y + a + v, y + a * 1.1)
-        m.face(
-          [color, 0xffeee0, 0x34446f, 0x517bd5, 0xffcf61, color][Math.floor(r() * 6)],
-          p(0, 0),
-          p(0.063, 0),
-          p(0.058, 0.82),
-          p(0.01, 0.82),
-          0.6 + r(),
-        )
+      const rows = high ? 6 : 4
+      for (let row = 0; row < rows; row++) {
+        const rise = (row * 9) / rows
+        const columns = Math.round((high ? 6 : 4) + (y + rise) / 12)
+        for (let col = 0; col < columns; col++) {
+          const t = k + ((col + 0.35 + r() * 0.3) * 0.93) / columns
+          seats.push(...point(t, y + 1.1 + rise, y + rise * 1.1), r() * 100)
+          const kit = [color, 0xffeee0, 0x34446f, 0x517bd5, 0xffcf61, color][Math.floor(r() * 6)]
+          shirts.push(...new T.Color(kit).multiplyScalar(0.6 + r() * 0.7).toArray())
+        }
       }
     }
     const roof = (k: number) => 42 + 4 * cos((k * tau) / 11)
@@ -342,6 +343,7 @@ function stadium(m: Scenery, high: boolean) {
         }
     }
   }
+  return { seats, shirts }
 }
 
 function city(m: Scenery) {
@@ -383,13 +385,7 @@ function orbit(m: Scenery) {
       for (let i = -4; i <= 4; i++) {
         const p = (u: number, v: number): Point => [x + s * v * 0.49, 30 + v, z + i * 8 + u]
         for (const k of [-1, 1]) {
-          m.face(
-            i % 2 ? 0x334894 : 0x2b3e80,
-            p(-3.8, k * 2),
-            p(3.8, k * 2),
-            p(3.8, k * 14),
-            p(-3.8, k * 14),
-          )
+          m.face(i % 2 ? 0x334894 : 0x2b3e80, p(-3.8, k * 2), p(3.8, k * 2), p(3.8, k * 14), p(-3.8, k * 14))
           m.beam(p(-3.8, k * 14), p(3.8, k * 14), 0.28, 0xeecc8a)
           m.beam(p(3.8, k * 2), p(3.8, k * 14), 0.32, 0xc9c5a6)
           for (let j = 1; j < 8; j++)
@@ -642,7 +638,12 @@ function summit(m: Scenery) {
 
 export function landmarks(scene: T.Scene, id: number, high: boolean) {
   const m = new Scenery()
-  const draw = [stadium, city, orbit, seabed, coast, forest, steel, summit][id]
+  if (id === 0) {
+    const { seats, shirts } = stadium(m, high)
+    m.add(scene)
+    return crowd(scene, seats, shirts)
+  }
+  const draw = [city, orbit, seabed, coast, forest, steel, summit][id - 1]
   draw(m, high)
   m.add(scene)
 }

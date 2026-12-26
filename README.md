@@ -1,12 +1,12 @@
-# Rakettiliiga · v0.15.1
+# Tesla League · v0.16.0
 
-[Play in your browser](https://vesanieminen.github.io/Rakettiliiga/) · [Offline HTML](https://vesanieminen.github.io/Rakettiliiga/Rakettiliiga.html) · [Controls](#controls) · [Game plan](docs/GAME_PLAN.md) · [Physics comparison](docs/GAME_PLAN.md#7-how-the-prototype-compares-with-rocket-league) · [Credits and licences](ASSETS.md)
+[Play in your browser](https://vesanieminen.github.io/Rakettiliiga/) · [Offline HTML](https://vesanieminen.github.io/Rakettiliiga/Tesla-League.html) · [Controls](#controls) · [Game plan](docs/GAME_PLAN.md) · [Physics comparison](docs/GAME_PLAN.md#7-how-the-prototype-compares-with-rocket-league) · [Credits and licences](ASSETS.md)
 
 Play car soccer with up to four local drivers, or watch up to eight bots compete. Pick one of nine Teslas and take on friends or bots in twelve arenas. Drive up the wall, jump off the glass ceiling and boost into a volley.
 
-[![Rakettiliiga main menu at Satama](public/social/main-menu.png)](https://vesanieminen.github.io/Rakettiliiga/)
+[![Tesla League main menu at Satama](public/social/main-menu.png)](https://vesanieminen.github.io/Rakettiliiga/)
 
-Share the **Play in your browser** link for a preview of the main menu. To play offline, right-click **Offline HTML**, choose **Save link as**, then open `Rakettiliiga.html` in a desktop browser with WebGL 2. The file includes the game and its assets.
+Share the **Play in your browser** link for a preview of the main menu. To play offline, right-click **Offline HTML**, choose **Save link as**, then open `Tesla-League.html` in a desktop browser with WebGL 2. The file includes the game and its assets.
 
 ## Fullscreen and Home Screen play
 
@@ -88,7 +88,7 @@ Open **Arenas** from the main menu or pause screen. Use the D-pad, shoulder butt
 | **Valimo** | A steelworks at night with glowing furnaces and showers of sparks |
 | **Huippu** | Gondolas above a mountain observatory |
 
-The ball is 5.4 m across. Every pitch measures 192 × 144 m with a 36 m ceiling. Each goal is 32 m wide, 11 m high and 12 m deep. Boost into an empty goal to climb the back net, follow the inside roof and emerge above the crossbar. Only the ball scores.
+The ball is 5.4 m across. Every pitch measures 192 × 144 m with a 36 m ceiling. Each goal is 32 m wide, 11 m high and 12 m deep. Boost into an empty goal to climb the back net, follow the inside roof and emerge above the crossbar. Only the ball scores. A goal throws the cars into the air in slow motion. In Katsomo, fans wave from the stands and jump to celebrate. Free play resets every car and the ball after each goal.
 
 ![The twelve arenas in High detail](docs/arenas.jpg)
 
@@ -197,9 +197,9 @@ npm run check
 On Linux you can also set `CHROMIUM_BIN` to an installed Chromium executable. The test runner detects `/usr/bin/chromium` automatically.
 
 1. `npm test` exercises the 120 Hz physics and session code.
-2. `npm run build` type-checks and generates the static site in `dist/` and the standalone file `dist/Rakettiliiga.html`.
+2. `npm run build` type-checks and generates the static site in `dist/` and the standalone file `dist/Tesla-League.html`.
 3. `npm run playtest` serves the build under `/Rakettiliiga/`. Playwright checks gameplay, split screens, virtual gamepads, mouse and keyboard input, both rendering modes, touch gestures and controller handoff in Chromium. It also checks fullscreen, installation eligibility, offline driving with audio after an interruption and automatic updates before and during a match.
-4. Review the screenshots and audio in `test-results/` and repeat the [controller drills](docs/GAME_PLAN.md#4-playtest-v0151) on hardware to check input response, sound and four-player performance.
+4. Review the screenshots and audio in `test-results/` and repeat the [controller drills](docs/GAME_PLAN.md#4-playtest-v0160) on hardware to check input response, sound and four-player performance.
 
 The production build generates a versioned service worker from the game files in `dist/`. Use `npm run preview` on localhost or serve the build over HTTPS to test installation. To regenerate the app icons from [the master artwork](docs/icon.png), run `sh scripts/icons.sh` with ImageMagick installed.
 
