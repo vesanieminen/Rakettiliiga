@@ -1,3 +1,4 @@
+import { AnimationBatch } from './motion'
 import * as T from 'three'
 import { halfWidth, height as ceiling, line as goalLine, post, back } from './goal'
 
@@ -358,6 +359,9 @@ type P = [number, number, number]
 // Bake the ambient shading and join all opaque scenery into a single draw.
 // Prism faces carry their own light levels, including illuminated inlays.
 export class Scenery {
+  private animation = new AnimationBatch()
+  move = this.animation.set.bind(this.animation)
+  constructor(private clock = { value: 0 }) {}
   private positions: number[] = []
   private colors: number[] = []
   private indices: number[] = []
@@ -409,6 +413,7 @@ export class Scenery {
     const first = this.positions.length / 3
     const rgb = this.tint.setHex(color).multiplyScalar(brightness)
     for (const p of d ? [a, b, c, d] : [a, b, c]) {
+      this.animation.vertex(this.positions.length / 3)
       this.positions.push(...p)
       this.colors.push(rgb.r, rgb.g, rgb.b)
     }
@@ -453,7 +458,11 @@ export class Scenery {
     geo.setIndex(this.indices)
     geo.setAttribute('position', new T.Float32BufferAttribute(this.positions, 3))
     geo.setAttribute('color', new T.Float32BufferAttribute(this.colors, 3))
-    scene.add(new T.Mesh(geo, new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })))
+    const material = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })
+    this.animation.apply(geo, material, this.clock)
+    const mesh = new T.Mesh(geo, material)
+    mesh.frustumCulled = false
+    scene.add(mesh)
   }
 }
 
@@ -621,9 +630,11 @@ function quarry(m: Scenery) {
     m.box(x, 38, z, 1, 9, 1, paint)
     for (const i of [-16, 21, 39]) m.beam([x, 42, z], [x + i * s, 34.8, z], 0.16, steel)
     const load = x + 13 * s
+    m.move('crane', s)
     for (const i of [-0.5, 0.5]) m.box(load + i, 26, z, 0.11, 13, 0.1, steel)
     m.box(load, 19.5, z, 1.55, 1.5, 1.6, paint)
     m.box(load, 18.3, z, 0.33, 1.5, 0.3, steel)
+    m.move()
 
     for (let i = -6; i <= 6; i++) {
       const z = i * 14,
@@ -723,6 +734,7 @@ function garden(m: Scenery) {
       const height = 5 + rand() ** 1.4 * 21
       const top: P = [x + (rand() - 0.5) * 8, height, z + rand() * 4]
       m.beam([x, -2, z], top, 0.75, 0x55452f)
+      m.move('frond', ...top)
       // Curved fronds consist of two differently lit blade halves.
       for (let k = 0; k < 9; k++) {
         const a = k * 2.4 + i * 3.47,
@@ -749,6 +761,7 @@ function garden(m: Scenery) {
         }
       }
     }
+    m.move()
     for (let i = 0; i < 1700; i++) {
       const flank = i < 990
       const x = flank ? s * (halfWidth + 5 + rand() * 14) : (rand() * 2 - 1) * span
@@ -785,10 +798,21 @@ function garden(m: Scenery) {
   }
 }
 
-export function buildLandscape(scene: T.Scene, index: number) {
-  const m = new Scenery()
+export function buildLandscape(scene: T.Scene, index: number, clock = { value: 0 }, high = false) {
+  const m = new Scenery(clock)
   if (index === 1) lake(m)
   if (index === 2) quarry(m)
-  if (index === 3) garden(m)
+  if (index === 3) {
+    garden(m)
+    const r = m.random
+    for (let i = 0; i < (high ? 3600 : 1400); i++) {
+      const a = i * 2.39,
+        x = sin(a) * 137,
+        z = cos(a) * 166,
+        y = 91
+      m.move('rain', r(), 0.25 + r() * 0.08)
+      m.face(0xc3e6ee, [x, y, z], [x + 0.09, y, z + 0.09], [x + 0.2, y - 2, z])
+    }
+  }
   m.add(scene)
 }

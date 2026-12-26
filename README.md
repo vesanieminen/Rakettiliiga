@@ -1,4 +1,4 @@
-# Tesla League · v0.16.0
+# Tesla League · v0.17.0
 
 [Play in your browser](https://vesanieminen.github.io/Rakettiliiga/) · [Offline HTML](https://vesanieminen.github.io/Rakettiliiga/Tesla-League.html) · [Controls](#controls) · [Game plan](docs/GAME_PLAN.md) · [Physics comparison](docs/GAME_PLAN.md#7-how-the-prototype-compares-with-rocket-league) · [Credits and licences](ASSETS.md)
 
@@ -75,18 +75,18 @@ Open **Arenas** from the main menu or pause screen. Use the D-pad, shoulder butt
 
 | Arena | Setting |
 | --- | --- |
-| **Satama** | Sunset over Helsinki harbour, framed by curved timber beams |
-| **Revontuli** | A frozen lake in Lapland reflecting the northern lights |
-| **Louhos** | A granite quarry with towering cranes and a concrete court under the midday sun |
-| **Talvipuutarha** | A tropical garden under a rain-streaked glass roof |
+| **Satama** | Sailboats and gulls crossing Helsinki harbour at sunset |
+| **Revontuli** | A frozen lake in Lapland under rippling northern lights |
+| **Louhos** | A granite quarry with working cranes and a concrete court under the midday sun |
+| **Talvipuutarha** | Swaying palms and rain falling outside a glass conservatory |
 | **Katsomo** | A cup final with packed stands and a wave-shaped canopy |
-| **Kajo** | Midnight above the city and its elevated trains |
-| **Kiertorata** | A station in orbit with solar arrays facing Saturn |
-| **Syvänne** | An undersea research tunnel surrounded by fish and jellyfish |
-| **Hietikko** | A coastal regatta with beach huts and a striped lighthouse |
-| **Ruska** | A timber bridge in an autumn forest |
+| **Kajo** | Midnight above the city and its passing trains |
+| **Kiertorata** | A station in orbit with turning solar arrays near Saturn |
+| **Syvänne** | An undersea research tunnel with schooling fish, pulsing jellyfish and swaying kelp |
+| **Hietikko** | A coastal regatta with bobbing sailboats and a rotating beacon |
+| **Ruska** | Falling leaves around a timber bridge in an autumn forest |
 | **Valimo** | A steelworks at night with glowing furnaces and showers of sparks |
-| **Huippu** | Gondolas above a mountain observatory |
+| **Huippu** | Red gondolas travelling above a mountain observatory |
 
 The ball is 5.4 m across. Every pitch measures 192 × 144 m with a 36 m ceiling. Each goal is 32 m wide, 11 m high and 12 m deep. Boost into an empty goal to climb the back net, follow the inside roof and emerge above the crossbar. Only the ball scores. A goal throws the cars into the air in slow motion. In Katsomo, fans wave from the stands and jump to celebrate. Free play resets every car and the ball after each goal.
 
@@ -199,7 +199,7 @@ On Linux you can also set `CHROMIUM_BIN` to an installed Chromium executable. Th
 1. `npm test` exercises the 120 Hz physics and session code.
 2. `npm run build` type-checks and generates the static site in `dist/` and the standalone file `dist/Tesla-League.html`.
 3. `npm run playtest` serves the build under `/Rakettiliiga/`. Playwright checks gameplay, split screens, virtual gamepads, mouse and keyboard input, both rendering modes, touch gestures and controller handoff in Chromium. It also checks fullscreen, installation eligibility, offline driving with audio after an interruption and automatic updates before and during a match.
-4. Review the screenshots and audio in `test-results/` and repeat the [controller drills](docs/GAME_PLAN.md#4-playtest-v0160) on hardware to check input response, sound and four-player performance.
+4. Review the screenshots and audio in `test-results/` and repeat the [controller drills](docs/GAME_PLAN.md#4-playtest-v0170) on hardware to check input response, sound and four-player performance.
 
 The production build generates a versioned service worker from the game files in `dist/`. Use `npm run preview` on localhost or serve the build over HTTPS to test installation. To regenerate the app icons from [the master artwork](docs/icon.png), run `sh scripts/icons.sh` with ImageMagick installed.
 

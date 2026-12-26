@@ -63,3 +63,21 @@ test('Katsomo spectators wave, celebrate and settle in both detail modes', () =>
     assert(cheer.value < 0.05)
   }
 })
+
+test('moving landmarks stay batched with fixed scenery in both graphics modes', () => {
+  for (const high of [false, true]) {
+    for (let id = 1; id < expansion.length; id++) {
+      const scene = new Scene()
+      landmarks(scene, id, high)
+      const meshes = scene.children.filter((o) => o instanceof Mesh && !o.material.transparent) as Mesh[]
+      assert.equal(meshes.length, 1, expansion[id].name)
+      const geo = meshes[0].geometry
+      const tags = geo.getAttribute('motion')
+      assert.equal(tags.count, geo.getAttribute('position').count)
+      const kinds = new Set<number>()
+      for (let i = 0; i < tags.count; i++) kinds.add(tags.getX(i))
+      assert(kinds.has(0) && kinds.has(1), expansion[id].name)
+      if (id === 3) assert.equal(kinds.size, 4) // tunnel, kelp, fish and bubbles
+    }
+  }
+})

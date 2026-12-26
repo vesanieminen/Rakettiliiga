@@ -19,7 +19,8 @@ import {
 import { finishMaps, physicalFloor, wetReflection } from './lighting'
 import { panorama } from './horizons'
 import { expansion, paintVenue, landmarks } from './landmarks'
-import { backdrop, buildLandscape, decorateCourt } from './scenery'
+import { jellyfish } from './jellyfish'
+import { backdrop, buildLandscape, decorateCourt, Scenery } from './scenery'
 
 export const ARENAS = [
   { name: 'Satama', subtitle: 'Helsinki waterfront' },
@@ -190,7 +191,16 @@ function sunset() {
           : '#22375650'
     ctx.fillRect(x, horizon + y, 2 + random() * (5 + y * 0.16), 0.5 + y * 0.004)
   }
-  for (const [x, y, size] of [
+  const t = texture(ctx)
+  t.wrapS = THREE.RepeatWrapping
+  t.repeat.x = -1
+  return t
+}
+
+// Convert the original painted boat positions to tangent frames just
+// inside the harbour panorama. Hulls stay below the distant shoreline.
+function harbour(m: Scenery) {
+  for (const [pixel, y, size] of [
     [214, 11, 0.62],
     [827, 16, 0.91],
     [1908, 9, 0.73],
@@ -198,40 +208,23 @@ function sunset() {
     [3219, 16, 1.08],
     [3744, 9, 0.68],
   ]) {
-    ctx.save()
-    ctx.translate(x, horizon + y)
-    ctx.scale(size, size)
-    ctx.fillStyle = '#283544'
-    ctx.fillRect(-0.65, -27, 1.3, 25)
-    ctx.beginPath()
-    ctx.moveTo(-14, -4)
-    ctx.lineTo(13, -4)
-    ctx.lineTo(9, 0)
-    ctx.lineTo(-8, 0)
-    ctx.fill()
-    ctx.fillStyle = '#ffebcc'
-    ctx.beginPath()
-    ctx.moveTo(-1, -26)
-    ctx.lineTo(-1, -6)
-    ctx.lineTo(-11, -6)
-    ctx.fill()
-    ctx.fillStyle = '#d5ccce'
-    ctx.beginPath()
-    ctx.moveTo(1, -23)
-    ctx.lineTo(1, -6)
-    ctx.lineTo(11, -6)
-    ctx.fill()
-    ctx.fillStyle = '#25364b75'
-    ctx.fillRect(-11, 1, 24, 1.6)
-    ctx.restore()
+    const angle = (pixel * tau) / 4096
+    const x = 420 * Math.sin(angle),
+      z = 420 * Math.cos(angle)
+    const point = (u: number, v: number): [number, number, number] => [
+      x + Math.cos(angle) * size * u,
+      -4 - y * 0.64 + v * size,
+      z - Math.sin(angle) * size * u,
+    ]
+    m.move('harbour', angle)
+    m.face(0x283544, point(-10, 3), point(10, 3), point(6, 0), point(-6, 0))
+    m.beam(point(0, 2), point(0, 18), 0.84, 0x283544)
+    m.face(0xffebcc, point(-0.6, 17), point(-0.6, 4), point(-8, 4))
+    m.face(0xd5ccce, point(0.6, 15), point(0.6, 4), point(8, 4))
   }
-  const t = texture(ctx)
-  t.wrapS = THREE.RepeatWrapping
-  t.repeat.x = -1
-  return t
 }
 
-function addSky(scene: THREE.Scene, sky: THREE.Texture) {
+function addSky(scene: THREE.Scene, sky: THREE.Texture, index: number, clock: THREE.IUniform<number>) {
   const geo = new THREE.SphereGeometry(490, 96, 48)
   // Place the seam behind the mint end of the field.
   const sphere = new THREE.Mesh(
@@ -243,6 +236,28 @@ function addSky(scene: THREE.Scene, sky: THREE.Texture) {
       fog: false,
     }),
   )
+  // The waterfront and aurora share their texture with stationary scenery.
+  // Limit motion to water and the auroral band, keeping the skyline still.
+  if (index === 0 || index === 1) {
+    sphere.material.customProgramCacheKey = () => 'sky-motion-' + index
+    sphere.material.onBeforeCompile = (shader) => {
+      shader.uniforms.seconds = clock
+      const drift =
+        index === 0
+          ? `
+        float sea=1.-smoothstep(.485,.5,vMapUv.y);
+        vMapUv.x+=sea*.0015*sin(seconds*1.6+uv.y*600.);
+        vMapUv.y+=sea*.001*sin(seconds*2.+uv.x*125.66);`
+          : `
+        float band=smoothstep(.552,.62,uv.y)*(1.-smoothstep(.77,.94,uv.y));
+        float wave=sin(seconds*.54+uv.x*37.699)+.4*sin(seconds*.9+uv.x*81.681);
+        vMapUv.y+=band*.014*wave;
+        vMapUv.x+=band*.006*sin(seconds*.34+uv.x*25.133);`
+      shader.vertexShader =
+        'uniform float seconds;\n' +
+        shader.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n' + drift)
+    }
+  }
   sphere.rotation.y = Math.PI / 2
   sphere.position.y = -4
   sphere.renderOrder = -20
@@ -873,7 +888,14 @@ export function buildArena(scene: THREE.Scene, index = 0, high = false) {
   if (high) {
     sun.position.normalize().multiplyScalar(260)
     sun.shadow.mapSize.set(2048, 2048)
-    Object.assign(sun.shadow.camera, { left: -138, right: 138, top: 138, bottom: -138, near: 1, far: 470 })
+    Object.assign(sun.shadow.camera, {
+      left: -138,
+      right: 138,
+      top: 138,
+      bottom: -138,
+      near: 1,
+      far: 470,
+    })
     sun.shadow.camera.updateProjectionMatrix()
     sun.shadow.normalBias = 0.09
     sun.shadow.bias = -0.00015
@@ -884,13 +906,29 @@ export function buildArena(scene: THREE.Scene, index = 0, high = false) {
   const sky = addition ? texture(panorama(index - 4)) : index ? texture(backdrop(index)) : sunset()
   sky.wrapS = THREE.RepeatWrapping
   sky.repeat.x = -1
-  addSky(scene, sky)
+  const clock = { value: 0 }
+  addSky(scene, sky, index, clock)
   const mirror = addCourt(scene, index, sky, high)
   let crowd
-  if (addition) crowd = landmarks(scene, index - 4, high)
-  else if (index) buildLandscape(scene, index)
+  if (addition) crowd = landmarks(scene, index - 4, high, clock)
+  else if (index) buildLandscape(scene, index, clock, high)
   else beams(scene)
+  if (index === 7) jellyfish(scene, clock, high)
+  if (index === 0 || index === 8) {
+    const flock = new Scenery(clock)
+    if (index === 0) harbour(flock)
+    for (const s of [-1, 1])
+      for (let i = 0; i < 16; i++) {
+        const x = (i % 8) * 6 - 18,
+          y = 19 + Math.abs((i % 8) - 4) * 1.5 + Math.floor(i / 8) * 18,
+          z = s * (164 + i * 4)
+        flock.move('gull', x, s, s + Math.floor(i / 8) * 3 + i * 0.06)
+        for (const wing of [-1, 1])
+          flock.face(0x444059, [x, y, z], [x + wing * 2.2, y + 0.46, z], [x + wing * 0.44, y - 0.33, z])
+      }
+    flock.add(scene)
+  }
   goal(scene, -1, high)
   goal(scene, 1, high)
-  return { sun, mirror, crowd }
+  return { sun, mirror, crowd, clock }
 }

@@ -15,7 +15,16 @@ function place(
   return { name, subtitle, sun, power, fill, ambient, ground, direction }
 }
 export const expansion = [
-  place('Katsomo', 'Helsinki • Cup final', '#fff2c3', 2, '#b4d2ff', '#d7ecff', '#719870', [-75, 100, -18]),
+  place(
+    'Katsomo',
+    'Helsinki • Cup final',
+    '#fff2c3',
+    2,
+    '#b4d2ff',
+    '#d7ecff',
+    '#719870',
+    [-75, 100, -18],
+  ),
   place(
     'Kajo',
     'City rooftops • Midnight',
@@ -56,7 +65,16 @@ export const expansion = [
     '#bda78a',
     [-42, 92, -68],
   ),
-  place('Ruska', 'Forest retreat • Autumn', '#ffd08b', 2.1, '#c7ddff', '#ffe8cb', '#966a54', [78, 60, -43]),
+  place(
+    'Ruska',
+    'Forest retreat • Autumn',
+    '#ffd08b',
+    2.1,
+    '#c7ddff',
+    '#ffe8cb',
+    '#966a54',
+    [78, 60, -43],
+  ),
   place(
     'Valimo',
     'Steelworks • Night shift',
@@ -366,12 +384,14 @@ function city(m: Scenery) {
     for (let z = -132; z <= 132; z += 24) m.box(x, y / 2 - 6, z, 3, y + 12, 3, 0x231832)
     m.box(x, y, 0, 10, 3, 274, 0x2d2148)
     m.box(x - s * 5, y, 0, 0.5, 0.5, 274, 0xef5095)
+    m.move('train', s)
     for (let i = -5; i <= 5; i++) {
       const z = i * 11 + 45 * s
       m.box(x, y + 3.4, z, 6, 4, 10.6, 0xcacfeb)
       m.box(x - 3 * s, y + 3.77, z, 0.2, 1.34, 9.7, 0x243565)
       m.box(x - 3 * s, y + 2.42, z, 0.3, 0.28, 10.45, 0x2bf7ff)
     }
+    m.move()
   }
 }
 
@@ -382,16 +402,24 @@ function orbit(m: Scenery) {
       const x = s * 105
       m.box(x, 9, z, 4, 49, 4, 0x747c9d)
       m.box(x, 28, z, 3, 4, 72, 0xbdcae3)
+      m.move('panel', s, x, 30)
       for (let i = -4; i <= 4; i++) {
         const p = (u: number, v: number): Point => [x + s * v * 0.49, 30 + v, z + i * 8 + u]
         for (const k of [-1, 1]) {
-          m.face(i % 2 ? 0x334894 : 0x2b3e80, p(-3.8, k * 2), p(3.8, k * 2), p(3.8, k * 14), p(-3.8, k * 14))
+          m.face(
+            i % 2 ? 0x334894 : 0x2b3e80,
+            p(-3.8, k * 2),
+            p(3.8, k * 2),
+            p(3.8, k * 14),
+            p(-3.8, k * 14),
+          )
           m.beam(p(-3.8, k * 14), p(3.8, k * 14), 0.28, 0xeecc8a)
           m.beam(p(3.8, k * 2), p(3.8, k * 14), 0.32, 0xc9c5a6)
           for (let j = 1; j < 8; j++)
             m.beam(p(-3.8, k * (2 + j * 1.4)), p(3.8, k * (2 + j * 1.4)), 0.082, 0x769ce2)
         }
       }
+      m.move()
     }
     for (let i = -3; i <= 3; i++) {
       const x = i * 20,
@@ -436,6 +464,7 @@ function seabed(m: Scenery, high: boolean) {
       }
       branch([x, tip, z], 0, 1.8 + r() * 2.2)
     } else {
+      m.move('kelp', x, tip - 3)
       for (let j = 0; j < 7; j++) {
         const a = 3 + r() * 8
         m.face(
@@ -445,8 +474,38 @@ function seabed(m: Scenery, high: boolean) {
           [x + j - 3 + 4 * sin(j), tip + a, z - 2],
         )
       }
+      m.move()
     }
   }
+  // Local fish geometry travels on concentric paths beyond the tunnel.
+  for (let school = 0; school < 20; school++) {
+    const angle = (school * tau) / 20
+    const speed = (school % 2 ? 1 : -1) * (0.034 + r() * 0.042)
+    const depth = 156 + r() * 86,
+      level = 19 + r() * 81
+    for (let i = 0; i < (high ? 40 : 19); i++) {
+      const length = 1.1 + r() * 2.2,
+        y = level + 12 * (r() - 0.5) + 3 * sin(i * 0.36)
+      m.move('fish', angle + i * 0.009 + r() * 0.04, speed, depth + 15 * r())
+      const color = school % 3 ? 0x074366 : 0x095574
+      const nose: Point = [length, y, depth],
+        tail: Point = [-length * 0.69, y, depth]
+      m.face(color, nose, [0, y + 0.34 * length, depth], tail, [0, y - 0.3 * length, depth])
+      m.face(
+        color,
+        tail,
+        [-length * 1.27, y + 0.42 * length, depth],
+        [-length * 1.27, y - 0.42 * length, depth],
+      )
+    }
+  }
+  for (let i = 0; i < (high ? 660 : 280); i++) {
+    const x = sin(i * 2.39) * 138,
+      z = cos(i * 2.39) * 152
+    m.move('bubble', r(), 0.035 + r() * 0.04, i)
+    m.face(0x9deffd, [x, 0, z], [x + 0.23, 0, z + 0.19], [x, 0.32, z])
+  }
+  m.move()
   // The transparent research tube has portal frames and a narrow light strip.
   for (const z of [-92, -46, 0, 46, 92]) {
     for (let i = 0; i < 24; i++) {
@@ -469,8 +528,10 @@ function coast(m: Scenery) {
   for (let i = 0; i < 420; i++) {
     const x = r() * 520 - 260,
       z = r() * 520 - 260
+    m.move('glint', x)
     m.face(0x8fe6ec, [x, -1.7, z], [x + r() * 15, -1.7, z], [x + 5, -1.7, z + 0.26])
   }
+  m.move()
   for (const s of [-1, 1]) {
     const x = 57 * s,
       z = -s * 138
@@ -478,7 +539,9 @@ function coast(m: Scenery) {
     for (let j = 0; j < 5; j++)
       tower(m, x, z, j * 8 - 2, 8, 7 - j * 0.6, 6.4 - j * 0.6, j % 2 ? 0xe74937 : 0xfff4db)
     tower(m, x, z, 38, 1.9, 5.9, 6.2, 0x2a3952)
+    m.move('beacon', x, z)
     tower(m, x, z, 39.9, 5, 3.8, 3.8, 0xfff7ad)
+    m.move()
     tower(m, x, z, 44.9, 4, 5.2, 0.4, 0xd94736)
     for (let j = 0; j < 8; j++) {
       const a = (j * PI) / 4
@@ -512,11 +575,13 @@ function coast(m: Scenery) {
       const x = i * 20 + r() * 12,
         z = s * (145 + r() * 71),
         h = 10 + 24 * r()
+      m.move('boat', x, 0, s)
       m.box(x, 0.12, z, 14, 2.6, 4, i % 2 ? 0xffffff : 0x234979)
       m.box(x, h / 2, z, 0.2, h, 0.2, 0x294962)
       m.face(i % 3 ? 0xfffcf2 : 0xff6848, [x + 0.4, 3, z], [x + h * 0.4, 3, z], [x + 0.4, h, z])
       m.face(i % 3 ? 0xffbd3d : 0xffffff, [x - 0.6, 4, z], [x - h * 0.28, 4, z], [x - 0.6, h * 0.82, z])
     }
+    m.move()
   }
 }
 
@@ -530,9 +595,18 @@ function forest(m: Scenery, high: boolean) {
       h = 6 + r() ** 2 * 43
     const color = [0xb32e20, 0xffae26, 0xe36519, 0x733125, 0x383836, 0xe83e1d, 0xc88222][i % 7]
     m.box(x, h * 0.36 - 3, z, 1.1, h * 0.74 + 6, 1.1, 0x462133)
+    m.move('tree', x, h * 0.18, z)
     for (let j = 0; j < 3; j++)
       tower(m, x, z, h * (0.18 + 0.23 * j), h * 0.39, h * (0.24 - 0.049 * j), 0.18, color, 6)
+    m.move()
   }
+  for (let i = 0; i < (high ? 900 : 400); i++) {
+    const x = sin(i * 2.39) * 124,
+      z = cos(i * 2.39) * 177
+    m.move('leaf', r(), 0.055 + r() * 0.05, i)
+    m.face(i % 2 ? 0xff9928 : 0xe94315, [x, 41, z], [x + 0.65, 41.25, z + 0.4], [x, 41.6, z + 0.21])
+  }
+  m.move()
   for (const s of [-1, 1]) {
     const z = s * 122
     // Covered timber bridge between the two wooded banks.
@@ -571,14 +645,16 @@ function steel(m: Scenery) {
       m.light(x, 14, z - 12 * s)
       m.light(x, h + 22, z - 3 * s)
       for (let j = 0; j < 72; j++) {
-        const a = r() * 10
+        const a = r() * 5 - 2.5
+        m.move('ember', r(), 0, 0.47 + r() * 0.65)
         m.face(
           j % 3 ? 0xff9128 : 0xff4021,
-          [x + a, 22 + h + a, z],
-          [x + a + 0.38, 22 + h + a, z],
-          [x + a, 23 + h + a + r() * 2, z],
+          [x + a, 22 + h, z],
+          [x + a + 0.38, 22 + h, z],
+          [x + a, 22.6 + h + r() * 1.1, z],
         )
       }
+      m.move()
     }
     const x = 89 * s
     for (const z of [-72, 0, 72]) {
@@ -606,14 +682,18 @@ function summit(m: Scenery) {
     for (const k of [-1, 1]) {
       const line = (x: number): Point => [x, 25 + 23 * (x / 77) ** 2, z + k * 7]
       for (let x = -80; x < 80; x += 5) m.beam(line(x), line(x + 5), 0.21, 0x263344)
-      for (const x of [-51 + k * 21, 23 + k * 11]) {
+      for (const offset of [-1, 1]) {
+        const phase = (k === 1 ? 0 : PI) + s * 0.32
+        const x = 35 * offset + 34 * sin(phase)
         const [, y, z] = line(x)
+        m.move('gondola', x, y, phase)
         m.box(x, y - 2, z, 0.47, 5, 0.47, 0x2d455b)
         m.box(x, y - 7, z, 9, 7, 6, 0xd4353c)
         m.box(x, y - 6.5, z, 9.3, 3.5, 6.35, 0x192f4a)
         m.box(x, y - 3.5, z, 9.4, 0.74, 6.5, 0xf9fcff)
         for (const dx of [-3.6, 0, 3.6]) m.box(x + dx, y - 6, z, 0.26, 4, 6.5, 0xe63839)
       }
+      m.move()
     }
     for (const z of [-62, 56]) {
       const x = 118 * s
@@ -636,8 +716,8 @@ function summit(m: Scenery) {
   }
 }
 
-export function landmarks(scene: T.Scene, id: number, high: boolean) {
-  const m = new Scenery()
+export function landmarks(scene: T.Scene, id: number, high: boolean, clock = { value: 0 }) {
+  const m = new Scenery(clock)
   if (id === 0) {
     const { seats, shirts } = stadium(m, high)
     m.add(scene)

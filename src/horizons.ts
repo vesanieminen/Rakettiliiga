@@ -188,51 +188,6 @@ export function panorama(id: number) {
       c.fillStyle = '#b9ffff4d'
       c.fillRect(r() * w, r() * 1024, 1 + r() * 2, 1 + r() * 2)
     }
-    for (let j = 0; j < 22; j++) {
-      const x = r() * w,
-        y = 550 + r() * 410
-      for (let i = 0; i < 50; i++) {
-        const dx = r() * 260,
-          dy = (r() - 0.5) * dx * 0.35,
-          scale = 0.12 + r() * 0.7
-        c.save()
-        c.translate(x + dx, y + dy + sin(dx * 0.012) * 21)
-        c.scale(scale, scale)
-        oval(0, 0, 12, 4, '#033353aa')
-        c.beginPath()
-        c.moveTo(6, 0)
-        c.lineTo(18, -6)
-        c.lineTo(18, 6)
-        c.fill()
-        c.restore()
-      }
-    }
-    for (let i = 0; i < 26; i++) {
-      const x = i === 0 ? 2278 : r() * w,
-        y = i === 0 ? 783 : 510 + r() * 385,
-        a = i === 0 ? 55 : 9 + r() * 31
-      glow(x, y, a * 3, '#ec93ff73')
-      c.save()
-      c.translate(x, y)
-      c.rotate((r() - 0.5) * 0.8)
-      c.fillStyle = '#e2b9ff9e'
-      c.beginPath()
-      c.arc(0, 0, a, PI, 2 * PI)
-      c.fill()
-      oval(0, 0, a, a * 0.21, '#7c7fea')
-      oval(0, 0, a * 0.6, a * 0.18, '#ffdbf6')
-      for (let j = -6; j <= 6; j++) {
-        const d = (j * a) / 8,
-          len = a * (1 + 1.4 * r())
-        c.lineWidth = a * (0.02 + 0.035 * r())
-        c.strokeStyle = '#ffb6fa9c'
-        c.beginPath()
-        c.moveTo(d, 0)
-        c.bezierCurveTo(d + a * 0.7, len * 0.45, d - a * 0.56, len * 0.56, d, len)
-        c.stroke()
-      }
-      c.restore()
-    }
   } else {
     sun([1455, 0, 0, 0, 1721, 2330, 0, 2643][id], id === 5 ? 872 : 695, id === 5 ? 40 : 23)
     const alpine = id === 7

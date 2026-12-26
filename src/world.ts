@@ -449,6 +449,7 @@ export class World {
     cameraPreview = false,
   ) {
     this.elapsed += dt
+    if (this.rig) this.rig.clock.value = this.elapsed
     this.rig?.crowd?.(this.elapsed, !!highlight && highlight.age >= 0, dt)
     const renderer = this.renderer
     const w = innerWidth,
